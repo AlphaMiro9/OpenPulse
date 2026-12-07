@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="op_videos_tab">Videos</string>
+    <string name="op_feed">Feed</string>
+    <string name="op_subscriptions">Kanäle</string>
+    <string name="op_watch_history">Verlauf</string>
+    <string name="op_search_videos">YouTube-Videos suchen</string>
+    <string name="op_empty_feed">Abonniere Kanäle, um hier ihre neuesten Videos zu sehen – ohne Konto, ohne Tracking.</string>
+    <string name="op_empty_subscriptions">Du folgst noch keinen Kanälen.</string>
+    <string name="op_empty_history">Hier erscheinen Videos, die du angesehen hast.</string>
+    <string name="op_import_subscriptions">Importieren (FreeTube, NewPipe, YouTube)</string>
+    <string name="op_export_subscriptions">Für FreeTube exportieren</string>
+    <string name="op_imported_channels">%1$d Kanäle importiert</string>
+    <string name="op_import_failed">Import fehlgeschlagen: %1$s</string>
+    <string name="op_exported">Abos exportiert</string>
+    <string name="op_subscribe">Abonnieren</string>
+    <string name="op_unsubscribe">Abo beenden</string>
+    <string name="op_subscribers">%1$s Abonnenten</string>
+    <string name="op_views">%1$s Aufrufe</string>
+    <string name="op_live">LIVE</string>
+    <string name="op_clear_history">Verlauf löschen</string>
+    <string name="op_load_more">Mehr laden</string>
+    <string name="op_retry">Erneut versuchen</string>
+    <string name="op_error">Etwas ist schiefgelaufen: %1$s</string>
+    <string name="op_listen_audio">Nur Audio hören</string>
+</resources>

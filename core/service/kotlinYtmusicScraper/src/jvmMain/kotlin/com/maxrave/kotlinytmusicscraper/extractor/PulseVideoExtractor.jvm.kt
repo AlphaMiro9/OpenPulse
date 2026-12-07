@@ -1,0 +1,114 @@
+package com.maxrave.kotlinytmusicscraper.extractor
+
+import com.maxrave.domain.data.model.pulse.PulseChannel
+import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseVideo
+import com.maxrave.domain.data.model.pulse.PulseVideoPage
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo
+import org.schabi.newpipe.extractor.channel.tabs.ChannelTabs
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.search.filter.YoutubeFilters
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+actual class PulseVideoExtractor actual constructor() {
+    private val youtube get() = ServiceList.YouTube
+
+    actual fun search(
+        query: String,
+        nextPage: String?,
+    ): PulseVideoPage {
+        ensureInit()
+        val handler =
+            youtube.searchQHFactory.let { f -> f.fromQuery(query, listOf(f.getFilterItem(YoutubeFilters.ID_CF_MAIN_VIDEOS)), emptyList()) }
+        val page = nextPage?.let { pages[it] }
+        val (items, next) =
+            if (page == null) {
+                val info = SearchInfo.getInfo(youtube, handler)
+                info.relatedItems to info.nextPage
+            } else {
+                val more = SearchInfo.getMoreItems(youtube, handler, page)
+                more.items to more.nextPage
+            }
+        return PulseVideoPage(
+            items = items.toPulseVideos(),
+            nextPage = next?.let { remember(it) },
+        )
+    }
+
+    actual fun channel(channelId: String): PulseChannel {
+        ensureInit()
+        val info = ChannelInfo.getInfo(youtube, channelUrl(channelId))
+        val videosTab = info.tabs.firstOrNull { it.contentFilters.contains(ChannelTabs.VIDEOS) }
+        val videos =
+            videosTab
+                ?.let { ChannelTabInfo.getInfo(youtube, it).relatedItems }
+                .orEmpty()
+                .toPulseVideos()
+                .map { it.copy(channelId = it.channelId ?: channelId, channelName = it.channelName.ifBlank { info.name }) }
+        return PulseChannel(
+            ref = PulseChannelRef(id = channelId, name = info.name, thumbnail = info.avatars.best()),
+            banner = info.banners.best(),
+            subscribers = info.subscriberCount.takeIf { it >= 0 },
+            description = info.description.orEmpty(),
+            videos = videos,
+        )
+    }
+
+    actual fun channelFeed(channelId: String): List<PulseVideo> {
+        ensureInit()
+        val feed = youtube.getFeedExtractor(channelUrl(channelId)) ?: return emptyList()
+        feed.fetchPage()
+        return feed.initialPage.items
+            .toPulseVideos()
+            .map { it.copy(channelId = it.channelId ?: channelId) }
+    }
+
+    private fun List<InfoItem>.toPulseVideos(): List<PulseVideo> =
+        filterIsInstance<StreamInfoItem>().mapNotNull { item ->
+            val id = videoId(item.url) ?: return@mapNotNull null
+            PulseVideo(
+                id = id,
+                title = item.name,
+                channelName = item.uploaderName.orEmpty(),
+                channelId = item.uploaderUrl?.let { channelIdFromUrl(it) },
+                thumbnail = item.thumbnails.best() ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                durationSeconds = item.duration.coerceAtLeast(0),
+                views = item.viewCount.takeIf { it >= 0 },
+                uploadedText = item.textualUploadDate,
+                uploadedAt = runCatching { item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli() }.getOrNull(),
+                isLive = item.streamType == StreamType.LIVE_STREAM,
+                isShort = item.isShortFormContent,
+            )
+        }
+
+    private fun List<Image>.best(): String? = maxByOrNull { it.height }?.url
+
+    private companion object {
+        private val pages = ConcurrentHashMap<String, Page>()
+
+        fun remember(page: Page): String = UUID.randomUUID().toString().also { pages[it] = page }
+
+        fun channelUrl(id: String) = "https://www.youtube.com/channel/$id"
+
+        fun videoId(url: String): String? =
+            Regex("""(?:v=|youtu\.be/|/shorts/|/live/)([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)
+
+        fun channelIdFromUrl(url: String): String? = Regex("""/channel/(UC[A-Za-z0-9_-]{22})""").find(url)?.groupValues?.get(1)
+
+        @Synchronized
+        fun ensureInit() {
+            if (NewPipe.getDownloader() == null) {
+                NewPipe.init(BraveNewPipeDownloaderImpl(proxy = null))
+            }
+        }
+    }
+}

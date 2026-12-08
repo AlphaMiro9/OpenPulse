@@ -23,6 +23,11 @@ jobs:
           cache: gradle
       - name: Build APK
         run: ./gradlew :androidApp:assembleDebug --no-configuration-cache
+      - name: Name APKs
+        run: |
+          version=$(grep -oP '^version-name = "\K[^"]+' gradle/libs.versions.toml)
+          cd androidApp/build/outputs/apk/debug
+          for f in androidApp-*-debug.apk; do abi=${f#androidApp-}; mv "$f" "OpenPulse-$version-android-${abi%-debug.apk}.apk"; done
       - uses: actions/upload-artifact@v4
         with:
           name: OpenPulse-Android
@@ -75,7 +80,9 @@ jobs:
 
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Also runs when one desktop build failed (GitHub often has no free Mac): the release then
+    # carries the files that were built. Without the Android build there is no release.
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.android.result == 'success'
     needs: [android, desktop]
     runs-on: ubuntu-latest
     steps:

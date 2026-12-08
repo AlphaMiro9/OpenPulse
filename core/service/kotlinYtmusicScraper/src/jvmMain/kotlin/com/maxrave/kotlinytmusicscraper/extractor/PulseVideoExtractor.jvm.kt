@@ -2,6 +2,8 @@ package com.maxrave.kotlinytmusicscraper.extractor
 
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseExplore
+import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.domain.data.model.pulse.PulseVideoPage
 import org.schabi.newpipe.extractor.Image
@@ -25,10 +27,13 @@ actual class PulseVideoExtractor actual constructor() {
     actual fun search(
         query: String,
         nextPage: String?,
+        filter: PulseSearchFilter,
     ): PulseVideoPage {
         ensureInit()
         val handler =
-            youtube.searchQHFactory.let { f -> f.fromQuery(query, listOf(f.getFilterItem(YoutubeFilters.ID_CF_MAIN_VIDEOS)), emptyList()) }
+            youtube.searchQHFactory.let { f ->
+                f.fromQuery(query, listOf(f.getFilterItem(YoutubeFilters.ID_CF_MAIN_VIDEOS)), filter.sortFilterIds().map { f.getFilterItem(it) })
+            }
         val page = nextPage?.let { pages[it] }
         val (items, next) =
             if (page == null) {
@@ -42,6 +47,13 @@ actual class PulseVideoExtractor actual constructor() {
             items = items.toPulseVideos(),
             nextPage = next?.let { remember(it) },
         )
+    }
+
+    actual fun explore(kind: PulseExplore): List<PulseVideo> {
+        ensureInit()
+        val kiosk = youtube.kioskList.getExtractorById(kind.kioskId, null)
+        kiosk.fetchPage()
+        return kiosk.initialPage.items.toPulseVideos()
     }
 
     actual fun channel(channelId: String): PulseChannel {
@@ -91,6 +103,30 @@ actual class PulseVideoExtractor actual constructor() {
         }
 
     private fun List<Image>.best(): String? = maxByOrNull { it.height }?.url
+
+    /** YouTube's sort filters for [PulseSearchFilter]; the defaults add nothing. */
+    private fun PulseSearchFilter.sortFilterIds(): List<Int> =
+        listOfNotNull(
+            when (sort) {
+                PulseSearchFilter.Sort.RELEVANCE -> null
+                PulseSearchFilter.Sort.DATE -> YoutubeFilters.ID_SF_SORT_BY_DATE
+                PulseSearchFilter.Sort.VIEWS -> YoutubeFilters.ID_SF_SORT_BY_VIEWS
+            },
+            when (uploadDate) {
+                PulseSearchFilter.UploadDate.ANY -> null
+                PulseSearchFilter.UploadDate.HOUR -> YoutubeFilters.ID_SF_UPLOAD_DATE_HOUR
+                PulseSearchFilter.UploadDate.DAY -> YoutubeFilters.ID_SF_UPLOAD_DATE_DAY
+                PulseSearchFilter.UploadDate.WEEK -> YoutubeFilters.ID_SF_UPLOAD_DATE_WEEK
+                PulseSearchFilter.UploadDate.MONTH -> YoutubeFilters.ID_SF_UPLOAD_DATE_MONTH
+                PulseSearchFilter.UploadDate.YEAR -> YoutubeFilters.ID_SF_UPLOAD_DATE_YEAR
+            },
+            when (duration) {
+                PulseSearchFilter.Duration.ANY -> null
+                PulseSearchFilter.Duration.SHORT -> YoutubeFilters.ID_SF_DURATION_SHORT
+                PulseSearchFilter.Duration.MEDIUM -> YoutubeFilters.ID_SF_DURATION_MEDIUM
+                PulseSearchFilter.Duration.LONG -> YoutubeFilters.ID_SF_DURATION_LONG
+            },
+        )
 
     private companion object {
         private val pages = ConcurrentHashMap<String, Page>()

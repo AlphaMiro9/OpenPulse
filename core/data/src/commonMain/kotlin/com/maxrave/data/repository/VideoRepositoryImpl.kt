@@ -2,6 +2,8 @@ package com.maxrave.data.repository
 
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseExplore
+import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.domain.data.model.pulse.PulseVideoPage
 import com.maxrave.domain.manager.DataStoreManager
@@ -29,9 +31,11 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Clock
 
 private const val KEY_SUBSCRIPTIONS = "openpulse_subscriptions"
 private const val KEY_HISTORY = "openpulse_video_history"
+private const val KEY_WATCH_LATER = "openpulse_watch_later"
 private const val HISTORY_LIMIT = 500
 private const val FEED_PARALLELISM = 6
 
@@ -47,7 +51,14 @@ internal class VideoRepositoryImpl(
     override suspend fun search(
         query: String,
         nextPage: String?,
-    ): Result<PulseVideoPage> = io { extractor.search(query, nextPage) }
+        filter: PulseSearchFilter,
+    ): Result<PulseVideoPage> =
+        io {
+            val page = extractor.search(query, nextPage, filter)
+            page.copy(items = page.items.refine(filter))
+        }
+
+    override suspend fun explore(kind: PulseExplore): Result<List<PulseVideo>> = io { extractor.explore(kind) }
 
     override suspend fun channel(channelId: String): Result<PulseChannel> = io { extractor.channel(channelId) }
 
@@ -120,6 +131,17 @@ internal class VideoRepositoryImpl(
             )
         // FreeTube expects one JSON document per line and a trailing newline.
         return json.encodeToString(FtProfile.serializer(), profile) + "\n"
+    }
+
+    override val watchLater: Flow<List<PulseVideo>> =
+        dataStoreManager.getString(KEY_WATCH_LATER).map { decode(it, videosSerializer) }
+
+    override suspend fun toggleWatchLater(video: PulseVideo) {
+        writeLock.withLock {
+            val list = watchLater.first()
+            val updated = if (list.any { it.id == video.id }) list.filterNot { it.id == video.id } else listOf(video) + list
+            dataStoreManager.putString(KEY_WATCH_LATER, json.encodeToString(videosSerializer, updated))
+        }
     }
 
     override val watchHistory: Flow<List<PulseVideo>> =
@@ -200,4 +222,42 @@ internal class VideoRepositoryImpl(
     }
 
     private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(block) }
+}
+
+/**
+ * YouTube still accepts the search filters but no longer honours all of them: "newest first" comes
+ * back in relevance order, and live streams slip through the date and length filters. So each page is
+ * filtered and sorted again here with the dates and lengths the extractor already read.
+ */
+private fun List<PulseVideo>.refine(filter: PulseSearchFilter): List<PulseVideo> {
+    if (filter.isDefault) return this
+    val now = Clock.System.now().toEpochMilliseconds()
+    val maxAgeMillis =
+        when (filter.uploadDate) {
+            PulseSearchFilter.UploadDate.ANY -> null
+            PulseSearchFilter.UploadDate.HOUR -> 3_600_000L
+            PulseSearchFilter.UploadDate.DAY -> 86_400_000L
+            PulseSearchFilter.UploadDate.WEEK -> 7 * 86_400_000L
+            PulseSearchFilter.UploadDate.MONTH -> 31 * 86_400_000L
+            PulseSearchFilter.UploadDate.YEAR -> 366 * 86_400_000L
+        }
+    val seconds: LongRange? =
+        when (filter.duration) {
+            PulseSearchFilter.Duration.ANY -> null
+            PulseSearchFilter.Duration.SHORT -> 1L until 4 * 60L
+            PulseSearchFilter.Duration.MEDIUM -> 4 * 60L..20 * 60L
+            PulseSearchFilter.Duration.LONG -> 20 * 60L + 1..Long.MAX_VALUE
+        }
+    val kept =
+        filter { video ->
+            // A live stream has neither an upload date nor a length, so it cannot match these filters.
+            val dateOk = maxAgeMillis == null || (video.uploadedAt?.let { now - it <= maxAgeMillis } ?: false)
+            val lengthOk = seconds == null || (!video.isLive && video.durationSeconds in seconds)
+            dateOk && lengthOk
+        }
+    return when (filter.sort) {
+        PulseSearchFilter.Sort.RELEVANCE -> kept
+        PulseSearchFilter.Sort.DATE -> kept.sortedByDescending { it.uploadedAt ?: Long.MIN_VALUE }
+        PulseSearchFilter.Sort.VIEWS -> kept.sortedByDescending { it.views ?: -1L }
+    }
 }

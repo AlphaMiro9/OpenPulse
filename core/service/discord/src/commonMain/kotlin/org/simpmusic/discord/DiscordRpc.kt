@@ -68,7 +68,7 @@ class DiscordRpc(
         val endTime = now + ((durationMillis - currentPlaybackTimeMillis) / playbackSpeed).toLong()
         val buttons =
             listOf(
-                "Listen on SimpMusic" to "https://simpmusic.org/app/watch?v=${song.videoId}",
+                "Listen on OpenPulse" to "https://music.youtube.com/watch?v=${song.videoId}",
                 "OpenPulse" to "https://github.com/AlphaMiro9/OpenPulse",
             )
         gateway.sendPresence(
@@ -133,7 +133,7 @@ class DiscordRpc(
 
     private companion object {
         const val TAG = "DiscordRpc"
-        const val APP_NAME = "SimpMusic"
+        const val APP_NAME = "OpenPulse"
         const val TYPE_LISTENING = 2
         const val USER_AGENT = "Discord-Android/314013;RNA"
         const val APP_ICON =

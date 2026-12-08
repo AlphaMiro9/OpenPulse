@@ -52,3 +52,6 @@ sentry.properties
 build/
 .kotlin/
 .gradle/
+
+# Build folder of tools/sqlite-arm64
+tools/sqlite-arm64/work/

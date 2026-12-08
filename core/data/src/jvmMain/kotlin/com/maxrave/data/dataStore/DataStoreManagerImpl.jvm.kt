@@ -20,7 +20,7 @@ actual fun createDataStoreInstance(): DataStore<Preferences> =
         storage =
             ReadsWaitForWritesStorage(
                 FileStorage(PreferencesFileSerializer) {
-                    File(getHomeFolderPath(listOf(".simpmusic")), "$SETTINGS_FILENAME.preferences_pb").absoluteFile
+                    File(getHomeFolderPath(listOf(".openpulse")), "$SETTINGS_FILENAME.preferences_pb").absoluteFile
                 },
             ),
     )

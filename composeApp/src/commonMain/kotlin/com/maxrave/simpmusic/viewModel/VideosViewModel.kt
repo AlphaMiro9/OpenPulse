@@ -6,6 +6,8 @@ import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseExplore
+import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
@@ -31,7 +33,7 @@ import simpmusic.composeapp.generated.resources.op_exported
 import simpmusic.composeapp.generated.resources.op_import_failed
 import simpmusic.composeapp.generated.resources.op_imported_channels
 
-enum class VideosTab { FEED, SEARCH, CHANNELS, HISTORY }
+enum class VideosTab { FEED, EXPLORE, SEARCH, CHANNELS, WATCH_LATER, HISTORY }
 
 /** A loadable list: [loading] while a request runs, [error] when the last one failed. */
 data class VideoListState(
@@ -69,6 +71,15 @@ class VideosViewModel(
     private val _search = MutableStateFlow(VideoListState())
     val search: StateFlow<VideoListState> = _search.asStateFlow()
 
+    private val _filter = MutableStateFlow(PulseSearchFilter())
+    val filter: StateFlow<PulseSearchFilter> = _filter.asStateFlow()
+
+    private val _exploreKind = MutableStateFlow(PulseExplore.LIVE)
+    val exploreKind: StateFlow<PulseExplore> = _exploreKind.asStateFlow()
+
+    private val _explore = MutableStateFlow(VideoListState())
+    val explore: StateFlow<VideoListState> = _explore.asStateFlow()
+
     private val _channel = MutableStateFlow(ChannelState())
     val channel: StateFlow<ChannelState> = _channel.asStateFlow()
 
@@ -81,6 +92,14 @@ class VideosViewModel(
 
     val subscribedIds: StateFlow<Set<String>> =
         videoRepository.subscriptions
+            .map { list -> list.map { it.id }.toSet() }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val watchLater: StateFlow<List<PulseVideo>> =
+        videoRepository.watchLater.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val watchLaterIds: StateFlow<Set<String>> =
+        videoRepository.watchLater
             .map { list -> list.map { it.id }.toSet() }
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
@@ -100,6 +119,38 @@ class VideosViewModel(
 
     fun selectTab(tab: VideosTab) {
         _tab.value = tab
+        if (tab == VideosTab.EXPLORE && _explore.value.items.isEmpty() && !_explore.value.loading) loadExplore()
+    }
+
+    fun selectExplore(kind: PulseExplore) {
+        if (_exploreKind.value == kind && _explore.value.items.isNotEmpty()) return
+        _exploreKind.value = kind
+        loadExplore()
+    }
+
+    private var exploreJob: Job? = null
+
+    fun loadExplore() {
+        exploreJob?.cancel()
+        exploreJob =
+            viewModelScope.launch {
+                _explore.value = VideoListState(loading = true)
+                videoRepository
+                    .explore(_exploreKind.value)
+                    .onSuccess { _explore.value = VideoListState(items = it) }
+                    .onFailure { e -> _explore.value = VideoListState(error = e.message ?: e.toString()) }
+            }
+    }
+
+    /** Ändert einen Suchfilter und sucht erneut, wenn schon gesucht wurde. */
+    fun setFilter(filter: PulseSearchFilter) {
+        if (_filter.value == filter) return
+        _filter.value = filter
+        if (_query.value.isNotBlank() && _tab.value == VideosTab.SEARCH) search()
+    }
+
+    fun toggleWatchLater(video: PulseVideo) {
+        viewModelScope.launch { videoRepository.toggleWatchLater(video) }
     }
 
     fun refreshFeed() {
@@ -126,7 +177,7 @@ class VideosViewModel(
             viewModelScope.launch {
                 _search.value = VideoListState(loading = true)
                 videoRepository
-                    .search(q)
+                    .search(q, null, _filter.value)
                     .onSuccess { page -> _search.value = VideoListState(items = page.items, nextPage = page.nextPage) }
                     .onFailure { e -> _search.value = VideoListState(error = e.message ?: e.toString()) }
             }
@@ -140,7 +191,7 @@ class VideosViewModel(
             viewModelScope.launch {
                 _search.update { it.copy(loading = true) }
                 videoRepository
-                    .search(_query.value, next)
+                    .search(_query.value, next, _filter.value)
                     .onSuccess { page ->
                         _search.update {
                             it.copy(items = (it.items + page.items).distinctBy { v -> v.id }, nextPage = page.nextPage, loading = false)
@@ -180,6 +231,15 @@ class VideosViewModel(
         playlistName: String,
         audioOnly: Boolean = false,
     ) {
+        VideoWatch.videoMode.value = !audioOnly
+        if (audioOnly) {
+            VideoWatch.open.value = false
+        } else {
+            VideoWatch.queue.value = (list.ifEmpty { listOf(video) }).filterNot { it.isLive && it.id != video.id }
+            VideoWatch.playlistName.value = playlistName
+            VideoWatch.requested.value = video
+            VideoWatch.open.value = true
+        }
         viewModelScope.launch {
             dataStoreManager.setWatchVideoInsteadOfPlayingAudio(!audioOnly)
             val queue = (list.ifEmpty { listOf(video) }).filterNot { it.isLive && it.id != video.id }
@@ -236,6 +296,20 @@ class VideosViewModel(
     }
 }
 
+/**
+ * What the YouTube-style watch page shows. Set when a video is started from the video section, so the
+ * page can show views, channel and the next videos, which the shared player does not know.
+ */
+object VideoWatch {
+    val queue = MutableStateFlow<List<PulseVideo>>(emptyList())
+    val playlistName = MutableStateFlow("")
+    val requested = MutableStateFlow<PulseVideo?>(null)
+    val open = MutableStateFlow(false)
+
+    /** False after "listen as audio": the music player is the right page then. */
+    val videoMode = MutableStateFlow(false)
+}
+
 /** A 16:9 thumbnail is what tells the shared player this queue item is a video, not a song. */
 fun PulseVideo.toTrack(): Track =
     Track(
@@ -263,11 +337,3 @@ fun formatDuration(seconds: Long): String {
     val s = seconds % 60
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}" else "$m:${s.toString().padStart(2, '0')}"
 }
-
-fun formatCount(count: Long): String =
-    when {
-        count >= 1_000_000_000 -> "${(count / 100_000_000) / 10.0}B".replace(".0B", "B")
-        count >= 1_000_000 -> "${(count / 100_000) / 10.0}M".replace(".0M", "M")
-        count >= 1_000 -> "${(count / 100) / 10.0}K".replace(".0K", "K")
-        else -> count.toString()
-    }

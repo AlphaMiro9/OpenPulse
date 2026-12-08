@@ -15,7 +15,7 @@ internal enum class ProtocolRegistrationDecision {
  * Registry structure:
  * ```
  * HKCU\Software\Classes\simpmusic
- *     (Default) = "URL:SimpMusic Protocol"
+ *     (Default) = "URL:OpenPulse Protocol"
  *     URL Protocol = ""
  *     \DefaultIcon
  *         (Default) = "\"<exe_path>\",0"
@@ -62,8 +62,8 @@ object WindowsProtocolRegistrar {
             }
 
             ProtocolRegistrationDecision.REGISTER -> {
-                register(SCHEME, "URL:SimpMusic Protocol", exePath)
-                register(LASTFM_SCHEME, "URL:SimpMusic Last.fm Callback", exePath)
+                register(SCHEME, "URL:OpenPulse Protocol", exePath)
+                register(LASTFM_SCHEME, "URL:OpenPulse Last.fm Callback", exePath)
             }
         }
     }

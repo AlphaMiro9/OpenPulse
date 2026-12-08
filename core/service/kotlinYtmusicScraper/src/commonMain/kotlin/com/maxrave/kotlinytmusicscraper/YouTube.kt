@@ -1614,6 +1614,18 @@ class YouTube {
                 ),
         )
 
+    /** The player response of the regular YouTube Android app, anonymous; null unless it is playable. */
+    private suspend fun youtubeAppPlayer(videoId: String): PlayerResponse? =
+        runCatching {
+            val anonymousVisitorData = visitorData() ?: return@runCatching null
+            ytMusic
+                .liveStreamPlayer(videoId, anonymousVisitorData)
+                .body<PlayerResponse>()
+                .takeIf { it.playabilityStatus.status == "OK" || it.videoDetails?.isLive == true }
+        }.onFailure {
+            Logger.w(TAG, "YouTube client request failed for $videoId: ${it.message}")
+        }.getOrNull()
+
     @OptIn(ExperimentalTime::class)
     suspend fun player(
         videoId: String,
@@ -1634,7 +1646,7 @@ class YouTube {
                     }.joinToString("")
 
             var decodedSigResponse: PlayerResponse? = null
-            val tempRes =
+            val musicRes =
                 ytMusic
                     .player(
                         WEB_REMIX,
@@ -1704,6 +1716,18 @@ class YouTube {
                                 ),
                         )
                     }
+
+            // YouTube Music refuses most ordinary YouTube videos ("Video not available"), which the
+            // video section plays. Like FreeTube, ask the regular YouTube app's client then: it knows
+            // every public video. Only its format list is used; the URLs still come from NewPipe below.
+            val tempRes =
+                if (musicRes.playabilityStatus.status == "OK" || musicRes.videoDetails?.isLive == true) {
+                    musicRes
+                } else {
+                    youtubeAppPlayer(videoId)?.also {
+                        Logger.d(TAG, "YouTube Music refused $videoId (${musicRes.playabilityStatus.reason}), using the YouTube client")
+                    } ?: musicRes
+                }
 
             // A live broadcast has no fixed-length formats to decode: it plays from one HLS
             // playlist. videoDetails is present even on a response this client was refused, so the

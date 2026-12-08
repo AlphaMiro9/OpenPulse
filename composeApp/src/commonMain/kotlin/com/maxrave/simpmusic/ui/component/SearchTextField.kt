@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -11,6 +13,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Search
@@ -26,13 +31,25 @@ fun SearchTextField(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(8.dp),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    // Set to run a search from the keyboard (Enter / the search key); null keeps the field filter-as-you-type.
+    onSearch: (() -> Unit)? = null,
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     TextField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier,
         singleLine = true,
         shape = shape,
+        keyboardOptions = if (onSearch != null) KeyboardOptions(imeAction = ImeAction.Search) else KeyboardOptions.Default,
+        keyboardActions =
+            KeyboardActions(onSearch = {
+                onSearch?.invoke()
+                // Close the keyboard so the results are visible.
+                keyboard?.hide()
+                focusManager.clearFocus(force = true)
+            }),
         textStyle = typo().labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         placeholder = { Text(placeholder, style = typo().labelMedium) },
         leadingIcon = { Icon(SimpIcons.Search, contentDescription = null) },

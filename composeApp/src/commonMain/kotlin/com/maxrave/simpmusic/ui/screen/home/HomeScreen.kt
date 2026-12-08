@@ -557,7 +557,8 @@ fun HomeScreen(
         )
     }
 
-    if (showRequestShareLyricsPermissions) {
+    // OpenPulse: no requests to send lyrics to SimpMusic's database, and no SimpMusic promo banners.
+    if (false && showRequestShareLyricsPermissions) {
         ShareSavedLyricsDialog(
             onDismissRequest = {
                 showRequestShareLyricsPermissions = false
@@ -649,7 +650,7 @@ fun HomeScreen(
             promoBanner = null
         }
     }
-    promoBanner?.takeIf { it == promoClearFor && !promoBlocked }?.let { banner ->
+    promoBanner?.takeIf { false && it == promoClearFor && !promoBlocked }?.let { banner ->
         LaunchedEffect(banner.id) { Logger.i("Promo", "On screen: ${banner.id}") }
         PromoBanner(
             banner = banner,

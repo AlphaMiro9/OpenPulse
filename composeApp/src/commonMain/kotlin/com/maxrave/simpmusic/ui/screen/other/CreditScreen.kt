@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,17 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -35,9 +31,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -62,6 +58,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.*
 
+/** OpenPulse's own "About" page: what the app is, where to find it, and what it is built on. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreditScreen(
@@ -82,48 +79,32 @@ fun CreditScreen(
     ) {
         Spacer(modifier = Modifier.height(30.dp))
 
-        // App icon
         Image(
             painter = painterResource(Res.drawable.app_icon),
-            contentDescription = "App Icon",
+            contentDescription = null,
             modifier =
                 Modifier
-                    .size(150.dp)
-                    .clip(CircleShape),
+                    .size(140.dp)
+                    .clip(RoundedCornerShape(32.dp)),
         )
 
-        Spacer(modifier = Modifier.height(30.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        // App name
         Text(
             text = stringResource(Res.string.app_name),
             style = typo().titleLarge,
-            fontSize = 22.sp,
+            fontSize = 24.sp,
         )
-
-        // Version
         Text(
             text = stringResource(Res.string.version_format, VersionManager.getVersionName()),
             style = typo().bodySmall,
             fontSize = 13.sp,
         )
 
-        // Developer - clickable, opens dev blog
-        Text(
-            text = stringResource(Res.string.maxrave_dev),
-            style = typo().bodyMedium,
-            textDecoration = TextDecoration.Underline,
-            modifier =
-                Modifier.clickable {
-                    openUrl("https://maxrave.dev")
-                },
-        )
-
         Spacer(modifier = Modifier.height(20.dp))
 
-        // App description
         Text(
-            text = stringResource(Res.string.credit_app),
+            text = stringResource(Res.string.op_about_text),
             style = typo().bodyMedium,
             modifier =
                 Modifier
@@ -132,90 +113,55 @@ fun CreditScreen(
             textAlign = TextAlign.Start,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            // Website button
-            TextButton(
-                onClick = {
-                    openUrl("https://simpmusic.org")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.website))
-            }
+        AboutLink(
+            title = stringResource(Res.string.op_about_github),
+            subtitle = stringResource(Res.string.op_about_github_sub),
+            url = "https://github.com/AlphaMiro9/OpenPulse",
+        )
+        AboutLink(
+            title = stringResource(Res.string.op_about_releases),
+            subtitle = stringResource(Res.string.op_about_releases_sub),
+            url = "https://github.com/AlphaMiro9/OpenPulse/releases",
+        )
+        AboutLink(
+            title = stringResource(Res.string.op_about_issue),
+            subtitle = stringResource(Res.string.op_about_issue_sub),
+            url = "https://github.com/AlphaMiro9/OpenPulse/issues",
+        )
 
-            // Developer blog button
-            TextButton(
-                onClick = {
-                    openUrl("https://www.simpmusic.org/blogs")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Column {
-                    Text(text = stringResource(Res.string.developer_blog))
-                    Text(
-                        text = stringResource(Res.string.developer_blog_tagline),
-                        style = typo().bodySmall,
-                    )
-                }
-            }
+        Spacer(modifier = Modifier.height(16.dp))
 
-            // GitHub button
-            TextButton(
-                onClick = {
-                    openUrl("https://github.com/maxrave-dev/SimpMusic")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.github))
-            }
-
-            // Issue tracker button
-            TextButton(
-                onClick = {
-                    openUrl("https://github.com/maxrave-dev/SimpMusic/issues")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.issue_tracker))
-            }
-
-            // Buy me a coffee button
-            TextButton(
-                onClick = {
-                    openUrl("https://github.com/sponsors/maxrave-dev")
-                },
-                modifier =
-                    Modifier
-                        .align(Alignment.Start)
-                        .padding(horizontal = 25.dp)
-                        .defaultMinSize(minHeight = 1.dp, minWidth = 1.dp),
-            ) {
-                Text(text = stringResource(Res.string.buy_me_a_coffee))
-            }
-        }
+        // The GPL asks forks to keep saying where they come from; this is that notice.
+        Text(
+            text = stringResource(Res.string.op_about_based_on),
+            style = typo().titleMedium,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 25.dp),
+        )
+        Text(
+            text = stringResource(Res.string.op_about_based_on_text),
+            style = typo().bodySmall,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 25.dp, vertical = 4.dp),
+        )
+        AboutLink(
+            title = stringResource(Res.string.op_about_simpmusic),
+            subtitle = "github.com/maxrave-dev/SimpMusic",
+            url = "https://github.com/maxrave-dev/SimpMusic",
+        )
+        AboutLink(
+            title = stringResource(Res.string.op_about_freetube),
+            subtitle = "github.com/FreeTubeApp/FreeTube",
+            url = "https://github.com/FreeTubeApp/FreeTube",
+        )
+        AboutLink(
+            title = stringResource(Res.string.op_about_newpipe),
+            subtitle = "github.com/TeamNewPipe/NewPipeExtractor",
+            url = "https://github.com/TeamNewPipe/NewPipeExtractor",
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // README's "Legal Disclaimer & Terms of Use", bundled as files/legal_disclaimer.md: a copy,
-        // so the two are updated together.
         val legalDisclaimer by produceState<String?>(null) {
             value = Res.readBytes("files/legal_disclaimer.md").decodeToString()
         }
@@ -238,9 +184,8 @@ fun CreditScreen(
             )
         }
 
-        // Copyright text
         Text(
-            text = stringResource(Res.string.copyright, now().year.toString()),
+            text = stringResource(Res.string.op_about_copyright, now().year.toString()),
             style = typo().bodySmall,
             modifier =
                 Modifier
@@ -249,7 +194,6 @@ fun CreditScreen(
             textAlign = TextAlign.Start,
         )
 
-        // Bottom spacing
         Spacer(modifier = Modifier.height(200.dp))
     }
     VerticalScrollBar(
@@ -262,7 +206,7 @@ fun CreditScreen(
                 .hazeBlur(HazeInput.Sources(hazeState), ultraThinBarStyle()),
         title = {
             Text(
-                text = stringResource(Res.string.app_name),
+                text = stringResource(Res.string.op_about_title),
                 style = typo().titleMedium,
                 maxLines = 1,
                 modifier =
@@ -298,4 +242,22 @@ fun CreditScreen(
                 Color.Unspecified,
             ),
     )
+}
+
+/** One tappable row: a title with a short line below it, opening [url]. */
+@Composable
+private fun AboutLink(
+    title: String,
+    subtitle: String,
+    url: String,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { openUrl(url) }
+            .padding(horizontal = 25.dp, vertical = 10.dp),
+    ) {
+        Text(title, style = typo().labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        Text(subtitle, style = typo().bodySmall)
+    }
 }

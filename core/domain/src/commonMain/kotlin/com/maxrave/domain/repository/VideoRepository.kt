@@ -2,6 +2,8 @@ package com.maxrave.domain.repository
 
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseExplore
+import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.domain.data.model.pulse.PulseVideoPage
 import kotlinx.coroutines.flow.Flow
@@ -14,7 +16,11 @@ interface VideoRepository {
     suspend fun search(
         query: String,
         nextPage: String? = null,
+        filter: PulseSearchFilter = PulseSearchFilter(),
     ): Result<PulseVideoPage>
+
+    /** FreeTube's trending page: the per-category lists YouTube still serves. */
+    suspend fun explore(kind: PulseExplore): Result<List<PulseVideo>>
 
     suspend fun channel(channelId: String): Result<PulseChannel>
 
@@ -35,6 +41,12 @@ interface VideoRepository {
 
     /** Exports the subscriptions in FreeTube's profile format, so they can go back to FreeTube. */
     suspend fun exportSubscriptionsFreeTube(): String
+
+    /** FreeTube's "Watch later": a local list, newest first. */
+    val watchLater: Flow<List<PulseVideo>>
+
+    /** Adds [video] to Watch later, or removes it when it is already there. */
+    suspend fun toggleWatchLater(video: PulseVideo)
 
     val watchHistory: Flow<List<PulseVideo>>
 

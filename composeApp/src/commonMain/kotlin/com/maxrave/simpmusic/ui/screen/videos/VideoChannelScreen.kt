@@ -43,11 +43,11 @@ import coil3.compose.AsyncImage
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.ui.component.liquidGlass
+import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideoChannelDestination
 import com.maxrave.simpmusic.viewModel.VideosViewModel
-import com.maxrave.simpmusic.viewModel.formatCount
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
@@ -105,15 +105,15 @@ fun VideoChannelScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     channel.ref.name,
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = typo().headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 channel.subscribers?.let {
                                     Text(
-                                        stringResource(Res.string.op_subscribers, formatCount(it)),
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        stringResource(Res.string.op_subscribers, compactCount(it)),
+                                        style = typo().bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                     )
                                 }
@@ -139,7 +139,7 @@ fun VideoChannelScreen(
                         if (channel.description.isNotBlank()) {
                             Text(
                                 channel.description,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = typo().bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,

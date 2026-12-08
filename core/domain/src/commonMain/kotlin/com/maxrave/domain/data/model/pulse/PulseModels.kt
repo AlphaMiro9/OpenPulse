@@ -43,3 +43,33 @@ data class PulseChannel(
     val description: String,
     val videos: List<PulseVideo>,
 )
+
+/** Search filters, the ones FreeTube's search offers. */
+data class PulseSearchFilter(
+    val sort: Sort = Sort.RELEVANCE,
+    val uploadDate: UploadDate = UploadDate.ANY,
+    val duration: Duration = Duration.ANY,
+) {
+    enum class Sort { RELEVANCE, DATE, VIEWS }
+
+    enum class UploadDate { ANY, HOUR, DAY, WEEK, MONTH, YEAR }
+
+    /** YouTube's buckets: short is under 4 minutes, medium 4 to 20, long over 20. */
+    enum class Duration { ANY, SHORT, MEDIUM, LONG }
+
+    val isDefault: Boolean get() = this == PulseSearchFilter()
+}
+
+/**
+ * The lists of FreeTube's "Trending" page that YouTube still serves. The plain trending page is
+ * gone from YouTube, the per-category ones remain.
+ */
+enum class PulseExplore(
+    val kioskId: String,
+) {
+    LIVE("live"),
+    GAMING("trending_gaming"),
+    PODCASTS("trending_podcasts_episodes"),
+    MUSIC("trending_music"),
+    MOVIES("trending_movies_and_shows"),
+}

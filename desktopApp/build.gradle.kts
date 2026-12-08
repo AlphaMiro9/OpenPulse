@@ -180,6 +180,9 @@ compose.desktop {
     application {
         mainClass = "com.maxrave.simpmusic.MainKt"
         jvmArgs += "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        // -PpackageJavaHome=<JDK> packages with that JDK (and its architecture), e.g. an x64 JDK
+        // on Windows on ARM, where the bundled SQLite driver has no arm64 binary.
+        providers.gradleProperty("packageJavaHome").orNull?.let { javaHome = it }
 
         nativeDistributions {
             appResourcesRootDir = rootDir.resolve("mpv-natives/")

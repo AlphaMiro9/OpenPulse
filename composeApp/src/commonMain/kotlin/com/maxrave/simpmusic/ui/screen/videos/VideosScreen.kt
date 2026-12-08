@@ -4,37 +4,44 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,67 +52,108 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.eygraber.uri.Uri
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
+import com.maxrave.domain.data.model.pulse.PulseExplore
+import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
-import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
+import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.fileSaverResult
 import com.maxrave.simpmusic.expect.ui.filePickerResult
-import com.maxrave.simpmusic.expect.ui.layerBackdrop
-import com.maxrave.simpmusic.expect.ui.rememberBackdrop
-import com.maxrave.simpmusic.ui.component.liquidGlass
-import com.maxrave.simpmusic.ui.icon.Delete
-import com.maxrave.simpmusic.ui.icon.Download
-import com.maxrave.simpmusic.ui.icon.IosShare
+import com.maxrave.simpmusic.extension.mouseDragScroll
+import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.EndOfPage
+import com.maxrave.simpmusic.ui.component.SearchTextField
+import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
+import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.MoreVert
 import com.maxrave.simpmusic.ui.icon.Refresh
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideoChannelDestination
+import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.VideoListState
 import com.maxrave.simpmusic.viewModel.VideosTab
 import com.maxrave.simpmusic.viewModel.VideosViewModel
-import com.maxrave.simpmusic.viewModel.formatCount
 import com.maxrave.simpmusic.viewModel.formatDuration
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.app_icon
+import simpmusic.composeapp.generated.resources.op_add_watch_later
 import simpmusic.composeapp.generated.resources.op_clear_history
+import simpmusic.composeapp.generated.resources.op_date_any
+import simpmusic.composeapp.generated.resources.op_date_day
+import simpmusic.composeapp.generated.resources.op_date_hour
+import simpmusic.composeapp.generated.resources.op_date_month
+import simpmusic.composeapp.generated.resources.op_date_week
+import simpmusic.composeapp.generated.resources.op_date_year
+import simpmusic.composeapp.generated.resources.op_duration
+import simpmusic.composeapp.generated.resources.op_duration_any
+import simpmusic.composeapp.generated.resources.op_duration_long
+import simpmusic.composeapp.generated.resources.op_duration_medium
+import simpmusic.composeapp.generated.resources.op_duration_short
 import simpmusic.composeapp.generated.resources.op_empty_feed
 import simpmusic.composeapp.generated.resources.op_empty_history
 import simpmusic.composeapp.generated.resources.op_empty_subscriptions
+import simpmusic.composeapp.generated.resources.op_empty_watch_later
 import simpmusic.composeapp.generated.resources.op_error
+import simpmusic.composeapp.generated.resources.op_explore_empty
+import simpmusic.composeapp.generated.resources.op_explore_gaming
+import simpmusic.composeapp.generated.resources.op_explore_live
+import simpmusic.composeapp.generated.resources.op_explore_movies
+import simpmusic.composeapp.generated.resources.op_explore_music
+import simpmusic.composeapp.generated.resources.op_explore_podcasts
 import simpmusic.composeapp.generated.resources.op_export_subscriptions
 import simpmusic.composeapp.generated.resources.op_feed
 import simpmusic.composeapp.generated.resources.op_import_subscriptions
 import simpmusic.composeapp.generated.resources.op_listen_audio
 import simpmusic.composeapp.generated.resources.op_live
+import simpmusic.composeapp.generated.resources.op_remove_watch_later
 import simpmusic.composeapp.generated.resources.op_retry
 import simpmusic.composeapp.generated.resources.op_search_videos
+import simpmusic.composeapp.generated.resources.op_sort
+import simpmusic.composeapp.generated.resources.op_sort_date
+import simpmusic.composeapp.generated.resources.op_sort_relevance
+import simpmusic.composeapp.generated.resources.op_sort_views
 import simpmusic.composeapp.generated.resources.op_subscriptions
-import simpmusic.composeapp.generated.resources.op_videos_tab
+import simpmusic.composeapp.generated.resources.op_upload_date
 import simpmusic.composeapp.generated.resources.op_views
 import simpmusic.composeapp.generated.resources.op_watch_history
+import simpmusic.composeapp.generated.resources.op_watch_later
+import simpmusic.composeapp.generated.resources.videos
 
-private val CardShape = RoundedCornerShape(20.dp)
+/** YouTube's red, used for the LIVE badge. */
+internal val YouTubeRed = Color(0xFFFF0033)
+
+/** Below this width the page is a phone: one column, thumbnails edge to edge, like the YouTube app. */
+private val PhoneMaxWidth = 600.dp
 
 /**
- * OpenPulse's video home (the FreeTube side): subscription feed, YouTube search, followed channels
- * and watch history. The header floats as liquid glass over the scrolling grid, which is the
- * backdrop it refracts.
+ * OpenPulse's video section, laid out like YouTube and FreeTube rather than like the music part: a solid
+ * top bar with the logo, search and refresh, one row of category chips, and a feed of large thumbnails
+ * with the channel's initial beside each title. Phones get a single edge-to-edge column, wider windows a
+ * grid of rounded thumbnails.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideosScreen(
     innerPadding: PaddingValues,
@@ -119,9 +167,19 @@ fun VideosScreen(
     val subscriptions by viewModel.subscriptions.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val filter by viewModel.filter.collectAsStateWithLifecycle()
+    val exploreKind by viewModel.exploreKind.collectAsStateWithLifecycle()
+    val explore by viewModel.explore.collectAsStateWithLifecycle()
+    val watchLater by viewModel.watchLater.collectAsStateWithLifecycle()
+    val watchLaterIds by viewModel.watchLaterIds.collectAsStateWithLifecycle()
+    val laterActions = WatchLaterActions(watchLaterIds, viewModel::toggleWatchLater)
 
-    val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
     val gridState = rememberLazyGridState()
+    val pullState = rememberPullToRefreshState()
+    // The search bar is open while results show, or after the search icon was tapped.
+    var searchOpen by remember { mutableStateOf(false) }
+    val searching = searchOpen || tab == VideosTab.SEARCH
+
     val importLauncher = filePickerResult { uri -> uri?.let { viewModel.importSubscriptions(Uri.parse(it)) } }
     val exportLauncher =
         fileSaverResult(fileName = "openpulse-subscriptions.db", mimeType = "application/octet-stream") { uri ->
@@ -130,197 +188,414 @@ fun VideosScreen(
 
     LaunchedEffect(Unit) { viewModel.ensureFeed() }
 
-    // Infinite scroll for search results.
+    // Endless scrolling through search results.
     LaunchedEffect(gridState, tab) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { last ->
                 if (tab == VideosTab.SEARCH && last >= gridState.layoutInfo.totalItemsCount - 6) viewModel.loadMoreSearch()
             }
     }
+    // A new list starts at its top, as on YouTube.
+    LaunchedEffect(tab, exploreKind) { gridState.scrollToItem(0) }
 
     val openChannel: (String) -> Unit = { id -> navController.navigate(VideoChannelDestination(id)) }
-
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            state = gridState,
-            columns = GridCells.Adaptive(minSize = 300.dp),
-            modifier = Modifier.fillMaxSize().layerBackdrop(backdrop),
-            contentPadding =
-                PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 168.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 96.dp,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            message?.let { text ->
-                fullLine {
-                    Text(
-                        text,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { viewModel.messageShown() }.padding(vertical = 4.dp),
-                    )
-                }
-            }
-            when (tab) {
-                VideosTab.FEED -> {
-                    videoList(
-                        state = feed,
-                        empty = Res.string.op_empty_feed,
-                        onRetry = viewModel::refreshFeed,
-                        onPlay = { v, audio -> viewModel.play(v, feed.items, "Feed", audio) },
-                        onChannel = openChannel,
-                    )
-                }
-
-                VideosTab.SEARCH -> {
-                    videoList(
-                        state = search,
-                        empty = null,
-                        onRetry = { viewModel.search() },
-                        onPlay = { v, audio -> viewModel.play(v, search.items, "\"$query\"", audio) },
-                        onChannel = openChannel,
-                    )
-                }
-
-                VideosTab.HISTORY -> {
-                    if (history.isNotEmpty()) {
-                        fullLine {
-                            PillAction(stringResource(Res.string.op_clear_history), { Icon(SimpIcons.Delete, null) }) {
-                                viewModel.clearHistory()
-                            }
-                        }
-                    }
-                    videoList(
-                        state = VideoListState(items = history),
-                        empty = Res.string.op_empty_history,
-                        onRetry = {},
-                        onPlay = { v, audio -> viewModel.play(v, history, "History", audio) },
-                        onChannel = openChannel,
-                    )
-                }
-
-                VideosTab.CHANNELS -> {
-                    fullLine {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            PillAction(stringResource(Res.string.op_import_subscriptions), { Icon(SimpIcons.Download, null) }) {
-                                importLauncher.launch()
-                            }
-                            if (subscriptions.isNotEmpty()) {
-                                PillAction(stringResource(Res.string.op_export_subscriptions), { Icon(SimpIcons.IosShare, null) }) {
-                                    exportLauncher.launch()
-                                }
-                            }
-                        }
-                    }
-                    if (subscriptions.isEmpty()) {
-                        fullLine { EmptyHint(stringResource(Res.string.op_empty_subscriptions)) }
-                    }
-                    items(subscriptions, key = { "ch_" + it.id }) { ch ->
-                        ChannelRow(ch) { openChannel(ch.id) }
-                    }
-                }
-            }
+    val refreshing =
+        when (tab) {
+            VideosTab.FEED -> feed.loading && feed.items.isNotEmpty()
+            VideosTab.EXPLORE -> explore.loading && explore.items.isNotEmpty()
+            VideosTab.SEARCH -> search.loading && search.items.isNotEmpty() && search.nextPage == null
+            else -> false
         }
+    val refresh: () -> Unit = {
+        when (tab) {
+            VideosTab.FEED -> viewModel.refreshFeed()
+            VideosTab.EXPLORE -> viewModel.loadExplore()
+            VideosTab.SEARCH -> viewModel.search()
+            else -> Unit
+        }
+    }
 
-        VideosHeader(
-            backdrop = backdrop,
-            tab = tab,
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        VideosTopBar(
+            searching = searching,
             query = query,
             onQuery = viewModel::setQuery,
-            onSearch = { viewModel.search() },
-            onTab = viewModel::selectTab,
-            onRefresh = viewModel::refreshFeed,
+            onOpenSearch = { searchOpen = true },
+            onCloseSearch = {
+                searchOpen = false
+                if (tab == VideosTab.SEARCH) viewModel.selectTab(VideosTab.FEED)
+            },
+            onSearch = {
+                searchOpen = false
+                viewModel.search()
+            },
+            onRefresh = refresh,
         )
+        if (tab == VideosTab.SEARCH) {
+            SearchFilterRow(filter, viewModel::setFilter)
+        } else if (!searching) {
+            CategoryRow(
+                tab = tab,
+                exploreKind = exploreKind,
+                onTab = viewModel::selectTab,
+                onExplore = { kind ->
+                    viewModel.selectTab(VideosTab.EXPLORE)
+                    viewModel.selectExplore(kind)
+                },
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val phone = maxWidth < PhoneMaxWidth
+            val side: Dp = if (phone) 0.dp else 16.dp
+            PullToRefreshBox(
+                modifier = Modifier.fillMaxSize(),
+                state = pullState,
+                isRefreshing = refreshing,
+                onRefresh = refresh,
+            ) {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = if (phone) GridCells.Fixed(1) else GridCells.Adaptive(minSize = 300.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding =
+                        PaddingValues(
+                            start = side,
+                            end = side,
+                            top = 12.dp,
+                            bottom = innerPadding.calculateBottomPadding() + DesktopMiniPlayerClearance,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (phone) 20.dp else 28.dp),
+                ) {
+                    message?.let { text ->
+                        fullLine {
+                            Text(
+                                text,
+                                style = typo().bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { viewModel.messageShown() }.padding(horizontal = 16.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    when (tab) {
+                        VideosTab.FEED ->
+                            videoList(
+                                state = feed,
+                                empty = Res.string.op_empty_feed,
+                                onRetry = viewModel::refreshFeed,
+                                onPlay = { v, audio -> viewModel.play(v, feed.items, "Feed", audio) },
+                                onChannel = openChannel,
+                                later = laterActions,
+                                edgeToEdge = phone,
+                            )
+
+                        VideosTab.SEARCH ->
+                            videoList(
+                                state = search,
+                                empty = null,
+                                onRetry = { viewModel.search() },
+                                onPlay = { v, audio -> viewModel.play(v, search.items, "\"$query\"", audio) },
+                                onChannel = openChannel,
+                                later = laterActions,
+                                edgeToEdge = phone,
+                            )
+
+                        VideosTab.EXPLORE ->
+                            videoList(
+                                state = explore,
+                                empty = Res.string.op_explore_empty,
+                                onRetry = viewModel::loadExplore,
+                                onPlay = { v, audio -> viewModel.play(v, explore.items, "Explore", audio) },
+                                onChannel = openChannel,
+                                later = laterActions,
+                                edgeToEdge = phone,
+                            )
+
+                        VideosTab.WATCH_LATER -> {
+                            sectionHeader(Res.string.op_watch_later)
+                            videoList(
+                                state = VideoListState(items = watchLater),
+                                empty = Res.string.op_empty_watch_later,
+                                onRetry = {},
+                                onPlay = { v, audio -> viewModel.play(v, watchLater, "Watch later", audio) },
+                                onChannel = openChannel,
+                                later = laterActions,
+                                edgeToEdge = phone,
+                            )
+                        }
+
+                        VideosTab.HISTORY -> {
+                            fullLine {
+                                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    SectionHeader(stringResource(Res.string.op_watch_history), Modifier.weight(1f))
+                                    if (history.isNotEmpty()) {
+                                        TextButton(onClick = viewModel::clearHistory) {
+                                            Text(stringResource(Res.string.op_clear_history), style = typo().labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+                            videoList(
+                                state = VideoListState(items = history),
+                                empty = Res.string.op_empty_history,
+                                onRetry = {},
+                                onPlay = { v, audio -> viewModel.play(v, history, "History", audio) },
+                                onChannel = openChannel,
+                                later = laterActions,
+                                edgeToEdge = phone,
+                            )
+                        }
+
+                        VideosTab.CHANNELS -> {
+                            fullLine {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    SectionHeader(stringResource(Res.string.op_subscriptions))
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        YouTubeChip(stringResource(Res.string.op_import_subscriptions), selected = false) { importLauncher.launch() }
+                                        if (subscriptions.isNotEmpty()) {
+                                            YouTubeChip(stringResource(Res.string.op_export_subscriptions), selected = false) { exportLauncher.launch() }
+                                        }
+                                    }
+                                }
+                            }
+                            if (subscriptions.isEmpty()) {
+                                fullLine { EmptyHint(stringResource(Res.string.op_empty_subscriptions)) }
+                            }
+                            items(subscriptions, key = { "ch_" + it.id }) { ch ->
+                                ChannelRow(ch) { openChannel(ch.id) }
+                            }
+                        }
+                    }
+                    fullLine { EndOfPage(withoutCredit = true) }
+                }
+            }
+            VerticalScrollBar(
+                scrollState = gridState,
+                modifier = Modifier.padding(bottom = DesktopMiniPlayerClearance),
+            )
+        }
     }
 }
 
+/** YouTube's top bar: logo and title, or the search field with a back arrow while searching. */
 @Composable
-private fun VideosHeader(
-    backdrop: PlatformBackdrop,
-    tab: VideosTab,
+private fun VideosTopBar(
+    searching: Boolean,
     query: String,
     onQuery: (String) -> Unit,
+    onOpenSearch: () -> Unit,
+    onCloseSearch: () -> Unit,
     onSearch: () -> Unit,
-    onTab: (VideosTab) -> Unit,
     onRefresh: () -> Unit,
 ) {
     val focus = LocalFocusManager.current
-    Column(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(Res.string.op_videos_tab),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .liquidGlass(backdrop, CircleShape)
-                    .clickable(onClick = onRefresh),
-                contentAlignment = Alignment.Center,
-            ) { Icon(SimpIcons.Refresh, null) }
-        }
+    val focusRequester = remember { FocusRequester() }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
         Row(
-            Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .liquidGlass(backdrop, RoundedCornerShape(25.dp), interactive = false)
-                .padding(horizontal = 16.dp),
+            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(SimpIcons.Search, null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(stringResource(Res.string.op_search_videos), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            if (searching) {
+                IconButton(onClick = {
+                    focus.clearFocus(force = true)
+                    onCloseSearch()
+                }) {
+                    Icon(SimpIcons.ArrowBackIosNew, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                 }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQuery,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions =
-                        KeyboardActions(onSearch = {
-                            focus.clearFocus()
-                            onSearch()
-                        }),
-                    modifier = Modifier.fillMaxWidth(),
+                SearchTextField(
+                    query = query,
+                    onQueryChange = onQuery,
+                    placeholder = stringResource(Res.string.op_search_videos),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp).focusRequester(focusRequester),
+                    onSearch = {
+                        focus.clearFocus(force = true)
+                        onSearch()
+                    },
                 )
+                // Opening the search bar puts the cursor straight into the field, as YouTube does.
+                LaunchedEffect(Unit) { if (query.isBlank()) runCatching { focusRequester.requestFocus() } }
+            } else {
+                Spacer(Modifier.width(8.dp))
+                PlayLogo()
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(Res.string.videos),
+                    style = typo().titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onRefresh) {
+                    Icon(SimpIcons.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+                }
+                IconButton(onClick = onOpenSearch) {
+                    Icon(SimpIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                VideosTab.FEED to Res.string.op_feed,
-                VideosTab.CHANNELS to Res.string.op_subscriptions,
-                VideosTab.HISTORY to Res.string.op_watch_history,
-            ).forEach { (t, label) ->
-                val selected = tab == t
-                Box(
-                    Modifier
-                        .then(
-                            if (selected) {
-                                Modifier.liquidGlass(backdrop, RoundedCornerShape(18.dp))
-                            } else {
-                                Modifier.clip(RoundedCornerShape(18.dp))
-                            },
-                        ).clickable { onTab(t) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        stringResource(label),
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.7f),
-                    )
-                }
+    }
+}
+
+/** The OpenPulse logo at the start of the bar, where YouTube shows its own. */
+@Composable
+private fun PlayLogo() {
+    Image(
+        painter = painterResource(Res.drawable.app_icon),
+        contentDescription = null,
+        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)),
+    )
+}
+
+/** One row of categories, YouTube's chip bar: subscriptions, the trending lists, and your own lists. */
+@Composable
+private fun CategoryRow(
+    tab: VideosTab,
+    exploreKind: PulseExplore,
+    onTab: (VideosTab) -> Unit,
+    onExplore: (PulseExplore) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val exploreLabels =
+        listOf(
+            PulseExplore.LIVE to Res.string.op_explore_live,
+            PulseExplore.GAMING to Res.string.op_explore_gaming,
+            PulseExplore.PODCASTS to Res.string.op_explore_podcasts,
+            PulseExplore.MUSIC to Res.string.op_explore_music,
+            PulseExplore.MOVIES to Res.string.op_explore_movies,
+        )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .mouseDragScroll(scroll)
+            .horizontalScroll(scroll)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        YouTubeChip(stringResource(Res.string.op_feed), selected = tab == VideosTab.FEED) { onTab(VideosTab.FEED) }
+        exploreLabels.forEach { (kind, label) ->
+            YouTubeChip(stringResource(label), selected = tab == VideosTab.EXPLORE && exploreKind == kind) { onExplore(kind) }
+        }
+        Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)))
+        YouTubeChip(stringResource(Res.string.op_subscriptions), selected = tab == VideosTab.CHANNELS) { onTab(VideosTab.CHANNELS) }
+        YouTubeChip(stringResource(Res.string.op_watch_later), selected = tab == VideosTab.WATCH_LATER) { onTab(VideosTab.WATCH_LATER) }
+        YouTubeChip(stringResource(Res.string.op_watch_history), selected = tab == VideosTab.HISTORY) { onTab(VideosTab.HISTORY) }
+    }
+}
+
+/** YouTube's chip: a small rounded rectangle, light when selected, grey otherwise. */
+@Composable
+private fun YouTubeChip(
+    text: String,
+    selected: Boolean,
+    trailingArrow: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
+    val fg = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+    Row(
+        Modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(start = 12.dp, end = if (trailingArrow) 6.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = typo().labelMedium, fontWeight = FontWeight.Medium, color = fg, maxLines = 1)
+        if (trailingArrow) {
+            Icon(SimpIcons.KeyboardArrowDown, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** YouTube's search filters as chips with a drop-down each: sort, upload date, length. */
+@Composable
+private fun SearchFilterRow(
+    filter: PulseSearchFilter,
+    onFilter: (PulseSearchFilter) -> Unit,
+) {
+    val sorts = PulseSearchFilter.Sort.entries
+    val dates = PulseSearchFilter.UploadDate.entries
+    val durations = PulseSearchFilter.Duration.entries
+    val sortLabels = listOf(Res.string.op_sort_relevance, Res.string.op_sort_date, Res.string.op_sort_views)
+    val dateLabels =
+        listOf(Res.string.op_date_any, Res.string.op_date_hour, Res.string.op_date_day, Res.string.op_date_week, Res.string.op_date_month, Res.string.op_date_year)
+    val durationLabels = listOf(Res.string.op_duration_any, Res.string.op_duration_short, Res.string.op_duration_medium, Res.string.op_duration_long)
+    val scroll = rememberScrollState()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .mouseDragScroll(scroll)
+            .horizontalScroll(scroll)
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            title = Res.string.op_sort,
+            labels = sortLabels,
+            selected = sorts.indexOf(filter.sort),
+            isDefault = filter.sort == PulseSearchFilter.Sort.RELEVANCE,
+        ) { onFilter(filter.copy(sort = sorts[it])) }
+        FilterChip(
+            title = Res.string.op_upload_date,
+            labels = dateLabels,
+            selected = dates.indexOf(filter.uploadDate),
+            isDefault = filter.uploadDate == PulseSearchFilter.UploadDate.ANY,
+        ) { onFilter(filter.copy(uploadDate = dates[it])) }
+        FilterChip(
+            title = Res.string.op_duration,
+            labels = durationLabels,
+            selected = durations.indexOf(filter.duration),
+            isDefault = filter.duration == PulseSearchFilter.Duration.ANY,
+        ) { onFilter(filter.copy(duration = durations[it])) }
+    }
+}
+
+/** A chip that shows its current choice (or its title while unchanged) and opens a list to pick from. */
+@Composable
+private fun FilterChip(
+    title: StringResource,
+    labels: List<StringResource>,
+    selected: Int,
+    isDefault: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        YouTubeChip(
+            text = if (isDefault) stringResource(title) else stringResource(labels[selected]),
+            selected = !isDefault,
+            trailingArrow = true,
+        ) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            labels.forEachIndexed { i, label ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(label),
+                            style = typo().labelMedium,
+                            fontWeight = if (i == selected) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(i)
+                    },
+                )
             }
         }
     }
@@ -330,119 +605,180 @@ private fun LazyGridScope.fullLine(content: @Composable () -> Unit) {
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 }
 
+private fun LazyGridScope.sectionHeader(title: StringResource) {
+    fullLine { SectionHeader(stringResource(title), Modifier.padding(horizontal = 16.dp)) }
+}
+
+@Composable
+private fun SectionHeader(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        style = typo().titleLarge,
+        fontWeight = FontWeight.Bold,
+        fontSize = 20.sp,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = modifier,
+    )
+}
+
 private fun LazyGridScope.videoList(
     state: VideoListState,
     empty: StringResource?,
     onRetry: () -> Unit,
     onPlay: (PulseVideo, Boolean) -> Unit,
     onChannel: (String) -> Unit,
+    later: WatchLaterActions? = null,
+    edgeToEdge: Boolean = false,
 ) {
     if (state.items.isEmpty() && !state.loading && state.error == null && empty != null) {
         fullLine { EmptyHint(stringResource(empty)) }
     }
     items(state.items, key = { it.id }) { video ->
-        VideoCard(video, onPlay = { audio -> onPlay(video, audio) }, onChannel = onChannel)
+        VideoCard(
+            video,
+            onPlay = { audio -> onPlay(video, audio) },
+            onChannel = onChannel,
+            savedForLater = later?.let { video.id in it.ids },
+            onToggleLater = later?.let { l -> { l.toggle(video) } },
+            edgeToEdge = edgeToEdge,
+        )
     }
     if (state.loading) {
-        fullLine {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        }
+        fullLine { CenterLoadingBox(Modifier.fillMaxWidth().height(160.dp)) }
     }
     state.error?.let { error ->
         fullLine {
             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(Res.string.op_error, error), color = MaterialTheme.colorScheme.error)
                 Text(
-                    stringResource(Res.string.op_retry),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = onRetry).padding(8.dp),
+                    stringResource(Res.string.op_error, error),
+                    style = typo().bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
                 )
+                TextButton(onClick = onRetry) { Text(stringResource(Res.string.op_retry), style = typo().labelMedium) }
             }
         }
     }
 }
 
+/**
+ * One video as YouTube shows it: the thumbnail with its length, then the channel's round initial, the
+ * title in two lines and "channel · views · age" below, and a ⋮ menu. With [edgeToEdge] (phones) the
+ * thumbnail runs to the screen edges without rounded corners.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun VideoCard(
     video: PulseVideo,
     onPlay: (audioOnly: Boolean) -> Unit,
     onChannel: (String) -> Unit,
+    savedForLater: Boolean? = null,
+    onToggleLater: (() -> Unit)? = null,
+    edgeToEdge: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val thumbShape = if (edgeToEdge) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp)
     Column(
-        Modifier
-            .clip(CardShape)
-            .combinedClickable(onClick = { onPlay(false) }, onLongClick = { menu = true }),
+        Modifier.combinedClickable(onClick = { onPlay(false) }, onLongClick = { menu = true }),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(CardShape).background(Color(0x22FFFFFF))) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(thumbShape)
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+        ) {
             AsyncImage(
                 model = video.thumbnail,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            val badge =
-                when {
-                    video.isLive -> stringResource(Res.string.op_live)
-                    else -> formatDuration(video.durationSeconds)
-                }
+            val badge = if (video.isLive) stringResource(Res.string.op_live) else formatDuration(video.durationSeconds)
             if (badge.isNotEmpty()) {
                 Text(
                     badge,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = typo().labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     modifier =
                         Modifier
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (video.isLive) Color(0xE6E0123C) else Color(0xB3000000))
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (video.isLive) YouTubeRed else Color(0xCC000000))
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }
         }
-        Row(Modifier.padding(top = 10.dp, start = 4.dp), verticalAlignment = Alignment.Top) {
+        Row(
+            Modifier.padding(start = if (edgeToEdge) 12.dp else 0.dp, top = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            ChannelInitial(video.channelName, Modifier.clickable(enabled = video.channelId != null) { video.channelId?.let(onChannel) })
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     video.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    style = typo().titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 val meta =
                     listOfNotNull(
                         video.channelName.takeIf { it.isNotBlank() },
-                        video.views?.let { stringResource(Res.string.op_views, formatCount(it)) },
-                        video.uploadedText,
+                        video.views?.let { stringResource(Res.string.op_views, compactCount(it)) },
+                        uploadedAgo(video),
                     ).joinToString(" · ")
                 Text(
                     meta,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                    maxLines = 1,
+                    style = typo().bodySmall,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable(enabled = video.channelId != null) { video.channelId?.let(onChannel) },
+                    // The small Poppins line cut off the stem of its first letter; a hair of start padding keeps it whole.
+                    modifier = Modifier.padding(start = 1.dp),
                 )
             }
             Box {
-                Icon(
-                    SimpIcons.MoreVert,
-                    null,
-                    modifier = Modifier.clip(CircleShape).clickable { menu = true }.padding(6.dp),
-                )
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
+                    Icon(SimpIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
+                }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(Res.string.op_listen_audio)) }, onClick = {
-                        menu = false
-                        onPlay(true)
-                    })
-                    video.channelId?.let { id ->
-                        DropdownMenuItem(text = { Text(video.channelName) }, onClick = {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(Res.string.op_listen_audio), style = typo().labelSmall) },
+                        onClick = {
                             menu = false
-                            onChannel(id)
-                        })
+                            onPlay(true)
+                        },
+                    )
+                    if (savedForLater != null && onToggleLater != null) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(if (savedForLater) Res.string.op_remove_watch_later else Res.string.op_add_watch_later),
+                                    style = typo().labelSmall,
+                                )
+                            },
+                            onClick = {
+                                menu = false
+                                onToggleLater()
+                            },
+                        )
+                    }
+                    video.channelId?.let { id ->
+                        DropdownMenuItem(
+                            text = { Text(video.channelName, style = typo().labelSmall) },
+                            onClick = {
+                                menu = false
+                                onChannel(id)
+                            },
+                        )
                     }
                 }
             }
@@ -450,44 +786,62 @@ fun VideoCard(
     }
 }
 
+/** The channel's first letter in a coloured circle, standing in for its picture (search results carry none). */
+@Composable
+internal fun ChannelInitial(
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette =
+        listOf(
+            Color(0xFFE53935),
+            Color(0xFF8E24AA),
+            Color(0xFF3949AB),
+            Color(0xFF039BE5),
+            Color(0xFF00897B),
+            Color(0xFF7CB342),
+            Color(0xFFFB8C00),
+            Color(0xFF6D4C41),
+        )
+    val color = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
+    Box(
+        modifier.size(36.dp).clip(CircleShape).background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.trim().firstOrNull()?.uppercase() ?: "?",
+            style = typo().labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+        )
+    }
+}
+
+/** A followed channel: round picture and name, as in YouTube's channel list. */
 @Composable
 private fun ChannelRow(
     channel: PulseChannelRef,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.clip(CardShape).clickable(onClick = onClick).padding(8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = channel.thumbnail,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(CircleShape).background(Color(0x22FFFFFF)),
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
         )
-        Spacer(Modifier.width(14.dp))
-        Text(channel.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Flat translucent pill for actions inside the scrolling content (glass may only sit outside its own backdrop source). */
-@Composable
-fun PillAction(
-    label: String,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.75f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.width(16.dp))
+        Text(
+            channel.name,
+            style = typo().labelMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -495,8 +849,14 @@ fun PillAction(
 private fun EmptyHint(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-        modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 8.dp),
+        style = typo().bodyMedium,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp, horizontal = 24.dp),
     )
 }
+
+/** Welche Videos in "Später ansehen" liegen, und wie man eines hinzufügt oder entfernt. */
+class WatchLaterActions(
+    val ids: Set<String>,
+    val toggle: (PulseVideo) -> Unit,
+)

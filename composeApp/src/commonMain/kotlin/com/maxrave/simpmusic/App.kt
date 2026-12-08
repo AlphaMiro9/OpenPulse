@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.simpmusic.ui.screen.videos.VideoWatchScreen
+import com.maxrave.simpmusic.viewModel.VideoWatch
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -203,6 +205,9 @@ fun App(
             item != null && item != GenericMediaItem.EMPTY
         }
     }
+
+    // The YouTube-style watch page of the video section covers the bars, as YouTube does.
+    val videoWatchOpen by VideoWatch.open.collectAsStateWithLifecycle()
 
     // Now playing screen
     var isShowNowPlaylistScreen by rememberSaveable {
@@ -499,6 +504,17 @@ fun App(
             it.hasRoute(FullscreenDestination::class) || it.hasRoute(WrappedDestination::class)
         } == true
     }
+    // Developer switch: start on the Videos tab with -Dopenpulse.start=videos (used to check that tab in builds).
+    var devStartDone by remember { mutableStateOf(false) }
+    LaunchedEffect(navBackStackEntry) {
+        // Waits for the first destination: navigating before the graph is set throws.
+        if (!devStartDone && navBackStackEntry != null &&
+            getPlatform() == Platform.Desktop && System.getProperty("openpulse.start") == "videos"
+        ) {
+            devStartDone = true
+            navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination)
+        }
+    }
     LaunchedEffect(showAnalyticsTab) {
         // Turning tracking off removes the Analytics tab, so leaving the user standing on it would
         // strand them on a screen no tab points at anymore.
@@ -585,7 +601,7 @@ fun App(
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
-                        isNavBarVisible,
+                        isNavBarVisible && !videoWatchOpen,
                         enter = fadeIn() + slideInHorizontally(),
                         exit = fadeOut(),
                     ) {
@@ -660,7 +676,7 @@ fun App(
                 ) {
                     val tabletMiniPlayer: @Composable (Modifier) -> Unit = { modifier ->
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = isShowMiniPlayer && isTablet && !isInFullscreen,
+                            visible = isShowMiniPlayer && isTablet && !isInFullscreen && !videoWatchOpen,
                             modifier = modifier,
                             enter = fadeIn() + slideInHorizontally(),
                             exit = fadeOut(),
@@ -902,6 +918,21 @@ fun App(
                             }
                         }
                     }
+                }
+
+                // Videos from the video section open YouTube's watch page instead of the music player.
+                LaunchedEffect(videoWatchOpen) {
+                    if (videoWatchOpen) isShowNowPlaylistScreen = false
+                }
+                LaunchedEffect(isShowNowPlaylistScreen) {
+                    val id = nowPlayingData?.mediaItem?.mediaId
+                    if (isShowNowPlaylistScreen && VideoWatch.videoMode.value && VideoWatch.queue.value.any { it.id == id }) {
+                        isShowNowPlaylistScreen = false
+                        VideoWatch.open.value = true
+                    }
+                }
+                if (videoWatchOpen && !isInFullscreen) {
+                    VideoWatchScreen(navController = navController, onClose = { VideoWatch.open.value = false })
                 }
 
                 if (isShowNowPlaylistScreen && !isTabletLandscape) {

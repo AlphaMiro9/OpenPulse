@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="op_videos_tab">Videos</string>
-    <string name="op_feed">Feed</string>
+    <string name="op_feed">Abos</string>
     <string name="op_subscriptions">Kanäle</string>
     <string name="op_watch_history">Verlauf</string>
     <string name="op_search_videos">YouTube-Videos suchen</string>
@@ -23,4 +23,80 @@
     <string name="op_retry">Erneut versuchen</string>
     <string name="op_error">Etwas ist schiefgelaufen: %1$s</string>
     <string name="op_listen_audio">Nur Audio hören</string>
+    <string name="op_search_results">Suchergebnisse</string>
+    <string name="op_explore">Entdecken</string>
+    <string name="op_watch_later">Später ansehen</string>
+    <string name="op_add_watch_later">Zu „Später ansehen“ hinzufügen</string>
+    <string name="op_remove_watch_later">Aus „Später ansehen“ entfernen</string>
+    <string name="op_empty_watch_later">Videos, die du für später speicherst, erscheinen hier.</string>
+    <string name="op_explore_live">Live</string>
+    <string name="op_explore_gaming">Gaming</string>
+    <string name="op_explore_podcasts">Podcasts</string>
+    <string name="op_explore_music">Musik</string>
+    <string name="op_explore_movies">Filme &amp; Serien</string>
+    <string name="op_sort">Sortieren</string>
+    <string name="op_sort_relevance">Relevanz</string>
+    <string name="op_sort_date">Neueste zuerst</string>
+    <string name="op_sort_views">Meiste Aufrufe</string>
+    <string name="op_sort_rating">Bewertung</string>
+    <string name="op_upload_date">Hochgeladen</string>
+    <string name="op_date_any">Jederzeit</string>
+    <string name="op_date_hour">Letzte Stunde</string>
+    <string name="op_date_day">Heute</string>
+    <string name="op_date_week">Diese Woche</string>
+    <string name="op_date_month">Dieser Monat</string>
+    <string name="op_date_year">Dieses Jahr</string>
+    <string name="op_duration">Länge</string>
+    <string name="op_duration_any">Beliebig</string>
+    <string name="op_duration_short">Unter 4 Minuten</string>
+    <string name="op_duration_medium">4–20 Minuten</string>
+    <string name="op_duration_long">Über 20 Minuten</string>
+    <string name="op_explore_empty">Gerade nichts zu sehen.</string>
+    <string name="op_count_thousand">%1$s Tsd.</string>
+    <string name="op_count_million">%1$s Mio.</string>
+    <string name="op_count_billion">%1$s Mrd.</string>
+    <string name="op_decimal_separator">,</string>
+    <string name="op_just_now">Gerade eben</string>
+    <plurals name="op_ago_minutes">
+        <item quantity="one">vor %1$d Minute</item>
+        <item quantity="other">vor %1$d Minuten</item>
+    </plurals>
+    <plurals name="op_ago_hours">
+        <item quantity="one">vor %1$d Stunde</item>
+        <item quantity="other">vor %1$d Stunden</item>
+    </plurals>
+    <plurals name="op_ago_days">
+        <item quantity="one">vor %1$d Tag</item>
+        <item quantity="other">vor %1$d Tagen</item>
+    </plurals>
+    <plurals name="op_ago_weeks">
+        <item quantity="one">vor %1$d Woche</item>
+        <item quantity="other">vor %1$d Wochen</item>
+    </plurals>
+    <plurals name="op_ago_months">
+        <item quantity="one">vor %1$d Monat</item>
+        <item quantity="other">vor %1$d Monaten</item>
+    </plurals>
+    <plurals name="op_ago_years">
+        <item quantity="one">vor %1$d Jahr</item>
+        <item quantity="other">vor %1$d Jahren</item>
+    </plurals>
+    <string name="op_about_title">Über OpenPulse</string>
+    <string name="op_about_text">OpenPulse vereint Musik und Videos in einer App – ohne Werbung, ohne Tracking und ohne Konto. Musik kommt von YouTube Music, Videos von YouTube, und alles, was du speicherst, bleibt auf deinem Gerät.</string>
+    <string name="op_about_github">OpenPulse auf GitHub</string>
+    <string name="op_about_github_sub">Quellcode, Updates und Downloads</string>
+    <string name="op_about_issue">Fehler melden</string>
+    <string name="op_about_issue_sub">Fehler gefunden oder eine Idee? Schreib uns auf GitHub</string>
+    <string name="op_about_releases">Alle Versionen</string>
+    <string name="op_about_releases_sub">Neueste OpenPulse-Version herunterladen</string>
+    <string name="op_about_based_on">Basiert auf</string>
+    <string name="op_about_based_on_text">OpenPulse baut auf diesen Open-Source-Projekten auf (GPL-3.0). Danke an ihre Entwickler!</string>
+    <string name="op_about_simpmusic">OpenPulse – Musik-Teil, von maxrave-dev</string>
+    <string name="op_about_freetube">FreeTube – Vorbild für den Video-Teil</string>
+    <string name="op_about_newpipe">NewPipe Extractor – liest YouTube-Videos aus</string>
+    <string name="op_about_copyright">© %1$s OpenPulse · GPL-3.0</string>
+    <string name="op_up_next">Als Nächstes</string>
+    <string name="op_subscribed">Abonniert</string>
+    <string name="op_saved">Gespeichert</string>
+    <string name="op_fullscreen">Vollbild</string>
 </resources>

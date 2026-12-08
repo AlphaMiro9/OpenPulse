@@ -408,7 +408,12 @@ import simpmusic.composeapp.generated.resources.lyrics_style_apple_music
 import simpmusic.composeapp.generated.resources.lyrics_style_classic
 import simpmusic.composeapp.generated.resources.main_lyrics_provider
 import simpmusic.composeapp.generated.resources.manage_your_youtube_accounts
-import simpmusic.composeapp.generated.resources.maxrave_dev
+import simpmusic.composeapp.generated.resources.op_about_based_on
+import simpmusic.composeapp.generated.resources.op_about_github
+import simpmusic.composeapp.generated.resources.op_about_github_sub
+import simpmusic.composeapp.generated.resources.op_about_issue
+import simpmusic.composeapp.generated.resources.op_about_issue_sub
+import simpmusic.composeapp.generated.resources.op_about_title
 import simpmusic.composeapp.generated.resources.monthly
 import simpmusic.composeapp.generated.resources.never
 import simpmusic.composeapp.generated.resources.no_account
@@ -2946,41 +2951,6 @@ fun SettingScreen(
                         switch = (autoCheckUpdate to { viewModel.setAutoCheckUpdate(it) }),
                     )
                     SettingItem(
-                        title = stringResource(Res.string.update_channel),
-                        subtitle =
-                            if (updateChannel == DataStoreManager.FDROID) {
-                                "F-Droid"
-                            } else {
-                                "SimpMusic GitHub Release"
-                            },
-                        onClick = {
-                            viewModel.setAlertData(
-                                SettingAlertState(
-                                    title = runBlocking { getString(Res.string.update_channel) },
-                                    selectOne =
-                                        SettingAlertState.SelectData(
-                                            listSelect =
-                                                listOf(
-                                                    (updateChannel == DataStoreManager.FDROID) to "F-Droid",
-                                                    (updateChannel == DataStoreManager.GITHUB) to "SimpMusic GitHub Release",
-                                                ),
-                                        ),
-                                    confirm =
-                                        runBlocking { getString(Res.string.change) } to { state ->
-                                            viewModel.setUpdateChannel(
-                                                when (state.selectOne?.getSelected()) {
-                                                    "F-Droid" -> DataStoreManager.FDROID
-                                                    "SimpMusic GitHub Release" -> DataStoreManager.GITHUB
-                                                    else -> DataStoreManager.GITHUB
-                                                },
-                                            )
-                                        },
-                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                ),
-                            )
-                        },
-                    )
-                    SettingItem(
                         title = stringResource(Res.string.check_for_update),
                         subtitle = checkForUpdateSubtitle,
                         onClick = {
@@ -2988,38 +2958,24 @@ fun SettingScreen(
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.author),
-                        subtitle = stringResource(Res.string.maxrave_dev),
+                        title = stringResource(Res.string.op_about_title),
+                        subtitle = stringResource(Res.string.op_about_based_on) + " SimpMusic · FreeTube",
                         onClick = {
-                            uriHandler.openUri("https://github.com/maxrave-dev")
+                            navController.navigate(CreditDestination)
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.follow_me_on_x),
-                        subtitle = "@maxrave_dev",
+                        title = stringResource(Res.string.op_about_github),
+                        subtitle = stringResource(Res.string.op_about_github_sub),
                         onClick = {
-                            uriHandler.openUri("https://x.com/maxrave_dev")
+                            uriHandler.openUri("https://github.com/AlphaMiro9/OpenPulse")
                         },
                     )
                     SettingItem(
-                        title = stringResource(Res.string.developer_blog),
-                        subtitle = stringResource(Res.string.developer_blog_tagline),
+                        title = stringResource(Res.string.op_about_issue),
+                        subtitle = stringResource(Res.string.op_about_issue_sub),
                         onClick = {
-                            uriHandler.openUri("https://www.simpmusic.org/blogs")
-                        },
-                    )
-                    if (getPlatform() == Platform.Android) {
-                        SettingItem(
-                            title = stringResource(Res.string.blog_notification_title),
-                            subtitle = stringResource(Res.string.blog_notification_description),
-                            switch = (blogNotificationEnabled to { viewModel.setBlogNotificationEnabled(it) }),
-                        )
-                    }
-                    SettingItem(
-                        title = stringResource(Res.string.buy_me_a_coffee),
-                        subtitle = stringResource(Res.string.donation),
-                        onClick = {
-                            uriHandler.openUri("https://github.com/sponsors/maxrave-dev")
+                            uriHandler.openUri("https://github.com/AlphaMiro9/OpenPulse/issues")
                         },
                     )
                     SettingItem(

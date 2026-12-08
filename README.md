@@ -58,8 +58,9 @@ tools/icons/       Generator für alle App-Icons aus dem Logo
 Voraussetzungen: JDK 21, Android SDK (für Android).
 
 ```bash
-# Desktop starten
-./gradlew :composeApp:mpvSetupAll :desktopApp:run
+# Desktop starten (einmalig mpv laden, dann starten)
+./gradlew :composeApp:mpvSetupAll --no-configuration-cache
+./gradlew :desktopApp:run --no-configuration-cache
 
 # Android-APK (Debug)
 ./gradlew :androidApp:assembleDebug

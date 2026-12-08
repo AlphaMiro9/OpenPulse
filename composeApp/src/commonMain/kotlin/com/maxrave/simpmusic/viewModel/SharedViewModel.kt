@@ -1332,7 +1332,8 @@ class SharedViewModel(
         // startup, can never miss a check that is already under way but not yet marked.
         _isCheckingUpdate.value = true
         viewModelScope.launch {
-            val updateChannel = dataStoreManager.updateChannel.first()
+            // OpenPulse is only released on GitHub; F-Droid would offer SimpMusic.
+            val updateChannel = DataStoreManager.GITHUB
             dataStoreManager.putString(
                 "CheckForUpdateAt",
                 System.currentTimeMillis().toString(),

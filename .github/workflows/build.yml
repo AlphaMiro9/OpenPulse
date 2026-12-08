@@ -52,7 +52,15 @@ jobs:
       - name: Fetch mpv natives
         run: ./gradlew :composeApp:mpvSetupAll --no-configuration-cache
       - name: Package
-        run: ./gradlew :desktopApp:packageDistributionForCurrentOS --no-configuration-cache
+        # One installer per system: on Windows the combined task also builds the app image, which
+        # writes into the folder the MSI is made from, and Gradle stops the build.
+        run: |
+          case "$RUNNER_OS" in
+            Windows) task=packageMsi ;;
+            macOS) task=packageDmg ;;
+            *) task=packageDistributionForCurrentOS ;;
+          esac
+          ./gradlew :desktopApp:$task --no-configuration-cache
       - name: Name ARM installer
         if: runner.os == 'Windows' && runner.arch == 'ARM64'
         run: for f in desktopApp/build/compose/binaries/main/msi/*.msi; do mv "$f" "${f%.msi}-arm64.msi"; done

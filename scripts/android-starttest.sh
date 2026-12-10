@@ -7,7 +7,8 @@ apk="$1"
 pkg="$2"
 mkdir -p shots
 # Every adb call gets a time limit: if the emulator itself dies, adb would otherwise wait forever.
-adb() { timeout 90 command adb "$@"; }
+ADB_BIN=$(command -v adb)
+adb() { timeout 90 "$ADB_BIN" "$@"; }
 
 adb install -r "$apk" || { echo "Installation fehlgeschlagen"; exit 1; }
 adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true

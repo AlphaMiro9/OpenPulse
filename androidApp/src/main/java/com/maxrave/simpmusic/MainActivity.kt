@@ -270,7 +270,8 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.getLocation()
 
-        if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
+        // No SimpMusic "official build" check: it compares against SimpMusic's package names and
+        // F-Droid keys, so it would lock every OpenPulse release out behind "Inoffizielle App".
         setContent {
             App(viewModel)
         }

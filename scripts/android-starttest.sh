@@ -20,6 +20,8 @@ sleep 3
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
 sleep 15
 adb exec-out screencap -p > shots/start-2.png
+# What the screen says: a running app can still be locked behind a blocking screen.
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml > shots/ui.xml || true
 
 adb logcat -d > shots/logcat.txt
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
@@ -32,6 +34,10 @@ grep -E "Fatal signal.*\($pkg\)|ANR in $pkg" shots/logcat.txt >> shots/crash.txt
 if [ -s shots/crash.txt ] || [ -z "$pid" ]; then
   echo "::error::OpenPulse ist beim Start abgestürzt (pid='${pid}')"
   head -80 shots/crash.txt
+  exit 1
+fi
+if grep -qiE "Inoffizielle App|Unofficial app|simpmusic\.org herunter" shots/ui.xml 2>/dev/null; then
+  echo "::error::OpenPulse startet, ist aber gesperrt (Bildschirm „Inoffizielle App“)"
   exit 1
 fi
 echo "OpenPulse läuft (pid $pid)"

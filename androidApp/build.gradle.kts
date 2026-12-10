@@ -85,8 +85,24 @@ android {
         }
     }
 
+    // Release signing: CI passes the OpenPulse key via OPENPULSE_KEYSTORE / OPENPULSE_KEYSTORE_PASSWORD.
+    // The key must never change, or installed copies can no longer be updated.
+    val releaseKeystore = System.getenv("OPENPULSE_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = System.getenv("OPENPULSE_KEYSTORE_PASSWORD")
+                keyAlias = "openpulse"
+                keyPassword = System.getenv("OPENPULSE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Without the key (forks, local builds) the debug key signs, so the APK still installs for testing.
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

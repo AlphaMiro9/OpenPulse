@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Installs an APK in the running emulator, starts it from the launcher and checks that it
+# survives the start. Usage: android-starttest.sh <apk> <package>
+# Leaves shots/start.png, shots/logcat.txt and shots/crash.txt (if any); exits 1 on a crash.
+set -u
+apk="$1"
+pkg="$2"
+mkdir -p shots
+
+adb install -r "$apk" || { echo "Installation fehlgeschlagen"; exit 1; }
+adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb logcat -c || true
+
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+sleep 45
+adb exec-out screencap -p > shots/start.png
+# Second start: the first one may still show onboarding; the app must survive a resume too.
+adb shell input keyevent KEYCODE_HOME
+sleep 3
+adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
+sleep 15
+adb exec-out screencap -p > shots/start-2.png
+
+adb logcat -d > shots/logcat.txt
+pid=$(adb shell pidof "$pkg" | tr -d '\r')
+
+# Crash lines of this app: Java crashes, native crashes and "App reagiert nicht".
+: > shots/crash.txt
+grep -A1 "FATAL EXCEPTION" shots/logcat.txt | grep -q "Process: $pkg," && grep -A60 "FATAL EXCEPTION" shots/logcat.txt >> shots/crash.txt
+grep -E "Fatal signal.*\($pkg\)|ANR in $pkg" shots/logcat.txt >> shots/crash.txt
+
+if [ -s shots/crash.txt ] || [ -z "$pid" ]; then
+  echo "::error::OpenPulse ist beim Start abgestürzt (pid='${pid}')"
+  head -80 shots/crash.txt
+  exit 1
+fi
+echo "OpenPulse läuft (pid $pid)"

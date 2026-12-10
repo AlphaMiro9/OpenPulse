@@ -15,13 +15,13 @@ adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
 sleep 45
 adb exec-out screencap -p > shots/start.png
 # Second start: the first one may still show onboarding; the app must survive a resume too.
-adb shell input keyevent KEYCODE_HOME
+timeout 20 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
 sleep 15
 adb exec-out screencap -p > shots/start-2.png
 # What the screen says: a running app can still be locked behind a blocking screen.
-adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml > shots/ui.xml || true
+timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && timeout 20 adb shell cat /sdcard/ui.xml > shots/ui.xml || true
 
 adb logcat -d > shots/logcat.txt
 pid=$(adb shell pidof "$pkg" | tr -d '\r')

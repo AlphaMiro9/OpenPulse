@@ -43,7 +43,7 @@ async function gh(path) {
   return r.json();
 }
 
-let me = null, channels = [];
+let me = null, channels = [], pingRole = null; // pingRole: members who chose 🔔 Update-Ping
 function channel(name) {
   const ch = channels.find(c => c.name === name && (c.type === 0 || c.type === 5));
   if (!ch && !DRY) log(`⚠ Kanal #${name} nicht gefunden`);
@@ -107,7 +107,8 @@ async function releases() {
       thumbnail: { url: ICON },
       timestamp: rel.published_at,
     };
-    await post('updates', `v${version}`, { embeds: [embed], components: downloads(rel) });
+    const ping = pingRole ? { content: `<@&${pingRole}>`, allowed_mentions: { roles: [pingRole] } } : {};
+    await post('updates', `v${version}`, { ...ping, embeds: [embed], components: downloads(rel) });
     if (/^\d+\.\d+\.0$/.test(version)) {
       await post('ankündigungen', `big-v${version}`, {
         embeds: [{ ...embed, title: `🎉 OpenPulse ${version}`, description: text }],
@@ -124,6 +125,7 @@ if (!DRY) {
   const guild = guilds.find(g => /openpulse/i.test(g.name)) || guilds[0];
   if (!guild) throw new Error('Der Bot ist auf keinem Server – erst über den Einladungslink hinzufügen.');
   channels = await api('GET', `/guilds/${guild.id}/channels`);
+  pingRole = ((await api('GET', `/guilds/${guild.id}/roles`)).find(r => r.name.includes('Update-Ping')) || {}).id || null;
   log(`Server: ${guild.name}`);
 } else {
   log('Probelauf (kein Token oder --dry): es wird nichts gesendet.');

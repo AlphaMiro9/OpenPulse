@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- In-app updater: hands the downloaded OpenPulse APK to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only Android 9 and older need this: there MediaStore still writes through shared
          storage. From Android 10 an app writing its own new image needs no permission, and
          SaveImagePermission grants without asking — so the declaration stops at 28 to match. -->

@@ -1,5 +1,6 @@
 package com.maxrave.data.mediaservice
 
+import com.maxrave.common.Hotfix
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.repository.DiscordRepository
 import com.my.kizzy.DiscordRPC
@@ -25,6 +26,8 @@ internal interface RichPresenceClient {
 
 /** Null when there is no token to connect with. */
 internal suspend fun createRichPresenceClient(discordRepository: DiscordRepository): RichPresenceClient? {
+    // Switched off by a hotfix (docs/hotfix.json), e.g. while Discord rejects our presence.
+    if (Hotfix.isDisabled("discord")) return null
     if (discordRepository.isOAuth) {
         val rpc = DiscordRpc { forceRefresh -> discordRepository.accessToken(forceRefresh) }
         return object : RichPresenceClient {

@@ -9,6 +9,7 @@ import com.maxrave.domain.data.model.listentogether.RoomTrack
 import com.maxrave.domain.repository.ListenTogetherRepository
 import kotlinx.coroutines.CoroutineScope
 import com.maxrave.common.DiscordPresenceLinks
+import com.maxrave.common.Hotfix
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,10 @@ class ListenTogetherRepositoryImpl(
         }
     }
 
-    override fun connect() = session.connect()
+    // A hotfix can switch "Gemeinsam hören" off, e.g. while its server is down.
+    override fun connect() {
+        if (!Hotfix.isDisabled("listenTogether")) session.connect()
+    }
 
     override fun disconnect() = session.disconnect()
 

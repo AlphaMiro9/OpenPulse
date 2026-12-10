@@ -32,12 +32,13 @@ object DiscordPresenceLinks {
         watching: Boolean,
     ): List<Pair<String, String>> {
         val room = listenTogetherRoom
+        val page = Hotfix.value("discordOpenPage", OPEN_PAGE)
         val join =
             if (room != null) {
-                "Live mithören in OpenPulse" to "$OPEN_PAGE?room=$room&v=$videoId"
+                "Live mithören in OpenPulse" to "$page?room=$room&v=$videoId"
             } else {
                 (if (watching) "Mitschauen in OpenPulse" else "Mithören in OpenPulse") to
-                    "$OPEN_PAGE?v=$videoId&s=$startedAtMs${if (watching) "&m=video" else ""}"
+                    "$page?v=$videoId&s=$startedAtMs${if (watching) "&m=video" else ""}"
             }
         return listOf(join, "OpenPulse holen" to DOWNLOAD)
     }

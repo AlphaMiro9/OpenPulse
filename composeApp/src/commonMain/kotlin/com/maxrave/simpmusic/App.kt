@@ -74,6 +74,12 @@ import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.expect.Orientation
 import com.maxrave.simpmusic.expect.currentOrientation
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.expect.downloadAndInstallUpdate
+import com.maxrave.simpmusic.expect.pickUpdateAsset
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.LinearProgressIndicator
 import com.maxrave.simpmusic.expect.ui.LocalAppWindowHeight
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.LocalAppBackdrop
@@ -171,6 +177,8 @@ fun App(
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
     val nowPlayingData by viewModel.nowPlayingState.collectAsStateWithLifecycle()
     val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
+    val forceUpdate by viewModel.forceUpdate.collectAsStateWithLifecycle()
+    val hotfixNotice by viewModel.hotfixNotice.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
@@ -984,6 +992,12 @@ fun App(
 
                 if (shouldShowUpdateDialog) {
                     val response = updateData ?: return@Scaffold
+                    // In-app updater: this device's file of the release, or null (then the release page opens).
+                    val updateAsset = remember(response) { pickUpdateAsset(response.assets) }
+                    // null = not started, negative = running with unknown size, 0..1 = progress.
+                    var updateProgress by remember(response) { mutableStateOf<Float?>(null) }
+                    var updateError by remember(response) { mutableStateOf<String?>(null) }
+                    val updateScope = rememberCoroutineScope()
                     AlertDialog(
                         properties =
                             DialogProperties(
@@ -996,29 +1010,53 @@ fun App(
                         },
                         confirmButton = {
                             TextButton(
+                                enabled = updateProgress == null,
                                 onClick = {
-                                    shouldShowUpdateDialog = false
-                                    viewModel.showedUpdateDialog = false
-                                    openUrl("https://simpmusic.org/download")
+                                    val asset = updateAsset
+                                    if (asset == null) {
+                                        shouldShowUpdateDialog = false
+                                        viewModel.showedUpdateDialog = false
+                                        openUrl(response.htmlUrl.ifEmpty { "https://github.com/AlphaMiro9/OpenPulse/releases/latest" })
+                                    } else {
+                                        updateError = null
+                                        updateProgress = -1f
+                                        updateScope.launch {
+                                            try {
+                                                downloadAndInstallUpdate(asset.first, asset.second) { p -> updateProgress = p }
+                                                shouldShowUpdateDialog = false
+                                                viewModel.showedUpdateDialog = false
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: Exception) {
+                                                updateError = "Download fehlgeschlagen: ${e.message}"
+                                            } finally {
+                                                updateProgress = null
+                                            }
+                                        }
+                                    }
                                 },
                             ) {
                                 Text(
-                                    stringResource(Res.string.download),
+                                    if (updateAsset != null) "Jetzt aktualisieren" else stringResource(Res.string.download),
                                     style = typo().bodySmall,
                                 )
                             }
                         },
                         dismissButton = {
-                            TextButton(
-                                onClick = {
-                                    shouldShowUpdateDialog = false
-                                    viewModel.showedUpdateDialog = false
-                                },
-                            ) {
-                                Text(
-                                    stringResource(Res.string.cancel),
-                                    style = typo().bodySmall,
-                                )
+                            // A hotfix's minVersion makes this update required: no "Abbrechen" then.
+                            if (!forceUpdate) {
+                                TextButton(
+                                    enabled = updateProgress == null,
+                                    onClick = {
+                                        shouldShowUpdateDialog = false
+                                        viewModel.showedUpdateDialog = false
+                                    },
+                                ) {
+                                    Text(
+                                        stringResource(Res.string.cancel),
+                                        style = typo().bodySmall,
+                                    )
+                                }
                             }
                         },
                         title = {
@@ -1072,6 +1110,19 @@ fun App(
                                         rememberScrollState(),
                                     ),
                             ) {
+                                updateProgress?.let { p ->
+                                    Text("Update wird geladen …", style = typo().labelMedium)
+                                    if (p < 0f) {
+                                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                                    } else {
+                                        LinearProgressIndicator(
+                                            progress = { p },
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                        )
+                                        Text("${(p * 100).toInt()} %", style = typo().bodySmall)
+                                    }
+                                }
+                                updateError?.let { Text(it, style = typo().bodySmall, color = MaterialTheme.colorScheme.error) }
                                 Text(
                                     text = updateMessage,
                                     style = typo().labelMedium,
@@ -1103,6 +1154,29 @@ fun App(
                                 )
                             }
                         },
+                    )
+                }
+
+                hotfixNotice?.let { notice ->
+                    // A message sent with a hotfix (docs/hotfix.json), shown once.
+                    AlertDialog(
+                        onDismissRequest = { viewModel.dismissHotfixNotice() },
+                        confirmButton = {
+                            TextButton(onClick = { viewModel.dismissHotfixNotice() }) {
+                                Text("OK", style = typo().bodySmall)
+                            }
+                        },
+                        dismissButton =
+                            notice.url?.let { url ->
+                                {
+                                    TextButton(onClick = {
+                                        viewModel.dismissHotfixNotice()
+                                        openUrl(url)
+                                    }) { Text("Mehr erfahren", style = typo().bodySmall) }
+                                }
+                            },
+                        title = { Text(notice.title, style = typo().labelSmall) },
+                        text = { Text(notice.text, style = typo().bodySmall) },
                     )
                 }
 

@@ -77,7 +77,11 @@ import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.utils.LyricsPromo
+import com.maxrave.simpmusic.utils.HotfixFile
+import com.maxrave.simpmusic.utils.HotfixLoader
+import com.maxrave.simpmusic.utils.HotfixNotice
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.utils.compareVersions
 import com.maxrave.simpmusic.utils.decodeLyricsPromos
 import com.maxrave.simpmusic.utils.decodePromos
 import com.maxrave.simpmusic.utils.shownPromoIds
@@ -154,6 +158,41 @@ class SharedViewModel(
     var isFirstMiniplayer: Boolean = false
     var isFirstSuggestions: Boolean = false
     var showedUpdateDialog: Boolean = false
+
+    // Hotfixes (docs/hotfix.json): a one-time message, and whether this version must update.
+    private val _hotfixNotice = MutableStateFlow<HotfixNotice?>(null)
+    val hotfixNotice: StateFlow<HotfixNotice?> = _hotfixNotice
+    private val _forceUpdate = MutableStateFlow(false)
+    val forceUpdate: StateFlow<Boolean> = _forceUpdate
+
+    private fun applyHotfix(file: HotfixFile) {
+        HotfixLoader.apply(file)
+        if (file.minVersion != null && compareVersions(VersionManager.getVersionName(), file.minVersion.removePrefix("v")) < 0) {
+            _forceUpdate.value = true
+        }
+    }
+
+    private fun loadHotfix() {
+        viewModelScope.launch {
+            // The last copy first, so a hotfix also holds on a start without internet.
+            HotfixLoader.parse(dataStoreManager.getString(HotfixLoader.CACHE_KEY).first())?.let { applyHotfix(it) }
+            val text = HotfixLoader.fetch() ?: return@launch
+            val file = HotfixLoader.parse(text) ?: return@launch
+            dataStoreManager.putString(HotfixLoader.CACHE_KEY, text)
+            applyHotfix(file)
+            if (_forceUpdate.value) checkForUpdate()
+            val notice = file.notice ?: return@launch
+            val seen = dataStoreManager.getString(NOTICE_SEEN_KEY).first()
+            val forThisVersion = notice.maxVersion == null || compareVersions(VersionManager.getVersionName(), notice.maxVersion.removePrefix("v")) <= 0
+            if (seen != notice.id && forThisVersion) _hotfixNotice.value = notice
+        }
+    }
+
+    fun dismissHotfixNotice() {
+        val notice = _hotfixNotice.value ?: return
+        _hotfixNotice.value = null
+        viewModelScope.launch { dataStoreManager.putString(NOTICE_SEEN_KEY, notice.id) }
+    }
 
     private val appIdentity: AppIdentity by inject()
 
@@ -300,6 +339,7 @@ class SharedViewModel(
     val shareSavedLyrics: StateFlow<Boolean> get() = _shareSavedLyrics
 
     init {
+        loadHotfix()
         viewModelScope.launch {
             log("SharedViewModel init")
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {
@@ -2606,3 +2646,6 @@ sealed class VoteState {
  * of a track onwards.
  */
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
+
+/** The hotfix notice the user already closed (one id per message). */
+private const val NOTICE_SEEN_KEY = "openpulse_hotfix_notice_seen"

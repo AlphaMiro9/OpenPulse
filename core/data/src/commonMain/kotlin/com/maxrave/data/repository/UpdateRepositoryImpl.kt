@@ -23,6 +23,12 @@ internal class UpdateRepositoryImpl(
                                 tagName = response.tagName ?: "",
                                 releaseTime = response.publishedAt ?: "",
                                 body = response.body ?: "",
+                                assets =
+                                    response.assets
+                                        .orEmpty()
+                                        .mapNotNull { a -> a?.name?.let { n -> a.browserDownloadUrl?.let { n to it } } }
+                                        .toMap(),
+                                htmlUrl = response.htmlUrl ?: "",
                             ),
                         ),
                     )

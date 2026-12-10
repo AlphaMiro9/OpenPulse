@@ -1,5 +1,6 @@
 package com.maxrave.data.di
 
+import com.maxrave.common.Hotfix
 import com.maxrave.common.AppIdentity
 import com.maxrave.common.Config
 import com.maxrave.data.listentogether.ListenTogetherPlaybackBridge
@@ -31,6 +32,7 @@ val listenTogetherModule =
                 // Read per connection attempt, so a server changed in settings applies next time.
                 serverUrl = {
                     runBlocking { get<DataStoreManager>().getString(ListenTogetherPrefs.SERVER_URL).first().orEmpty() }
+                        .ifBlank { Hotfix.value("listenTogetherServer", "") }
                 },
             )
         }

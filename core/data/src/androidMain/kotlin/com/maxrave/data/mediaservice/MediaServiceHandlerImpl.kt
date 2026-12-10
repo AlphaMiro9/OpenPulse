@@ -306,6 +306,8 @@ internal class MediaServiceHandlerImpl(
         val progressMs: Long,
         val durationMs: Long,
         val speed: Float,
+        // Video picture showing: Discord says "Schaut" instead of "Hört".
+        val watching: Boolean,
         val seq: Long,
     )
 
@@ -598,7 +600,7 @@ internal class MediaServiceHandlerImpl(
                                             // safe field read from Dispatchers.IO, unlike player.isPlaying.
                                             if (!controlState.value.isPlaying) return@collectLatest
                                             discordRPC
-                                                ?.updateSong(snap.progressMs, snap.durationMs, snap.speed, snap.song)
+                                                ?.updateSong(snap.progressMs, snap.durationMs, snap.speed, snap.song, snap.watching)
                                                 ?.onFailure { if (it !is CancellationException) Logger.e(TAG, "Discord RPC update failed: ${it.message}") }
                                         }
                                     }
@@ -2922,6 +2924,7 @@ internal class MediaServiceHandlerImpl(
                     progressMs = getProgress(),
                     durationMs = getPlayerDuration(),
                     speed = dataStoreManager.playbackSpeed.first(),
+                    watching = dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == DataStoreManager.Values.TRUE,
                     seq = seq,
                 )
             // Compare-and-keep-newest: the playbackSpeed.first() suspend above means two calls to

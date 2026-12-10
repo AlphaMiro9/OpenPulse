@@ -103,6 +103,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -1016,7 +1017,11 @@ class SharedViewModel(
         }
     }
 
-    fun loadSharedMediaItem(videoId: String) {
+    fun loadSharedMediaItem(
+        videoId: String,
+        startSeconds: Long = 0L,
+    ) {
+        if (startSeconds > 0) seekWhenReady(videoId, startSeconds * 1000)
         viewModelScope.launch {
             val localSong = songRepository.getSongById(videoId).firstOrNull()
             if (localSong != null) {
@@ -1056,6 +1061,24 @@ class SharedViewModel(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Jumps to [positionMs] once [videoId] is loaded and its length is known (Mithören from Discord). */
+    private fun seekWhenReady(
+        videoId: String,
+        positionMs: Long,
+    ) {
+        viewModelScope.launch {
+            val duration =
+                withTimeoutOrNull(30_000) {
+                    combine(mediaPlayerHandler.nowPlaying, mediaPlayerHandler.simpleMediaState) { item, state ->
+                        if (item?.mediaId == videoId && state is SimpleMediaState.Ready && state.duration > 0) state.duration else null
+                    }.filterNotNull().first()
+                } ?: return@launch
+            if (positionMs < duration) {
+                mediaPlayerHandler.onPlayerEvent(PlayerEvent.UpdateProgress(positionMs * 100f / duration))
             }
         }
     }

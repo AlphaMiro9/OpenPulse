@@ -1,5 +1,6 @@
 package org.simpmusic.discord
 
+import com.maxrave.common.DiscordPresenceLinks
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.ktorext.getEngine
 import com.maxrave.logger.Logger
@@ -60,17 +61,14 @@ class DiscordRpc(
         durationMillis: Long,
         playbackSpeed: Float = 1.0f,
         song: SongEntity,
+        watching: Boolean = false,
     ) = runCatching {
         val now = Clock.System.now().toEpochMilliseconds()
         // Discord draws the progress bar from these two timestamps, so they are in wall-clock time
         // and scaled by the playback speed.
         val startTime = now - (currentPlaybackTimeMillis / playbackSpeed).toLong()
         val endTime = now + ((durationMillis - currentPlaybackTimeMillis) / playbackSpeed).toLong()
-        val buttons =
-            listOf(
-                "Listen on OpenPulse" to "https://music.youtube.com/watch?v=${song.videoId}",
-                "OpenPulse" to "https://github.com/AlphaMiro9/OpenPulse",
-            )
+        val buttons = DiscordPresenceLinks.buttons(song.videoId, startTime, watching)
         gateway.sendPresence(
             Presence(
                 activities =
@@ -79,7 +77,7 @@ class DiscordRpc(
                             name = APP_NAME,
                             details = song.title,
                             state = song.artistName?.joinToString(", "),
-                            type = TYPE_LISTENING,
+                            type = DiscordPresenceLinks.type(watching),
                             timestamps = Timestamps(start = startTime, end = endTime),
                             assets =
                                 Assets(
@@ -134,9 +132,7 @@ class DiscordRpc(
     private companion object {
         const val TAG = "DiscordRpc"
         const val APP_NAME = "OpenPulse"
-        const val TYPE_LISTENING = 2
         const val USER_AGENT = "Discord-Android/314013;RNA"
-        const val APP_ICON =
-            "https://fra.cloud.appwrite.io/v1/storage/buckets/683f1f620010ba0fa5b1/files/69007bc8001a28a7cea8/view?project=67ec0369002bd8a96885"
+        const val APP_ICON = "https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png"
     }
 }

@@ -1,5 +1,6 @@
 package com.my.kizzy
 
+import com.maxrave.common.DiscordPresenceLinks
 import com.maxrave.domain.data.entities.SongEntity
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
@@ -15,6 +16,7 @@ class DiscordRPC(
         durationMillis: Long,
         playbackSpeed: Float = 1.0f,
         song: SongEntity,
+        watching: Boolean = false,
     ) = runCatching {
         val currentTime = Clock.System.now().toEpochMilliseconds()
 
@@ -32,12 +34,8 @@ class DiscordRPC(
             smallImage = RpcImage.ExternalImage(APP_ICON),
             largeText = song.albumName,
             smallText = song.artistName?.firstOrNull(),
-            buttons =
-                listOf(
-                    "Listen on OpenPulse" to "https://music.youtube.com/watch?v=${song.videoId}",
-                    "OpenPulse" to "https://github.com/AlphaMiro9/OpenPulse",
-                ),
-            type = Type.LISTENING,
+            buttons = DiscordPresenceLinks.buttons(song.videoId, calculatedStartTime, watching),
+            type = if (watching) Type.WATCHING else Type.LISTENING,
             since = currentTime,
             startTime = calculatedStartTime,
             endTime = currentTime + adjustedRemainingDuration,
@@ -48,7 +46,6 @@ class DiscordRPC(
     companion object {
         private const val APPLICATION_ID = "1271273225120125040"
         private const val APP_NAME: String = "OpenPulse"
-        private const val APP_ICON: String =
-            "https://fra.cloud.appwrite.io/v1/storage/buckets/683f1f620010ba0fa5b1/files/69007bc8001a28a7cea8/view?project=67ec0369002bd8a96885"
+        private const val APP_ICON: String = "https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png"
     }
 }

@@ -306,7 +306,8 @@ fun App(
                 when (appPath) {
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            // t = seconds to start at ("Mithören" from a friend's Discord status).
+                            viewModel.loadSharedMediaItem(videoId, data.getQueryParameter("t")?.toLongOrNull() ?: 0L)
                         }
                     }
 

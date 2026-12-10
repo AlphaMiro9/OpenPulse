@@ -15,6 +15,7 @@ internal interface RichPresenceClient {
         durationMs: Long,
         speed: Float,
         song: SongEntity,
+        watching: Boolean,
     ): Result<Unit>
 
     fun isRpcRunning(): Boolean
@@ -32,7 +33,8 @@ internal suspend fun createRichPresenceClient(discordRepository: DiscordReposito
                 durationMs: Long,
                 speed: Float,
                 song: SongEntity,
-            ) = rpc.updateSong(progressMs, durationMs, speed, song)
+                watching: Boolean,
+            ) = rpc.updateSong(progressMs, durationMs, speed, song, watching)
 
             override fun isRpcRunning() = rpc.isRpcRunning()
 
@@ -47,7 +49,8 @@ internal suspend fun createRichPresenceClient(discordRepository: DiscordReposito
             durationMs: Long,
             speed: Float,
             song: SongEntity,
-        ) = rpc.updateSong(progressMs, durationMs, speed, song)
+            watching: Boolean,
+        ) = rpc.updateSong(progressMs, durationMs, speed, song, watching)
 
         override fun isRpcRunning() = rpc.isRpcRunning()
 

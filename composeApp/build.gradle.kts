@@ -848,6 +848,8 @@ buildkonfig {
                 .toInt()
         buildConfigField(STRING, "versionName", versionName)
         buildConfigField(INT, "versionCode", "$versionCode")
+        // OpenPulse's own Discord application (public id, not a secret): Rich Presence through OAuth.
+        val openPulseDiscordId = (findProperty("openpulseDiscordClientId") as String?).orEmpty().trim()
 
         if (isFullBuild) {
             try {
@@ -872,14 +874,14 @@ buildkonfig {
                 buildConfigField(
                     STRING,
                     "discordClientId",
-                    properties.getProperty("DISCORD_CLIENT_ID") ?: "",
+                    properties.getProperty("DISCORD_CLIENT_ID")?.takeIf { it.isNotBlank() } ?: openPulseDiscordId,
                 )
             } catch (e: Exception) {
                 println("Failed to load secrets from local.properties: ${e.message}")
                 buildConfigField(STRING, "sentryDsn", "")
                 buildConfigField(STRING, "lastfmApiKey", "")
                 buildConfigField(STRING, "lastfmSecret", "")
-                buildConfigField(STRING, "discordClientId", "")
+                buildConfigField(STRING, "discordClientId", openPulseDiscordId)
             }
         } else {
             buildConfigField(STRING, "sentryDsn", "")
@@ -888,7 +890,7 @@ buildkonfig {
             buildConfigField(STRING, "lastfmApiKey", "")
             buildConfigField(STRING, "lastfmSecret", "")
             // No Discord application either, so Rich Presence keeps going through kizzy.
-            buildConfigField(STRING, "discordClientId", "")
+            buildConfigField(STRING, "discordClientId", openPulseDiscordId)
         }
     }
 }

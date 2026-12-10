@@ -1,0 +1,40 @@
+name: Discord-Bot
+
+# Posts new OpenPulse versions into the OpenPulse Discord server (scripts/discord-bot.mjs).
+# Needs the repository secret DISCORD_BOT_TOKEN; without it the run is a dry run.
+on:
+  release:
+    types: [published, edited]
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+  schedule:
+    - cron: '17 6 * * *' # once a day, in case an event was missed
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: 'Probelauf (nichts senden)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-bot
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Post
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/discord-bot.mjs ${{ inputs.dry && '--dry' || '' }}

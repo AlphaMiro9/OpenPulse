@@ -8,6 +8,7 @@ import com.maxrave.domain.data.model.listentogether.RoomSuggestion
 import com.maxrave.domain.data.model.listentogether.RoomTrack
 import com.maxrave.domain.repository.ListenTogetherRepository
 import kotlinx.coroutines.CoroutineScope
+import com.maxrave.common.DiscordPresenceLinks
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +48,13 @@ class ListenTogetherRepositoryImpl(
         }
 
     init {
-        scope.launch { session.state.collect { _room.value = it.toDomain() } }
+        scope.launch {
+            session.state.collect {
+                _room.value = it.toDomain()
+                // The Discord status offers this room to friends ("Live mithören").
+                DiscordPresenceLinks.listenTogetherRoom = it.roomCode
+            }
+        }
     }
 
     override fun connect() = session.connect()

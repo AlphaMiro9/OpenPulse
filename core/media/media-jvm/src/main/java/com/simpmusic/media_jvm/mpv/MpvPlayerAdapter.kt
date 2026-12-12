@@ -1441,6 +1441,19 @@ class MpvPlayerAdapter(
         coroutineScope.launch { readAudioOutputs() }
     }
 
+    override fun reloadCurrentItem() {
+        coroutineScope.launch {
+            val index = localCurrentMediaItemIndex
+            val videoId = playlist.getOrNull(index)?.mediaId ?: return@launch
+            val position = cachedPosition
+            val play = internalState == InternalState.PLAYING
+            streamRepository.invalidateFormat(videoId)
+            streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
+            precachedPlayers.remove(videoId)?.player?.release()
+            loadAndPlayTrackInternal(index, position, shouldPlay = play)
+        }
+    }
+
     /** The driver the outputs belong to. Player thread only, like every read below. */
     private var audioOutputDriver: String? = MpvPlayer.pinnedAudioOutputDriver
 
@@ -3477,6 +3490,12 @@ class MpvPlayerAdapter(
                     audioSlaveUrl = audioUrl,
                 )
             }
+            // No video stream for this one: play its sound rather than nothing.
+            Logger.w(TAG, "No video stream for $videoId, falling back to audio")
+            streamRepository
+                .getStream(dataStoreManager, videoId, isDownloading = false, isVideo = false)
+                .lastOrNull()
+                ?.let { return PlayableSource(isVideo = false, url = it, isLive = LiveStreamRegistry.isLive(videoId)) }
         } else {
             val audioUrl =
                 streamRepository

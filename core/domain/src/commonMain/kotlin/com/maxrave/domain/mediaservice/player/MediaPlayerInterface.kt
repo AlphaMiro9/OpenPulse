@@ -245,6 +245,9 @@ interface MediaPlayerInterface {
      */
     fun refreshAudioOutputs() = Unit
 
+    /** Resolve the current item's stream afresh and resume where it was, e.g. after the video quality changed. */
+    fun reloadCurrentItem() = Unit
+
     /**
      * How hard [mediaId]'s bass hits at [positionMs], 0..1, for the lyrics background's pulse (see
      * [BassEnvelope]). 0 when this backend measures nothing (the default), or has not reached that part of

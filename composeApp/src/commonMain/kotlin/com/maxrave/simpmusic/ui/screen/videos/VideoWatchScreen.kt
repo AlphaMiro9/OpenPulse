@@ -67,7 +67,11 @@ import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
 import com.maxrave.simpmusic.ui.icon.Check
+import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
+import com.maxrave.simpmusic.ui.icon.Replay5
+import com.maxrave.simpmusic.ui.icon.Settings
+import com.maxrave.simpmusic.ui.component.VideoQualityBottomSheet
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.Pause
@@ -89,6 +93,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.op_fullscreen
 import simpmusic.composeapp.generated.resources.op_listen_audio
 import simpmusic.composeapp.generated.resources.op_live
@@ -132,6 +137,8 @@ fun VideoWatchScreen(
     val upNext = if (index >= 0) queue.drop(index + 1) + queue.take(index) else queue.filterNot { it.id == video.id }
 
     PlatformBackHandler(enabled = true, onBack = onClose)
+    var showQuality by remember { mutableStateOf(false) }
+    if (showQuality) VideoQualityBottomSheet(onDismiss = { showQuality = false })
 
     val play: (PulseVideo) -> Unit = { v -> viewModel.play(v, queue, playlistName) }
     val openChannel: (String) -> Unit = { id ->
@@ -188,6 +195,7 @@ fun VideoWatchScreen(
                     onEvent = sharedViewModel::onUIEvent,
                     onCollapse = onClose,
                     onFullscreen = { navController.navigate(FullscreenDestination) },
+                    onQuality = { showQuality = true },
                 )
             }
             if (maxWidth >= 900.dp) {
@@ -227,6 +235,7 @@ private fun WatchPlayer(
     onEvent: (UIEvent) -> Unit,
     onCollapse: () -> Unit,
     onFullscreen: () -> Unit,
+    onQuality: () -> Unit,
 ) {
     var controls by remember { mutableStateOf(true) }
     var dragging by remember { mutableStateOf(false) }
@@ -265,13 +274,21 @@ private fun WatchPlayer(
                 IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.TopStart)) {
                     Icon(SimpIcons.KeyboardArrowDown, null, tint = white)
                 }
+                IconButton(onClick = onQuality, modifier = Modifier.align(Alignment.TopEnd)) {
+                    Icon(SimpIcons.Settings, stringResource(Res.string.video_quality), tint = white)
+                }
                 Row(
                     Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { onEvent(UIEvent.Previous) }, enabled = hasPrevious) {
                         Icon(SimpIcons.SkipPrevious, null, tint = if (hasPrevious) white else white.copy(alpha = 0.4f), modifier = Modifier.size(32.dp))
+                    }
+                    if (!timeline.isLive) {
+                        IconButton(onClick = { onEvent(UIEvent.Backward); controls = true }) {
+                            Icon(SimpIcons.Replay5, null, tint = white, modifier = Modifier.size(30.dp))
+                        }
                     }
                     Box(
                         Modifier
@@ -282,6 +299,11 @@ private fun WatchPlayer(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(if (isPlaying) SimpIcons.Pause else SimpIcons.PlayArrow, null, tint = white, modifier = Modifier.size(40.dp))
+                    }
+                    if (!timeline.isLive) {
+                        IconButton(onClick = { onEvent(UIEvent.Forward); controls = true }) {
+                            Icon(SimpIcons.Forward5, null, tint = white, modifier = Modifier.size(30.dp))
+                        }
                     }
                     IconButton(onClick = { onEvent(UIEvent.Next) }, enabled = hasNext) {
                         Icon(SimpIcons.SkipNext, null, tint = if (hasNext) white else white.copy(alpha = 0.4f), modifier = Modifier.size(32.dp))

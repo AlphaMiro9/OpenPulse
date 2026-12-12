@@ -140,6 +140,7 @@ import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.download.DownloadProgress
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.model.searchResult.songs.Artist
+import com.maxrave.common.VIDEO_QUALITY
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.AddToQueueBlock
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
@@ -172,6 +173,7 @@ import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.ContentCopy
 import com.maxrave.simpmusic.ui.icon.Delete
 import com.maxrave.simpmusic.ui.icon.Done
+import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.icon.DownloadForOffline
 import com.maxrave.simpmusic.ui.icon.DownloadForOfflineOutlined
 import com.maxrave.simpmusic.ui.icon.Downloading
@@ -312,6 +314,7 @@ import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.sleep_timer_set_error
 import simpmusic.composeapp.generated.resources.sleep_timer_warning
 import simpmusic.composeapp.generated.resources.sort_by
+import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.start_radio
 import simpmusic.composeapp.generated.resources.sync
 import simpmusic.composeapp.generated.resources.sync_first
@@ -1411,6 +1414,8 @@ fun NowPlayingBottomSheet(
     youTubeDislike: YouTubeDislikeState? = null,
     /** Called with the videoId of the track this sheet shows. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
+    /** Set while a video plays (the fullscreen player): adds the video quality row. */
+    showVideoQuality: Boolean = false,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1431,6 +1436,7 @@ fun NowPlayingBottomSheet(
     var artist by remember { mutableStateOf(false) }
     var mainLyricsProvider by remember { mutableStateOf(false) }
     var sleepTimer by remember { mutableStateOf(false) }
+    var videoQuality by remember { mutableStateOf(false) }
     var sleepTimerWarning by remember { mutableStateOf(false) }
     // The delete the row was tapped for, kept while its confirm is open: it names the lyrics shown then.
     var pendingDeleteLyrics by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -1488,6 +1494,10 @@ fun NowPlayingBottomSheet(
             onNavigateToOtherScreen = onNavigateToOtherScreen,
             onDismiss = { artist = false },
         )
+    }
+
+    if (videoQuality) {
+        VideoQualityBottomSheet(onDismiss = { videoQuality = false })
     }
 
     if (sleepTimer) {
@@ -1941,6 +1951,16 @@ fun NowPlayingBottomSheet(
                             ) {
                                 changePlaybackSpeedPitch = true
                             }
+                        }
+                    }
+                    if (showVideoQuality) {
+                        val quality by dataStoreManager.videoQuality.collectAsState(initial = "")
+                        ActionButton(
+                            icon = SimpIcons.Settings,
+                            text = null,
+                            textString = stringResource(Res.string.video_quality) + " · " + quality,
+                        ) {
+                            videoQuality = true
                         }
                     }
                     ActionButton(
@@ -3455,6 +3475,91 @@ fun LocalPlaylistBottomSheet(
                     }
                     EndOfModalBottomSheet()
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Picks the video quality (1080p, 720p, 360p) in the same style as the other choice sheets, and
+ * reloads the video playing now at its position so the change shows at once.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VideoQualityBottomSheet(
+    onDismiss: () -> Unit,
+    dataStoreManager: DataStoreManager = koinInject(),
+    mediaPlayerHandler: MediaPlayerHandler = koinInject(),
+) {
+    val modelBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val selected by dataStoreManager.videoQuality.collectAsState(initial = "")
+    val coroutineScope = rememberCoroutineScope()
+    val options = remember { VIDEO_QUALITY.items.map { it.toString() } }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = modelBottomSheetState,
+        containerColor = Color.Transparent,
+        contentColor = Color.Transparent,
+        dragHandle = null,
+        scrimColor = Color.Black.copy(alpha = .5f),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+    ) {
+        SheetSurface {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(5.dp))
+                Card(
+                    modifier = Modifier.width(60.dp).height(4.dp),
+                    colors = CardDefaults.cardColors().copy(containerColor = rememberSurfaceDarkColors().handle),
+                    shape = RoundedCornerShape(50),
+                ) {}
+                Text(
+                    stringResource(Res.string.video_quality),
+                    style = typo().labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .padding(start = 16.dp, top = 16.dp, bottom = 24.dp)
+                            .align(Alignment.Start),
+                )
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    options.forEach { option ->
+                        val isSelected = option == selected
+                        Row(
+                            Modifier
+                                .padding(vertical = 4.dp)
+                                .clickable {
+                                    if (!isSelected) {
+                                        coroutineScope.launch {
+                                            dataStoreManager.setVideoQuality(option)
+                                            mediaPlayerHandler.player.reloadCurrentItem()
+                                        }
+                                    }
+                                    onDismiss()
+                                }.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = option,
+                                style = typo().labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isSelected) seed else rememberSurfaceDarkColors().content,
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            if (isSelected) {
+                                Image(
+                                    imageVector = SimpIcons.Done,
+                                    contentDescription = "Selected",
+                                    colorFilter = ColorFilter.tint(seed),
+                                    modifier = Modifier.size(32.dp),
+                                )
+                            } else {
+                                Spacer(modifier = Modifier.size(32.dp))
+                            }
+                        }
+                    }
+                }
+                EndOfModalBottomSheet()
             }
         }
     }

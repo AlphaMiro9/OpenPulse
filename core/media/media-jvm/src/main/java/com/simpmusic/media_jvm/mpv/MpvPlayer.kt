@@ -298,7 +298,8 @@ class MpvPlayer private constructor(
             // crossfade, so the default lets the demuxer alone account for several hundred MB of
             // resident memory. 32 MB covers cache-secs of audio comfortably — a 320 kbps stream
             // is 2.4 MB per minute — and mpv simply refills more often if it ever runs short.
-            option("demuxer-max-bytes", (32 * 1024 * 1024).toString())
+            // Video needs far more room than audio: 720p/1080p DASH runs at several MB per minute.
+            option("demuxer-max-bytes", ((if (audioOnly) 32 else 160) * 1024 * 1024).toString())
             option("demuxer-max-back-bytes", (8 * 1024 * 1024).toString())
 
             // VLC ":http-reconnect".

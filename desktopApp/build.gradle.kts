@@ -643,6 +643,25 @@ tasks.withType<AbstractJPackageTask>().configureEach {
     notCompatibleWithConfigurationCache("Compose Desktop JPackage tasks are not yet compatible with configuration cache")
 }
 
+// jpackage's MSI never removes the version it updates (see scripts/fix-msi-upgrade.ps1): every
+// MSI is corrected right after it is built, so an update replaces the installed version.
+tasks.matching { it.name == "packageMsi" || it.name == "packageReleaseMsi" }.configureEach {
+    doLast {
+        val script = rootDir.resolve("scripts/fix-msi-upgrade.ps1")
+        outputs.files.asFileTree
+            .matching { include("**/*.msi") }
+            .forEach { msi ->
+                val process =
+                    ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.absolutePath, msi.absolutePath)
+                        .redirectErrorStream(true)
+                        .start()
+                val output = process.inputStream.bufferedReader().readText().trim()
+                if (process.waitFor() != 0) error("MSI upgrade fix failed for ${msi.name}:\n$output")
+                logger.lifecycle(output)
+            }
+    }
+}
+
 private fun downloadFile(
     url: String,
     destFile: java.io.File,

@@ -249,6 +249,13 @@ compose.desktop {
                         .get()
                         .removeSuffix("-hf")
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
+                // Start menu + desktop shortcut, so Windows search finds the app.
+                menu = true
+                menuGroup = "OpenPulse"
+                shortcut = true
+                // Fixed upgrade code (the one 1.0.1 shipped with): a new MSI replaces the old
+                // install instead of adding a second one.
+                upgradeUuid = "697A32FF-C24D-3773-9EBA-989898A9D29F"
             }
             linux {
                 includeAllModules = true

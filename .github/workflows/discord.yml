@@ -1,6 +1,7 @@
 name: Discord-Bot
 
-# Posts new OpenPulse versions into the OpenPulse Discord server (scripts/discord-bot.mjs).
+# OpenPulse Discord server (scripts/discord-bot.mjs): release and dev-build posts,
+# forum posts ↔ GitHub issues, weekly summary on Sundays.
 # Needs the repository secret DISCORD_BOT_TOKEN; without it the run is a dry run.
 on:
   release:
@@ -8,17 +9,25 @@ on:
   workflow_run:
     workflows: [Build]
     types: [completed]
+  issues:
+    types: [closed, reopened]
   schedule:
-    - cron: '17 6 * * *' # once a day, in case an event was missed
+    - cron: '*/15 * * * *' # forum posts → issues, and anything an event missed
+    - cron: '0 17 * * 0'   # Sunday: weekly summary
   workflow_dispatch:
     inputs:
       dry:
         description: 'Probelauf (nichts senden)'
         type: boolean
         default: false
+      weekly:
+        description: 'Wochenrückblick jetzt posten'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: discord-bot
@@ -37,4 +46,6 @@ jobs:
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
-        run: node scripts/discord-bot.mjs ${{ inputs.dry && '--dry' || '' }}
+          DRY: ${{ inputs.dry && '--dry' || '' }}
+          WEEKLY: ${{ (inputs.weekly || github.event.schedule == '0 17 * * 0') && '--weekly' || '' }}
+        run: node scripts/discord-bot.mjs $DRY $WEEKLY

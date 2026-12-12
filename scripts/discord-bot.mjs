@@ -1,32 +1,40 @@
-// OpenPulse Discord bot: posts new releases into the OpenPulse Discord server.
-// Runs in GitHub Actions (.github/workflows/discord.yml) – no PC needed.
+// OpenPulse Discord bot. Runs in GitHub Actions (.github/workflows/discord.yml) – no PC needed.
 //
-//   #updates        every new version, with download buttons
-//   #ankündigungen  big versions (x.y.0)
+//   #updates         every new version, with download buttons (+ ping for 🔔 Update-Ping)
+//   #ankündigungen   big versions (x.y.0)
+//   #dev-builds      every OpenPulse Dev build (pre-release "dev"), only for Tester and team
+//   #fehler-melden   new posts become GitHub issues; closed issues get "✅ Behoben" and a reply
+//   #ideen           the same, with "✅ Umgesetzt"
+//   #allgemein       weekly summary (--weekly)
 //
-// Every post carries a marker in the embed footer; before posting the bot reads the channel's
-// last messages, so nothing is posted twice and no state file is needed.
+// No state file: posts carry a marker in the embed footer, issues carry the Discord thread id
+// in their body, and the label "discord-gemeldet" marks issues whose closing was already posted.
 //
-//   DISCORD_BOT_TOKEN=…  node scripts/discord-bot.mjs      post
-//   node scripts/discord-bot.mjs --dry                       only show what would be posted
+//   DISCORD_BOT_TOKEN=…  node scripts/discord-bot.mjs [--weekly]
+//   node scripts/discord-bot.mjs --dry      only show what would happen (reads, never writes)
 
 const REPO = 'AlphaMiro9/OpenPulse';
 const COLOR = 0x7c5cff;
+const DEV_COLOR = 0x14b8a6;
 const ICON = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';
 // Tolerate copy & paste leftovers: spaces, quotes, a leading "Bot ".
 const TOKEN = (process.env.DISCORD_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^Bot\s+/i, '').trim();
 const DRY = process.argv.includes('--dry') || !TOKEN;
+const WEEKLY = process.argv.includes('--weekly');
 const log = (...a) => console.log(...a);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ── Discord REST ──
+// ── Discord REST (in a dry run only GET requests go out) ──
 async function api(method, path, body) {
+  if (!TOKEN) throw new Error('kein Discord-Token');
+  if (DRY && method !== 'GET') { log(`   (Probelauf) Discord ${method} ${path}`); return null; }
   for (let i = 0; i < 4; i++) {
     const r = await fetch('https://discord.com/api/v10' + path, {
       method,
-      headers: { Authorization: 'Bot ' + TOKEN, 'Content-Type': 'application/json', 'User-Agent': `OpenPulseBot (https://github.com/${REPO}, 1.0)` },
+      headers: { Authorization: 'Bot ' + TOKEN, 'Content-Type': 'application/json', 'User-Agent': `OpenPulseBot (https://github.com/${REPO}, 1.1)` },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (r.status === 429) { const wait = ((await r.json()).retry_after || 1) * 1000 + 200; await new Promise(res => setTimeout(res, wait)); continue; }
+    if (r.status === 429) { await sleep(((await r.json()).retry_after || 1) * 1000 + 200); continue; }
     if (r.status === 401) throw new Error(`Discord lehnt das Token ab (401) – Länge ${TOKEN.length}, ${TOKEN.split('.').length} Teil(e). Gebraucht wird Bot → „Token zurücksetzen“ → Kopieren.`);
     if (!r.ok) throw new Error(`Discord ${method} ${path}: ${r.status} ${await r.text()}`);
     return r.status === 204 ? null : r.json();
@@ -34,100 +42,363 @@ async function api(method, path, body) {
   throw new Error('Discord: zu viele Anfragen');
 }
 
-// ── GitHub ──
-async function gh(path) {
+// ── GitHub REST (in a dry run only GET requests go out) ──
+async function gh(path, method = 'GET', body) {
+  if (DRY && method !== 'GET') { log(`   (Probelauf) GitHub ${method} ${path}`); return null; }
   const headers = { 'User-Agent': 'OpenPulseBot', Accept: 'application/vnd.github+json' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
-  const r = await fetch('https://api.github.com/repos/' + REPO + path, { headers });
-  if (!r.ok) throw new Error(`GitHub ${path}: ${r.status}`);
-  return r.json();
+  const r = await fetch('https://api.github.com/repos/' + REPO + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  if (!r.ok) throw new Error(`GitHub ${method} ${path}: ${r.status} ${await r.text()}`);
+  return r.status === 204 ? null : r.json();
 }
 
-let me = null, channels = [], pingRole = null; // pingRole: members who chose 🔔 Update-Ping
-function channel(name) {
-  const ch = channels.find(c => c.name === name && (c.type === 0 || c.type === 5));
-  if (!ch && !DRY) log(`⚠ Kanal #${name} nicht gefunden`);
-  return ch || (DRY ? { id: name, name } : null);
+// ── server state ──
+let me = null, guild = null, channels = [], roles = [];
+const roleId = (name) => (roles.find((r) => r.name === name) || {}).id || null;
+function channel(name, types = [0, 5]) {
+  const ch = channels.find((c) => c.name === name && types.includes(c.type));
+  if (!ch && TOKEN) log(`⚠ Kanal #${name} nicht gefunden`);
+  return ch || (TOKEN ? null : { id: name, name, type: 0 });
 }
-const footerOf = (m) => (m.embeds || []).map(e => (e.footer && e.footer.text) || '').join(' ');
-async function post(name, key, msg) {
-  const ch = channel(name);
-  if (!ch) return;
-  if (!DRY) {
-    const recent = await api('GET', `/channels/${ch.id}/messages?limit=50`);
-    if (recent.some(m => m.author && m.author.id === me && footerOf(m).includes(key))) { log(`= #${name}: „${key}“ schon da`); return; }
+const footerOf = (m) => (m.embeds || []).map((e) => (e.footer && e.footer.text) || '').join(' ');
+const mine = (m) => m.author && m.author.id === me;
+
+// Posts once per key: the channel's last 50 messages are checked for the marker first.
+async function post(ch, key, msg) {
+  if (!ch) return null;
+  let recent = [];
+  if (TOKEN) {
+    recent = await api('GET', `/channels/${ch.id}/messages?limit=50`);
+    if (recent.some((m) => mine(m) && footerOf(m).includes(key))) { log(`= #${ch.name}: „${key}“ schon da`); return null; }
   }
   for (const e of msg.embeds || []) e.footer = { text: `OpenPulse · ${key}`, icon_url: ICON };
-  if (DRY) { log(`\n→ #${name} [${key}]\n` + JSON.stringify(msg, null, 1)); return; }
+  if (DRY) { log(`\n→ #${ch.name} [${key}]\n` + JSON.stringify(msg, null, 1)); return { recent }; }
   const sent = await api('POST', `/channels/${ch.id}/messages`, { allowed_mentions: { parse: [] }, ...msg });
   // Announcement channels: publish, so servers following the channel get it too.
   if (ch.type === 5) await api('POST', `/channels/${ch.id}/messages/${sent.id}/crosspost`).catch(() => {});
-  log(`✓ #${name}: ${key}`);
+  log(`✓ #${ch.name}: ${key}`);
+  return { sent, recent };
 }
 
-// ── release text: the release body, otherwise the commit titles since the previous version ──
+const linkButtons = (links) => [{ type: 1, components: links.slice(0, 5).map(([label, url]) => ({ type: 2, style: 5, label, url })) }];
+const commitTitles = (commits) => [...new Set(commits.map((c) => c.commit.message.split('\n')[0]))]
+  .filter((t) => !/^OpenPulse \d/.test(t) && !/^Merge /.test(t));
+
+// ═══ 1. Releases → #updates / #ankündigungen ═══
+
 async function notes(rel, previous) {
   const body = (rel.body || '').replace(/\r/g, '').replace(/\*\*Full Changelog\*\*.*$/ms, '').trim();
   if (body) return body.slice(0, 3500);
   if (!previous) return 'Die erste Version von OpenPulse – Musik und Videos ohne Werbung.';
   try {
-    const cmp = await gh(`/compare/${previous.tag_name}...${rel.tag_name}`);
-    const titles = [...new Set(cmp.commits.map(c => c.commit.message.split('\n')[0]))]
-      .filter(t => !/^OpenPulse \d/.test(t) && !/^Merge /.test(t));
-    return titles.length ? titles.slice(-15).map(t => '• ' + t).join('\n') : 'Fehlerbehebungen und Verbesserungen.';
+    const titles = commitTitles((await gh(`/compare/${previous.tag_name}...${rel.tag_name}`)).commits);
+    return titles.length ? titles.slice(-15).map((t) => '• ' + t).join('\n') : 'Fehlerbehebungen und Verbesserungen.';
   } catch { return 'Fehlerbehebungen und Verbesserungen.'; }
 }
 
 function downloads(rel) {
-  const pick = (re) => (rel.assets || []).find(a => re.test(a.name));
+  const pick = (re) => (rel.assets || []).find((a) => re.test(a.name));
   const links = [
     ['Android', pick(/android-universal\.apk$/)],
     ['Windows', pick(/^OpenPulse-[\d.]+\.msi$/)],
     ['Windows ARM', pick(/arm64\.msi$/)],
     ['macOS', pick(/\.dmg$/)],
-  ].filter(([, a]) => a);
-  const buttons = links.map(([label, a]) => ({ type: 2, style: 5, label, url: a.browser_download_url }));
-  buttons.push({ type: 2, style: 5, label: 'Alle Dateien', url: rel.html_url });
-  return [{ type: 1, components: buttons.slice(0, 5) }];
+  ].filter(([, a]) => a).map(([label, a]) => [label, a.browser_download_url]);
+  return linkButtons([...links.slice(0, 4), ['Alle Dateien', rel.html_url]]);
 }
 
+let stable = []; // published stable releases, newest first
 async function releases() {
-  const list = (await gh('/releases?per_page=10')).filter(r => !r.draft && !r.prerelease);
   // Only releases that carry their files (the release job uploads them all at once).
-  const ready = list.filter(r => (r.assets || []).some(a => a.name.endsWith('.apk')));
-  for (const rel of ready.slice(0, 1)) { // only the newest version
-    const version = rel.tag_name.replace(/^v/, '');
-    const previous = list[list.indexOf(rel) + 1];
-    const text = await notes(rel, previous);
-    const embed = {
-      title: `OpenPulse ${version} ist da`,
+  const rel = stable.find((r) => (r.assets || []).some((a) => a.name.endsWith('.apk')));
+  if (!rel) return;
+  const version = rel.tag_name.replace(/^v/, '');
+  const text = await notes(rel, stable[stable.indexOf(rel) + 1]);
+  const embed = {
+    title: `OpenPulse ${version} ist da`,
+    url: rel.html_url,
+    description: text + '\n\nUnten herunterladen und einfach über die alte Version installieren.',
+    color: COLOR,
+    thumbnail: { url: ICON },
+    timestamp: rel.published_at,
+  };
+  const pingRole = roleId('🔔 Update-Ping') || roles.find((r) => r.name.includes('Update-Ping'))?.id;
+  const ping = pingRole ? { content: `<@&${pingRole}>`, allowed_mentions: { roles: [pingRole] } } : {};
+  await post(channel('updates'), `v${version}`, { ...ping, embeds: [embed], components: downloads(rel) });
+  if (/^\d+\.\d+\.0$/.test(version)) {
+    await post(channel('ankündigungen'), `big-v${version}`, {
+      embeds: [{ ...embed, title: `🎉 OpenPulse ${version}`, description: text }],
+      components: downloads(rel),
+    });
+  }
+}
+
+// ═══ 2. OpenPulse Dev → #dev-builds ═══
+
+const VIEW = 1n << 10n, SEND = 1n << 11n, REACT = 1n << 6n, HISTORY = 1n << 16n, THREADS = (1n << 35n) | (1n << 38n);
+const bits = (...xs) => xs.reduce((a, b) => a | b, 0n).toString();
+
+// #dev-builds is created next to #updates if it is missing: readable for Tester and team, only the bot writes.
+async function devChannel() {
+  const existing = channels.find((c) => c.name === 'dev-builds' && c.type === 0);
+  if (existing || !TOKEN) return existing || channel('dev-builds');
+  const updates = channel('updates');
+  const allow = (name, ...p) => roleId(name) && { id: roleId(name), type: 0, allow: bits(...p), deny: '0' };
+  const ch = await api('POST', `/guilds/${guild.id}/channels`, {
+    name: 'dev-builds',
+    type: 0,
+    parent_id: updates && updates.parent_id,
+    position: updates ? updates.position + 1 : undefined,
+    topic: 'OpenPulse Dev: jeder neue Testbuild, sobald er fertig ist. Nur für Tester – kann Fehler enthalten.',
+    permission_overwrites: [
+      { id: guild.id, type: 0, allow: '0', deny: bits(VIEW, SEND, THREADS) },
+      allow('Tester', VIEW, HISTORY, REACT),
+      allow('OpenPulse-Team', VIEW, HISTORY, REACT, SEND),
+      allow('Moderator', VIEW, HISTORY, REACT, SEND),
+      allow('Admin', VIEW, HISTORY, REACT, SEND),
+    ].filter(Boolean),
+  });
+  if (ch) { channels.push(ch); log('✨ #dev-builds angelegt'); }
+  return ch || { id: 'dev-builds', name: 'dev-builds', type: 0 };
+}
+
+async function devBuild() {
+  let rel;
+  try { rel = await gh('/releases/tags/dev'); } catch { log('Dev: kein Pre-Release „dev“'); return; }
+  const apk = rel.assets.find((a) => /universal.*\.apk$/.test(a.name)) || rel.assets.find((a) => a.name.endsWith('.apk'));
+  if (!apk) { log('Dev: Release noch ohne APK'); return; }
+  const version = (rel.name.match(/\d[\d.]*-dev\.\d+/) || [rel.target_commitish.slice(0, 7)])[0];
+  let changes = (rel.body || '').trim();
+  const base = stable[0];
+  if (base) {
+    try {
+      const cmp = await gh(`/compare/${base.tag_name}...${rel.target_commitish}`);
+      const titles = commitTitles(cmp.commits).reverse(); // newest first
+      if (titles.length) changes = `**Neu seit ${base.tag_name}:**\n` + titles.slice(0, 10).map((t) => '• ' + t).join('\n')
+        + (titles.length > 10 ? `\n… und ${titles.length - 10} weitere` : '');
+    } catch { /* keep the release text */ }
+  }
+  const ch = await devChannel();
+  const res = await post(ch, `dev-${version}`, {
+    embeds: [{
+      title: `🧪 OpenPulse Dev ${version}`,
       url: rel.html_url,
-      description: text + '\n\nUnten herunterladen und einfach über die alte Version installieren.',
-      color: COLOR,
-      thumbnail: { url: ICON },
+      description: (changes || 'Neuer Testbuild.') + '\n\nInstalliert sich neben der normalen App. Kann Fehler enthalten – bitte in <#'
+        + (channel('fehler-melden', [15]) || { id: '0' }).id + '> melden.',
+      color: DEV_COLOR,
       timestamp: rel.published_at,
-    };
-    const ping = pingRole ? { content: `<@&${pingRole}>`, allowed_mentions: { roles: [pingRole] } } : {};
-    await post('updates', `v${version}`, { ...ping, embeds: [embed], components: downloads(rel) });
-    if (/^\d+\.\d+\.0$/.test(version)) {
-      await post('ankündigungen', `big-v${version}`, {
-        embeds: [{ ...embed, title: `🎉 OpenPulse ${version}`, description: text }],
-        components: downloads(rel),
-      });
+    }],
+    components: linkButtons([['Dev-APK herunterladen', apk.browser_download_url], ['Auf GitHub', rel.html_url]]),
+  });
+  // Older dev posts point at a deleted release: drop their buttons.
+  if (res && res.recent) {
+    for (const m of res.recent) {
+      if (mine(m) && /dev-\d/.test(footerOf(m)) && !footerOf(m).includes(`dev-${version}`) && (m.components || []).length) {
+        await api('PATCH', `/channels/${ch.id}/messages/${m.id}`, { components: [] });
+        log(`   alter Dev-Post ${footerOf(m).split('· ')[1]}: Knöpfe entfernt`);
+      }
     }
   }
 }
 
-// ── main ──
-if (!DRY) {
+// ═══ 3. Foren #fehler-melden / #ideen ↔ GitHub-Issues ═══
+
+const FORUMS = [
+  { name: 'fehler-melden', kind: 'Fehler', label: 'bug', done: '✅ Behoben', open: ['🔍 In Arbeit'],
+    doneText: (v) => v ? `Behoben in **OpenPulse ${v}** – einfach aktualisieren.` : 'Behoben! Der Fix kommt mit der nächsten Version, in OpenPulse Dev ist er meist schon drin.' },
+  { name: 'ideen', kind: 'Idee', label: 'enhancement', done: '✅ Umgesetzt', open: ['📌 Geplant'],
+    doneText: (v) => v ? `Umgesetzt in **OpenPulse ${v}** – einfach aktualisieren.` : 'Umgesetzt! Kommt mit der nächsten Version, in OpenPulse Dev ist es meist schon drin.' },
+];
+const ORIGIN = 'discord-forum';  // issue came from a forum post
+const NOTIFIED = 'discord-gemeldet'; // closing was posted in the forum
+const LABELS = {
+  [ORIGIN]: ['5865f2', 'Aus dem Discord-Forum übernommen'],
+  [NOTIFIED]: ['c5def5', 'Ergebnis wurde im Discord-Forum gemeldet'],
+  android: ['3ddc84', 'Android'], windows: ['0ea5e9', 'Windows'], musik: ['7c5cff', 'Musik'],
+  videos: ['ff4f9a', 'Videos'], design: ['f59e0b', 'Design'], discord: ['5865f2', 'Discord-Status und -Anmeldung'],
+};
+const threadMarker = (body) => ((body || '').match(/<!-- discord-thread:(\d+) -->/) || [])[1];
+const threadUrl = (id) => `https://discord.com/channels/${guild.id}/${id}`;
+const snowflakeDate = (id) => new Date(Number(BigInt(id) >> 22n) + 1420070400000);
+
+async function ensureLabels() {
+  const have = new Set((await gh('/labels?per_page=100')).map((l) => l.name));
+  for (const [name, [color, description]] of Object.entries(LABELS)) {
+    if (!have.has(name)) { await gh('/labels', 'POST', { name, color, description }); log(`✨ Label „${name}“ angelegt`); }
+  }
+}
+
+async function linkedIssues() {
+  const all = [];
+  for (let page = 1; page <= 5; page++) {
+    const batch = await gh(`/issues?labels=${ORIGIN}&state=all&per_page=100&page=${page}`);
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all.filter((i) => !i.pull_request && threadMarker(i.body));
+}
+
+// Writes into a forum post, which may be archived (Discord archives quiet posts after a few days).
+async function inThread(thread, fn) {
+  const archived = thread.thread_metadata && thread.thread_metadata.archived;
+  if (archived) await api('PATCH', `/channels/${thread.id}`, { archived: false });
+  try { await fn(); } finally { if (archived) await api('PATCH', `/channels/${thread.id}`, { archived: true }).catch(() => {}); }
+}
+
+async function forums() {
+  if (!TOKEN) { log('Foren: ohne Discord-Token übersprungen'); return; }
+  await ensureLabels();
+  const issues = await linkedIssues();
+  const byThread = new Map(issues.map((i) => [threadMarker(i.body), i]));
+  const active = (await api('GET', `/guilds/${guild.id}/threads/active`)).threads || [];
+
+  const forumOf = new Map(); // forum channel id → its settings and tag lookup
+  for (const f of FORUMS) {
+    const forum = channel(f.name, [15]);
+    if (!forum) continue;
+    const tagName = (id) => ((forum.available_tags || []).find((t) => t.id === id) || {}).name;
+    const tagId = (name) => ((forum.available_tags || []).find((t) => t.name === name) || {}).id;
+    forumOf.set(forum.id, { f, tagId });
+
+    // New posts → issues
+    for (const t of active.filter((x) => x.parent_id === forum.id)) {
+      if (byThread.has(t.id) || (t.applied_tags || []).includes(tagId(f.done))) continue;
+      const first = await api('GET', `/channels/${t.id}/messages/${t.id}`).catch(() => null);
+      if (!first || first.author.bot) continue;
+      const topics = (t.applied_tags || []).map(tagName).filter(Boolean).map((n) => n.toLowerCase()).filter((n) => LABELS[n]);
+      const files = (first.attachments || []).length;
+      const body = [
+        (first.content || '').trim() || '_(kein Text)_',
+        '',
+        '---',
+        `${f.kind} aus dem Discord-Forum #${f.name}, ${snowflakeDate(t.id).toISOString().slice(0, 10)}: [Beitrag öffnen](${threadUrl(t.id)})`
+          + (files ? ` · ${files} ${files === 1 ? 'Anhang' : 'Anhänge'} im Beitrag` : ''),
+        '',
+        `<!-- discord-thread:${t.id} -->`,
+      ].join('\n');
+      const issue = await gh('/issues', 'POST', { title: t.name.slice(0, 250), body, labels: [f.label, ORIGIN, ...topics] });
+      log(`✓ #${f.name} „${t.name}“ → Issue ${issue ? '#' + issue.number : '(neu)'}`);
+      if (!issue) continue;
+      byThread.set(t.id, issue);
+      await inThread(t, () => api('POST', `/channels/${t.id}/messages`, {
+        allowed_mentions: { parse: [] },
+        embeds: [{
+          color: COLOR,
+          description: `Danke! ${f.kind === 'Fehler' ? 'Dein Fehler' : 'Deine Idee'} ist jetzt auf GitHub als **[#${issue.number}](${issue.html_url})** erfasst (öffentlich).\nSobald das erledigt ist, bekommst du hier Bescheid.`,
+          footer: { text: 'OpenPulse · GitHub', icon_url: ICON },
+        }],
+      }));
+    }
+  }
+
+  // Closed issues → "✅ Behoben / Umgesetzt" and a reply; reopened ones lose the tag again
+  for (const issue of issues) {
+    const tid = threadMarker(issue.body);
+    const notified = issue.labels.some((l) => l.name === NOTIFIED);
+    const closed = issue.state === 'closed';
+    if (closed === notified) continue;
+    const t = await api('GET', `/channels/${tid}`).catch(() => null);
+    const where = t && forumOf.get(t.parent_id);
+    if (!where) { // post deleted or forum gone: nothing to tell anymore
+      if (closed) await gh(`/issues/${issue.number}/labels`, 'POST', { labels: [NOTIFIED] });
+      continue;
+    }
+    const { f, tagId } = where;
+    const tags = (t.applied_tags || []).filter((id) => id !== tagId(f.done) && !f.open.map(tagId).includes(id));
+    if (closed) {
+      const completed = issue.state_reason !== 'not_planned';
+      const fixedIn = completed && [...stable].reverse().find((r) => new Date(r.published_at) > new Date(issue.closed_at));
+      const text = completed
+        ? f.doneText(fixedIn && fixedIn.tag_name.replace(/^v/, ''))
+        : 'Das Team hat dieses Thema geschlossen (nicht geplant oder schon vorhanden).';
+      await inThread(t, async () => {
+        await api('POST', `/channels/${tid}/messages`, {
+          allowed_mentions: { parse: [] },
+          embeds: [{ color: completed ? 0x22c55e : 0x64748b, description: `${completed ? '✅ ' : ''}${text}\n[GitHub #${issue.number}](${issue.html_url})`, footer: { text: 'OpenPulse · GitHub', icon_url: ICON } }],
+        });
+        if (completed && tagId(f.done)) await api('PATCH', `/channels/${tid}`, { applied_tags: [...tags, tagId(f.done)].slice(0, 5) });
+      });
+      await gh(`/issues/${issue.number}/labels`, 'POST', { labels: [NOTIFIED] });
+      log(`✓ #${f.name} „${t.name}“: Issue #${issue.number} geschlossen gemeldet`);
+    } else {
+      await inThread(t, () => api('PATCH', `/channels/${tid}`, { applied_tags: tags }));
+      await gh(`/issues/${issue.number}/labels/${NOTIFIED}`, 'DELETE');
+      log(`✓ #${f.name} „${t.name}“: Issue #${issue.number} wieder offen`);
+    }
+  }
+}
+
+// ═══ 4. Wochenrückblick → #allgemein ═══
+
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  const year = t.getUTCFullYear();
+  return [year, Math.ceil(((t - Date.UTC(year, 0, 1)) / 864e5 + 1) / 7)];
+}
+
+async function weekly() {
+  const now = new Date();
+  const since = new Date(now - 7 * 864e5);
+  const [year, week] = isoWeek(now);
+  const commits = await gh(`/commits?sha=main&since=${since.toISOString()}&per_page=100`);
+  const titles = commitTitles(commits);
+  const newReleases = stable.filter((r) => new Date(r.published_at) >= since).reverse();
+  const closed = (await gh(`/issues?state=closed&since=${since.toISOString()}&per_page=100`))
+    .filter((i) => !i.pull_request && i.state_reason === 'completed' && new Date(i.closed_at) >= since);
+  const fixed = closed.filter((i) => i.labels.some((l) => l.name === 'bug'));
+  const done = closed.filter((i) => i.labels.some((l) => l.name === 'enhancement'));
+
+  let community = null;
+  if (TOKEN) {
+    const g = await api('GET', `/guilds/${guild.id}?with_counts=true`);
+    let joined = null;
+    try {
+      const members = await api('GET', `/guilds/${guild.id}/members?limit=1000`);
+      joined = members.filter((m) => !m.user.bot && new Date(m.joined_at) >= since).length;
+    } catch { /* needs the Server Members Intent */ }
+    community = `**${g.approximate_member_count}** Mitglieder` + (joined !== null ? `, **${joined}** neu diese Woche` : '');
+  }
+
+  const list = (items, fmt, max = 6) => items.slice(0, max).map(fmt).join('\n') + (items.length > max ? `\n… und ${items.length - max} weitere` : '');
+  const fields = [];
+  if (newReleases.length) fields.push({ name: '🚀 Neue Versionen', value: newReleases.map((r) => `[${r.tag_name}](${r.html_url})`).join(' · ') });
+  if (titles.length) fields.push({ name: `🛠️ ${titles.length} Änderung${titles.length === 1 ? '' : 'en'}`, value: list(titles, (t) => '• ' + t) });
+  if (fixed.length) fields.push({ name: `🐞 ${fixed.length} Fehler behoben`, value: list(fixed, (i) => `• [${i.title}](${i.html_url})`, 5) });
+  if (done.length) fields.push({ name: `💡 ${done.length} Idee${done.length === 1 ? '' : 'n'} umgesetzt`, value: list(done, (i) => `• [${i.title}](${i.html_url})`, 5) });
+  if (community) fields.push({ name: '👥 Community', value: community });
+  for (const f of fields) f.value = f.value.slice(0, 1024);
+
+  await post(channel('allgemein'), `woche-${year}-${week}`, {
+    embeds: [{
+      title: `📅 OpenPulse – Woche ${week}`,
+      description: fields.length > 1 ? 'Das ist diese Woche passiert:' : 'Eine ruhige Woche – nächste Woche geht es weiter.',
+      color: COLOR,
+      thumbnail: { url: ICON },
+      fields,
+      timestamp: now.toISOString(),
+    }],
+  });
+}
+
+// ═══ main ═══
+
+if (TOKEN) {
   me = (await api('GET', '/users/@me')).id;
   const guilds = await api('GET', '/users/@me/guilds');
-  const guild = guilds.find(g => /openpulse/i.test(g.name)) || guilds[0];
+  guild = guilds.find((g) => /openpulse/i.test(g.name)) || guilds[0];
   if (!guild) throw new Error('Der Bot ist auf keinem Server – erst über den Einladungslink hinzufügen.');
   channels = await api('GET', `/guilds/${guild.id}/channels`);
-  pingRole = ((await api('GET', `/guilds/${guild.id}/roles`)).find(r => r.name.includes('Update-Ping')) || {}).id || null;
-  log(`Server: ${guild.name}`);
+  roles = await api('GET', `/guilds/${guild.id}/roles`);
+  log(`Server: ${guild.name}${DRY ? ' (Probelauf: es wird nichts gesendet)' : ''}`);
 } else {
-  log('Probelauf (kein Token oder --dry): es wird nichts gesendet.');
+  log('Probelauf ohne Token: Discord wird nicht gelesen, es wird nichts gesendet.');
 }
-await releases();
+stable = (await gh('/releases?per_page=30')).filter((r) => !r.draft && !r.prerelease);
+
+// Each part on its own: one failing part must not stop the others.
+let failed = false;
+for (const [name, run] of [['Releases', releases], ['Dev-Builds', devBuild], ['Foren', forums], ...(WEEKLY ? [['Wochenrückblick', weekly]] : [])]) {
+  try { await run(); } catch (e) { failed = true; console.error(`✗ ${name}: ${e.message}`); }
+}
+if (failed) process.exit(1);

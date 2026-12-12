@@ -248,6 +248,13 @@ class MpvPlayer private constructor(
             // not a failure worth warning about on every handle. Platforms using a stock libmpv
             // (Windows, macOS) do have it, and there it still gets turned off.
             optionalOption("ytdl", "no")
+            // No Lua at all: mpv's built-in scripts (stats, console, osc, auto_profiles, select, commands,
+            // positioning) all run on LuaJIT, whose error unwinding raises SEH 0xE24C4A02 and kills the
+            // JVM on Windows on ARM (Snapdragon) right after the player is created. OpenPulse uses none
+            // of them. Optional: lua-less builds do not have these options.
+            for (name in listOf("load-scripts", "osc", "load-stats-overlay", "load-console", "load-auto-profiles", "load-select", "load-commands", "load-positioning")) {
+                optionalOption(name, "no")
+            }
             // Keep the core alive across end-of-file so one handle can be reloaded, and so EOF
             // surfaces as MPV_EVENT_END_FILE instead of MPV_EVENT_SHUTDOWN.
             option("idle", "yes")

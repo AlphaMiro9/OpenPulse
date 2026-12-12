@@ -214,6 +214,13 @@ internal object MpvWaveformReader {
             option("terminal", "no")
             // Absent from lua-less builds, where it is off anyway.
             lib.mpv_set_option_string(ctx, "ytdl", "no")
+            // No Lua at all: mpv's built-in scripts (stats, console, osc, auto_profiles, select, commands,
+            // positioning) all run on LuaJIT, whose error unwinding raises SEH 0xE24C4A02 and kills the
+            // JVM on Windows on ARM (Snapdragon) right after the player is created. OpenPulse uses none
+            // of them. Optional: lua-less builds do not have these options.
+            for (name in listOf("load-scripts", "osc", "load-stats-overlay", "load-console", "load-auto-profiles", "load-select", "load-commands", "load-positioning")) {
+                lib.mpv_set_option_string(ctx, name, "no")
+            }
             option("vid", "no")
             option("vo", "null")
             if (!option("ao", "pcm")) return false

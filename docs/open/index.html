@@ -45,7 +45,7 @@
   const room = (q.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 
   if (room) {
-    const app = 'simpmusic://listen-together?code=' + room;
+    const app = 'openpulse://listen-together?code=' + room;
     document.getElementById('title').textContent = 'Live mithören in OpenPulse';
     document.getElementById('sub').textContent = 'Raum ' + room + ' – in OpenPulse nur noch auf „Beitreten“ tippen, dann hört ihr synchron.';
     document.getElementById('open').href = app;
@@ -64,7 +64,7 @@
     document.getElementById('open').hidden = true;
     document.getElementById('yt').hidden = true;
   } else {
-    const app = 'simpmusic://watch?v=' + id + (t ? '&t=' + t : '');
+    const app = 'openpulse://watch?v=' + id + (t ? '&t=' + t : '');
     document.getElementById('title').textContent = video ? 'Mitschauen in OpenPulse' : 'Mithören in OpenPulse';
     document.getElementById('open').href = app;
     document.getElementById('yt').href = 'https://www.youtube.com/watch?v=' + id + (t ? '&t=' + t + 's' : '');

@@ -3,6 +3,7 @@ package com.maxrave.data.repository
 import com.maxrave.domain.data.model.discord.DiscordSession
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.DiscordAccount
+import com.maxrave.domain.repository.DiscordLoginResult
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -63,6 +66,9 @@ internal class DiscordRepositoryImpl(
             dataStoreManager.discordToken.map { it.isNotBlank() }
         }
 
+    private val _loginResults = MutableSharedFlow<DiscordLoginResult>(extraBufferCapacity = 1)
+    override val loginResults: Flow<DiscordLoginResult> = _loginResults.asSharedFlow()
+
     override val accounts: Flow<List<DiscordAccount>> =
         if (isOAuth) {
             dataStoreManager.discordSessions.map { sessions -> sessions.map { DiscordAccount(it.accountId, it.name) } }
@@ -84,11 +90,15 @@ internal class DiscordRepositoryImpl(
         return try {
             val tokens = DiscordOAuth.completeLogin(callbackUrl, request)
             val user = DiscordOAuth.fetchUser(tokens.accessToken)
-            refreshMutex.withLock {
-                val session = tokens.toSession(userId = user?.id.orEmpty(), name = user?.name.orEmpty())
-                val others = dataStoreManager.discordSessions.first().filterNot { it.accountId == session.accountId }
-                dataStoreManager.setDiscordSessions(others + session)
-            }
+            val result =
+                refreshMutex.withLock {
+                    val session = tokens.toSession(userId = user?.id.orEmpty(), name = user?.name.orEmpty())
+                    val before = dataStoreManager.discordSessions.first()
+                    val others = before.filterNot { it.accountId == session.accountId }
+                    dataStoreManager.setDiscordSessions(others + session)
+                    DiscordLoginResult(DiscordAccount(session.accountId, session.name), alreadyAdded = others.size != before.size)
+                }
+            _loginResults.tryEmit(result)
             pendingLogin = null
             Logger.i("Auth", "Discord: logged in through OAuth")
             true

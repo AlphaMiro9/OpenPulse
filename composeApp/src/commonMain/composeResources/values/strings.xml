@@ -683,6 +683,7 @@
     <string name="discord_add_account">Add another Discord account</string>
     <string name="discord_add_account_info">Your status then shows on every account logged in here</string>
     <string name="discord_account">Discord account</string>
+    <string name="discord_account_already_added">%1$s is already logged in. To add another account, switch accounts on the Discord page first.</string>
     <string name="discord_account_info">Logged in · tap to log this account out</string>
     <string name="lastfm_integration">Last.fm</string>
     <string name="log_in_to_lastfm">Log in to Last.fm</string>

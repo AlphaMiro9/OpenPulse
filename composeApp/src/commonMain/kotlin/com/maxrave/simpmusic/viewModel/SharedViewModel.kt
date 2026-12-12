@@ -691,9 +691,8 @@ class SharedViewModel(
      */
     fun completeDiscordLogin(callbackUrl: String) {
         viewModelScope.launch {
-            if (discordRepository.completeLogin(callbackUrl)) {
-                makeToast(getString(Res.string.login_success))
-            } else {
+            // Success is announced by the login screen, which knows whether the account was new.
+            if (!discordRepository.completeLogin(callbackUrl)) {
                 makeToast(getString(Res.string.discord_login_failed))
             }
         }

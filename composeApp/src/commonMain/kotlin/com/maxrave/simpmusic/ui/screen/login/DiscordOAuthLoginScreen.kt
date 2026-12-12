@@ -50,6 +50,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.discord_account_already_added
 import simpmusic.composeapp.generated.resources.discord_login_failed
 import simpmusic.composeapp.generated.resources.discord_login_step_1
 import simpmusic.composeapp.generated.resources.discord_login_step_2
@@ -79,7 +80,6 @@ fun DiscordOAuthLoginScreen(
     showBottomNavigation: () -> Unit,
 ) {
     val state by viewModel.discordLoginState.collectAsStateWithLifecycle()
-    val loggedIn by viewModel.discordLoggedIn.collectAsStateWithLifecycle()
     val uriHandler = LocalUriHandler.current
     var callbackInput by rememberSaveable { mutableStateOf("") }
 
@@ -94,10 +94,16 @@ fun DiscordOAuthLoginScreen(
         }
     }
 
-    // Closes on the stored login rather than on this screen's own state, because the redirect is
-    // handled by SharedViewModel and never reaches this screen.
-    LaunchedEffect(loggedIn) {
-        if (loggedIn) {
+    // Closes on a login finished while it is open, not on being logged in: the screen also adds a
+    // further account, so an account already there must not close it. The redirect is handled by
+    // SharedViewModel and never reaches this screen, hence the repository's events.
+    LaunchedEffect(Unit) {
+        viewModel.discordLoginResults.collect { result ->
+            if (result.alreadyAdded) {
+                viewModel.makeToast(getString(Res.string.discord_account_already_added, result.account.name.ifBlank { "Discord" }))
+            } else {
+                viewModel.makeToast(getString(Res.string.login_success))
+            }
             navController.navigateUp()
         }
     }
@@ -105,7 +111,6 @@ fun DiscordOAuthLoginScreen(
     LaunchedEffect(state) {
         when (val current = state) {
             is DiscordLoginState.AwaitingApproval -> uriHandler.openUri(current.authorizeUrl)
-            is DiscordLoginState.LoggedIn -> viewModel.makeToast(getString(Res.string.login_success))
             is DiscordLoginState.Failed -> viewModel.makeToast(getString(Res.string.discord_login_failed))
             else -> Unit
         }

@@ -630,6 +630,7 @@
     <string name="discord_add_account">Weiteres Discord-Konto hinzufügen</string>
     <string name="discord_add_account_info">Dein Status erscheint dann auf jedem hier angemeldeten Konto</string>
     <string name="discord_account">Discord-Konto</string>
+    <string name="discord_account_already_added">%1$s ist schon angemeldet. Für ein weiteres Konto wechsle zuerst auf der Discord-Seite das Konto.</string>
     <string name="discord_account_info">Angemeldet · tippen, um dieses Konto abzumelden</string>
     <string name="lastfm_integration">Last.fm</string>
     <string name="log_in_to_lastfm">Bei Last.fm anmelden</string>

@@ -168,6 +168,9 @@ class LogInViewModel(
         }
     }
 
+    /** Each Discord login finished while the login screen is open, so it can close and say whose it was. */
+    val discordLoginResults = discordRepository.loginResults
+
     /** Sends the user to Discord's authorization page (Full builds). */
     fun startDiscordLogin() {
         val url = discordRepository.startLogin()

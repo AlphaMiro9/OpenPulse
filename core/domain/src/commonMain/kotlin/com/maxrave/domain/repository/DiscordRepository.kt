@@ -9,6 +9,12 @@ data class DiscordAccount(
     val name: String,
 )
 
+/** A finished OAuth login: the account, and whether it was logged in here already. */
+data class DiscordLoginResult(
+    val account: DiscordAccount,
+    val alreadyAdded: Boolean,
+)
+
 /**
  * The Discord login behind Rich Presence. A Full build logs in through Discord's OAuth page and can
  * keep several accounts at once, the presence then showing on each; a FOSS build carries no Discord
@@ -19,6 +25,9 @@ interface DiscordRepository {
     val isOAuth: Boolean
 
     val loggedIn: Flow<Boolean>
+
+    /** One event per finished OAuth login, wherever the redirect arrived. */
+    val loginResults: Flow<DiscordLoginResult>
 
     /** The accounts logged in, the first one added first. Empty for kizzy's token. */
     val accounts: Flow<List<DiscordAccount>>

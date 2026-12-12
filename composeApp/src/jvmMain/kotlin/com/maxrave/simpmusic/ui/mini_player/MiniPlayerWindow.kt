@@ -22,11 +22,9 @@ import androidx.compose.ui.window.WindowState
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.theme.LocalSystemFont
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
+import com.maxrave.simpmusic.utils.WindowIcon
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
-import org.jetbrains.compose.resources.painterResource
-import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.circle_app_icon
 import java.awt.Dimension
 import java.util.prefs.Preferences
 
@@ -90,7 +88,6 @@ fun MiniPlayerWindow(
     Window(
         onCloseRequest = onCloseRequest,
         title = "OpenPulse - Mini Player",
-        icon = painterResource(Res.drawable.circle_app_icon),
         alwaysOnTop = true,
         undecorated = true,
         transparent = true,
@@ -119,6 +116,7 @@ fun MiniPlayerWindow(
             }
         },
     ) {
+        LaunchedEffect(window) { WindowIcon.applyTo(window) }
         // Set minimum size at AWT level to prevent flickering
         LaunchedEffect(Unit) {
             (window as? java.awt.Window)?.minimumSize =

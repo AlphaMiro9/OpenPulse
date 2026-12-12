@@ -49,6 +49,7 @@ import com.maxrave.simpmusic.ui.theme.isDarkTheme
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.utils.WindowIcon
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.changeLanguageNative
 import dev.nucleusframework.composenativetray.tray.api.Tray
@@ -379,7 +380,6 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 isVisible = false
             },
             title = stringResource(Res.string.app_name),
-            icon = painterResource(Res.drawable.circle_app_icon),
             state = windowState,
             visible = isVisible,
             // F11 toggles full screen; Esc leaves it, and only then is the key taken.
@@ -398,6 +398,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
             },
         ) {
+            LaunchedEffect(window) { WindowIcon.applyTo(window) }
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }

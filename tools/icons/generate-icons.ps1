@@ -41,17 +41,62 @@ public static class PulseImg {
     public static void ToWhite(Bitmap b) {
         for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) { Color c = b.GetPixel(x, y); if (c.A > 0) b.SetPixel(x, y, Color.FromArgb(c.A, 255, 255, 255)); }
     }
-    // Abgerundetes Rechteck weich zu Schwarz ausblenden (Signed Distance Field).
-    public static void EraseRounded(Bitmap b, double x0, double y0, double w, double h, double r, double feather) {
-        double cx = x0 + w / 2, cy = y0 + h / 2, hx = w / 2 - r, hy = h / 2 - r;
-        for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++) {
-            double qx = Math.Abs(x - cx) - hx, qy = Math.Abs(y - cy) - hy;
-            double d = Math.Sqrt(Math.Max(qx, 0) * Math.Max(qx, 0) + Math.Max(qy, 0) * Math.Max(qy, 0)) + Math.Min(Math.Max(qx, qy), 0) - r;
-            if (d >= feather) continue;
-            double t = d <= 0 ? 1 : 1 - d / feather; t = t * t * (3 - 2 * t);
+    // Alles außerhalb des Leuchtrahmens durchsichtig machen: vom Bildrand aus füllen, bis der helle
+    // Rahmen kommt. Der Rahmen selbst bleibt unverändert, nur sein dunkler Kantenübergang wird zu
+    // Deckkraft, damit die Rundung auf jedem Hintergrund weich ist.
+    public static void ClearOutside(Bitmap b, int floor, int edge) {
+        int w = b.Width, h = b.Height;
+        var seen = new bool[w * h]; var todo = new System.Collections.Generic.Stack<int>();
+        for (int x = 0; x < w; x++) { todo.Push(x); todo.Push((h - 1) * w + x); }
+        for (int y = 0; y < h; y++) { todo.Push(y * w); todo.Push(y * w + w - 1); }
+        while (todo.Count > 0) {
+            int i = todo.Pop(); if (seen[i]) continue; seen[i] = true;
+            int x = i % w, y = i / w;
             Color c = b.GetPixel(x, y);
-            b.SetPixel(x, y, Color.FromArgb(c.A, (int)(c.R * (1 - t)), (int)(c.G * (1 - t)), (int)(c.B * (1 - t))));
+            int m = Math.Max(c.R, Math.Max(c.G, c.B));
+            if (m >= edge) continue;
+            if (m <= floor) b.SetPixel(x, y, Color.Transparent);
+            else {
+                double k = (double)edge / m;
+                b.SetPixel(x, y, Color.FromArgb((m - floor) * 255 / (edge - floor), (int)Math.Min(255, c.R * k), (int)Math.Min(255, c.G * k), (int)Math.Min(255, c.B * k)));
+            }
+            if (x > 0) todo.Push(i - 1); if (x < w - 1) todo.Push(i + 1);
+            if (y > 0) todo.Push(i - w); if (y < h - 1) todo.Push(i + w);
         }
+    }
+    // Rechteck ganz durchsichtig machen.
+    public static void Clear(Bitmap b, int x0, int y0, int w, int h) {
+        for (int y = y0; y < Math.Min(b.Height, y0 + h); y++) for (int x = x0; x < Math.Min(b.Width, x0 + w); x++) b.SetPixel(x, y, Color.Transparent);
+    }
+    // Kachel des App-Icons: schwarz, mittig, rundum gleich dicker Leuchtrahmen in den Farben des
+    // Originals. Im Original ist der Rahmen oben und unten so dünn, dass er in der Taskleiste verschwindet.
+    static double Mix(double a, double b, double t) { return a + (b - a) * t; }
+    public static Bitmap Tile(int size) {
+        var b = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        double m = Math.Round(size * 0.02), w = size - 2 * m, r = w * 0.25, rim = Math.Max(1.4, size * 0.02), glow = size * 0.055;
+        double cx = size / 2.0, half = w / 2 - r; const int N = 4;
+        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+            double R = 0, G = 0, B = 0, A = 0;
+            for (int sy = 0; sy < N; sy++) for (int sx = 0; sx < N; sx++) {
+                double px = x + (sx + 0.5) / N, py = y + (sy + 0.5) / N;
+                double qx = Math.Abs(px - cx) - half, qy = Math.Abs(py - cx) - half;
+                double ox = Math.Max(qx, 0), oy = Math.Max(qy, 0);
+                double d = r - Math.Sqrt(ox * ox + oy * oy) - Math.Min(Math.Max(qx, qy), 0);
+                if (d < 0) continue;
+                double t = (px - m) / w;
+                double cr, cg, cb;
+                if (t < 0.5) { double u = t * 2; cr = Mix(255, 225, u); cg = Mix(22, 0, u); cb = Mix(34, 140, u); }
+                else { double u = t * 2 - 1; cr = Mix(225, 112, u); cg = Mix(0, 14, u); cb = Mix(140, 255, u); }
+                // An den Rundungen leuchtet es wie im Original etwas stärker nach innen.
+                double corner = r > 0 ? Math.Min(1, 2 * Math.Min(ox, oy) / r) : 0;
+                double g = d - rim;
+                double v = g <= 0 ? 1 : Mix(0.34, 0.62, corner) * Math.Exp(-g * g / (glow * glow * Mix(0.5, 1.3, corner)));
+                R += cr * v; G += cg * v; B += cb * v; A += 1;
+            }
+            if (A == 0) continue;
+            b.SetPixel(x, y, Color.FromArgb((int)Math.Round(255 * A / (N * N)), (int)(R / A), (int)(G / A), (int)(B / A)));
+        }
+        return b;
     }
     // Rechteck weich zu Schwarz ausblenden (Rand: feather Pixel Übergang).
     public static void Erase(Bitmap b, int x0, int y0, int w, int h, int feather) {
@@ -207,6 +252,19 @@ function Resize($bmp, [int]$size) {
     return $c[0]
 }
 
+# App-Icon in einer bestimmten Größe (nur mit Originalbild; sonst das gezeichnete Icon verkleinern).
+$iconSymbol = $null
+function New-Icon([int]$size) {
+    if ($null -eq $iconSymbol) { return Resize $icon $size }
+    $c = New-Canvas $size $size
+    $bg = [PulseImg]::Tile($size)
+    $c[1].DrawImage($bg, [Drawing.Rectangle]::new(0, 0, $size, $size), 0, 0, $size, $size, 'Pixel')
+    $w = $size * 0.8; $h = $w * $iconSymbol.Height / $iconSymbol.Width
+    $c[1].DrawImage($iconSymbol, [Drawing.RectangleF]::new(($size - $w) / 2, ($size - $h) / 2, $w, $h))
+    $c[1].Dispose(); $bg.Dispose()
+    return $c[0]
+}
+
 function Get-PngBytes($bmp) {
     $ms = New-Object IO.MemoryStream
     $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
@@ -270,17 +328,15 @@ if (Test-Path $original) {
     # Symbol freistellen: dunkler Hintergrund wird transparent (Helligkeit -> Deckkraft).
     $sym = [PulseImg]::Crop($src, [int]$symRect.X, [int]$symRect.Y, [int]$symRect.Width, [int]$symRect.Height)
     [PulseImg]::LumaToAlpha($sym, 58)
+    # In den oberen Ecken des Ausschnitts liegt noch ein Rest vom Leuchten des Rahmens.
+    [PulseImg]::Clear($sym, 0, 0, [int](130 * $k), [int](100 * $k))
+    [PulseImg]::Clear($sym, [int](980 * $k), 0, [int](60 * $k), [int](60 * $k))
     $symLight = [PulseImg]::Copy($sym); [PulseImg]::TintWhite($symLight)
 
-    # App-Icon: Rahmen des Originals behalten, Symbol und Schriftzug weich ausblenden,
-    # Symbol groß und mittig neu einsetzen.
-    $tile = [PulseImg]::Copy($src)
-    [PulseImg]::EraseRounded($tile, 100 * $k, 100 * $k, 1054 * $k, 1054 * $k, 210 * $k, 34 * $k)
-    $c = New-Canvas $S $S; $icon = $c[0]; $g = $c[1]
-    $g.DrawImage($tile, 0, 0, $S, $S)
-    $w = $S * 0.82; $h = $w * $sym.Height / $sym.Width
-    $g.DrawImage($sym, [Drawing.RectangleF]::new(($S - $w) / 2, ($S - $h) / 2, $w, $h))
-    $g.Dispose()
+    # App-Icon: Kachel mit gleichmäßigem Leuchtrahmen, Symbol groß und mittig.
+    # Jede Größe wird eigens gezeichnet, damit der Rahmen auch klein scharf bleibt.
+    $iconSymbol = $sym
+    $icon = New-Icon $S
 
     # Android-Vordergrund: nur das Symbol, passend in die runde Sicherheitszone.
     $c = New-Canvas $S $S; $fgColor = $c[0]; $g = $c[1]
@@ -297,8 +353,10 @@ if (Test-Path $original) {
 
     $c = New-Canvas $S $S; $bgDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 2, 0, 1)); $c[1].Dispose()
 
-    # Logo mit Schriftzug = Original.
-    $logo = Resize $src 1024
+    # Logo mit Schriftzug = Original, außerhalb des Rahmens durchsichtig.
+    $logoSrc = [PulseImg]::Copy($src)
+    [PulseImg]::ClearOutside($logoSrc, 16, 150)
+    $logo = Resize $logoSrc 1024
 }
 
 # ---------------------------------------------------------------- Ausgabe
@@ -313,12 +371,12 @@ Save-Png $icon (Join-Path $out.asset 'openpulse-icon.png')
 Save-Png $logo (Join-Path $out.asset 'openpulse-logo.png')
 
 # Desktop: Linux/Fenster-PNG, Windows-ICO, macOS-ICNS
-$png512 = Resize $icon 512
+$png512 = New-Icon 512
 Save-Png $png512 (Join-Path $out.composeIcon 'circle_app_icon.png')
 Save-Png $png512 (Join-Path $out.composeIcon 'rounded_app_icon.png')
 
 function Write-Ico([string]$path, [int[]]$sizes) {
-    $images = $sizes | ForEach-Object { , (Get-PngBytes (Resize $icon $_)) }
+    $images = $sizes | ForEach-Object { , (Get-PngBytes (New-Icon $_)) }
     $fs = [IO.File]::Create($path); $bw = New-Object IO.BinaryWriter $fs
     $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]$sizes.Count)
     $offset = 6 + 16 * $sizes.Count
@@ -336,7 +394,7 @@ Write-Ico (Join-Path $out.composeIcon 'circle_app_icon.ico') @(16, 24, 32, 48, 6
 function Write-BE([IO.BinaryWriter]$bw, [UInt32]$v) { $b = [BitConverter]::GetBytes($v); [Array]::Reverse($b); $bw.Write($b) }
 function Write-Icns([string]$path) {
     $chunks = @(@('ic10', 1024), @('ic09', 512), @('ic08', 256), @('ic07', 128)) | ForEach-Object {
-        , @($_[0], (Get-PngBytes (Resize $icon $_[1])))
+        , @($_[0], (Get-PngBytes (New-Icon $_[1])))
     }
     $total = 8; foreach ($ch in $chunks) { $total += 8 + $ch[1].Length }
     $fs = [IO.File]::Create($path); $bw = New-Object IO.BinaryWriter $fs
@@ -346,6 +404,11 @@ function Write-Icns([string]$path) {
 }
 Write-Icns (Join-Path $out.composeIcon 'rounded_app_icon.icns')
 Write-Icns (Join-Path $out.composeIcon 'circle_app_icon.icns')
+
+# Fenster-Icon (Taskleiste): jede Größe einzeln, siehe WindowIcon.kt
+foreach ($px in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
+    Save-Png (New-Icon $px) (Join-Path $root "composeApp\src\jvmMain\resources\window-icon\$px.png")
+}
 
 # In-App-Bilder (Splash, Einstellungen, Icon-Auswahl)
 Save-Png $png512 (Join-Path $out.composeRes 'app_icon.png')
@@ -358,7 +421,7 @@ function Save-Variant([string]$name, $bg, $fg) {
     $c[1].DrawImage($fg, -40, -40, 336, 336)
     $c[1].Dispose(); Save-Png $c[0] (Join-Path $out.composeRes $name)
 }
-Save-Png (Resize $icon 256) (Join-Path $out.composeRes 'app_icon_option_liquid_glass.png')
+Save-Png (New-Icon 256) (Join-Path $out.composeRes 'app_icon_option_liquid_glass.png')
 Save-Variant 'app_icon_option_minimalism_light.png' ([Drawing.Color]::White) $fgLight
 Save-Variant 'app_icon_option_minimalism_dark.png' ([Drawing.Color]::Black) $fgWhite
 Save-Variant 'app_icon_option_old_school.png' $bgGradient $fgWhite
@@ -375,8 +438,8 @@ foreach ($d in $densities.Keys) {
     Save-Png (Resize $fgLight $layer) (Join-Path $dir 'ic_launcher_light_foreground.png')
     Save-Png (Resize $bgDark $layer) (Join-Path $dir 'ic_launcher_background.png')
     Save-Png (Resize $bgGradient $layer) (Join-Path $dir 'ic_launcher_gradient_background.png')
-    Save-Png (Resize $icon $legacy) (Join-Path $dir 'ic_launcher.png')
-    Save-Png (Resize $icon $legacy) (Join-Path $dir 'ic_launcher_round.png')
+    Save-Png (New-Icon $legacy) (Join-Path $dir 'ic_launcher.png')
+    Save-Png (New-Icon $legacy) (Join-Path $dir 'ic_launcher_round.png')
 }
 
 # Themed-Icon (Android 13+): Symbol als Vektor

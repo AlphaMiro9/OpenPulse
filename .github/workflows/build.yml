@@ -105,6 +105,9 @@ jobs:
       matrix:
         os: [windows-latest, windows-11-arm, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    # GitHub often has no free Mac and cancels the waiting job: that must not mark the whole build
+    # as failed. The releases then simply carry no .dmg.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     defaults:
       run:
         shell: bash

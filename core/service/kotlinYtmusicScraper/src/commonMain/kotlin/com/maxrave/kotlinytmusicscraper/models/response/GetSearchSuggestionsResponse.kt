@@ -9,6 +9,8 @@ data class GetSearchSuggestionsResponse(
 ) {
     @Serializable
     data class Content(
-        val searchSuggestionsSectionRenderer: SearchSuggestionsSectionRenderer,
+        // Optional: YouTube Music now mixes other section kinds into the list for some inputs, and a
+        // required field made the whole response fail to parse, taking every suggestion with it.
+        val searchSuggestionsSectionRenderer: SearchSuggestionsSectionRenderer? = null,
     )
 }

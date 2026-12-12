@@ -1034,6 +1034,7 @@ fun App(
                                             } catch (e: CancellationException) {
                                                 throw e
                                             } catch (e: Exception) {
+                                                Logger.e("Update", "In-app update failed: ${e.message}", e)
                                                 updateError = "Download fehlgeschlagen: ${e.message}"
                                             } finally {
                                                 updateProgress = null

@@ -18,6 +18,7 @@ import com.maxrave.domain.data.model.searchResult.videos.VideosResult
 import com.maxrave.domain.repository.SearchRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.kotlinytmusicscraper.YouTube
+import com.maxrave.kotlinytmusicscraper.pages.SearchResult
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -79,6 +80,15 @@ internal class SearchRepositoryImpl(
                     }
             }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun getSearchRanking(query: String): Pair<List<String>, List<VideosResult>> =
+        youTube
+            .searchRanking(query)
+            .map { it.ids to parseSearchVideo(SearchResult(items = it.tracks, listPodcast = emptyList())) }
+            .getOrElse {
+                Logger.w("Search", "Ranking failed: ${it.message}")
+                emptyList<String>() to emptyList()
+            }
 
     override fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>> =
         flow {

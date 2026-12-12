@@ -1747,8 +1747,11 @@ class MpvPlayerAdapter(
      * always resolves to a single audio URL and never opens a video stream.
      */
     private fun buildPlaybackUrl(source: PlayableSource): String {
-        val audioSlave = source.audioSlaveUrl
-        return if (audioSlave != null) buildEdlUrl(source.url, audioSlave) else source.url
+        // googlevideo streams go through ChunkedStreamProxy: YouTube throttles mpv's open-ended reads,
+        // which made seeking in long tracks hang.
+        val main = ChunkedStreamProxy.wrap(source.url, source.isLive)
+        val audioSlave = source.audioSlaveUrl?.let { ChunkedStreamProxy.wrap(it, source.isLive) }
+        return if (audioSlave != null) buildEdlUrl(main, audioSlave) else main
     }
 
     /**

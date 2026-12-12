@@ -286,6 +286,14 @@ class SearchViewModel(
                         }
                     }
                 }
+            var ranking: List<String> = emptyList()
+            var rankedTracks: List<VideosResult> = emptyList()
+            val job8 =
+                launch {
+                    val (ids, tracks) = searchRepository.getSearchRanking(query)
+                    ranking = ids
+                    rankedTracks = tracks
+                }
             job1.join()
             job2.join()
             job3.join()
@@ -293,6 +301,7 @@ class SearchViewModel(
             job5.join()
             job6.join()
             job7.join()
+            job8.join()
 
             try {
                 if (artist.size >= 3) {
@@ -315,10 +324,27 @@ class SearchViewModel(
                     temp.addAll(podcast)
                 }
 
+                // YouTube Music's own relevance order, as its unfiltered search ranks them: a long mix
+                // asked for by name ("3h gaming music") comes first instead of after every single song.
+                // What the ranking does not name keeps its place behind, in the order above.
+                val rank = ranking.withIndex().associate { (i, id) -> id.removePrefix("VL") to i }
+                // Top songs and videos the filtered searches did not return, so a mix asked for by
+                // name is there even when the video filter leaves it out.
+                val shown = temp.mapNotNull { it.rankingId() }.toSet()
+                temp.addAll(rankedTracks.filter { it.videoId !in shown && it.videoId in rank })
+                val ranked =
+                    if (rank.isEmpty()) {
+                        temp
+                    } else {
+                        temp.withIndex()
+                            .sortedWith(compareBy({ (_, item) -> rank[item.rankingId()] ?: Int.MAX_VALUE }, { it.index }))
+                            .map { it.value }
+                    }
+
                 _searchScreenState.update { state ->
                     state.copy(
                         searchType = SearchType.ALL,
-                        searchAllResult = temp,
+                        searchAllResult = ArrayList(ranked),
                         searchSongsResult = song,
                         searchArtistsResult = artist,
                         searchAlbumsResult = album,
@@ -516,3 +542,14 @@ class SearchViewModel(
         }
     }
 }
+
+/** The id YouTube Music's search ranking knows this result by. */
+private fun SearchResultType.rankingId(): String? =
+    when (this) {
+        is SongsResult -> videoId
+        is VideosResult -> videoId
+        is AlbumsResult -> browseId
+        is ArtistsResult -> browseId
+        is PlaylistsResult -> browseId.removePrefix("VL")
+        else -> null
+    }

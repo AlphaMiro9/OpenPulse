@@ -21,6 +21,12 @@ interface SearchRepository {
 
     fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>
 
+    /**
+     * Ids of an unfiltered search in YouTube Music's order of relevance, with its songs and videos as
+     * video results (some never show up in the filtered searches); empty when it fails.
+     */
+    suspend fun getSearchRanking(query: String): Pair<List<String>, List<VideosResult>>
+
     fun getSearchDataPodcast(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>
 
     fun getSearchDataFeaturedPlaylist(query: String): Flow<Resource<ArrayList<PlaylistsResult>>>

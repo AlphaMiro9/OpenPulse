@@ -336,6 +336,72 @@ class YouTube {
         }
 
     /**
+     * The ids of an unfiltered search, in YouTube Music's own order of relevance: the top result
+     * first, then every shelf as it ranks them. Video, song, album, artist and playlist ids alike
+     * (videoId or browseId), so the "All" results can be sorted the way YouTube Music would show them.
+     * [SearchRanking.tracks] carries its songs and videos, for those the filtered searches leave out.
+     */
+    suspend fun searchRanking(query: String): Result<SearchRanking> =
+        runCatching {
+            val root = ytMusic.search(WEB_REMIX, query, null).body<JsonObject>()
+            val ids = LinkedHashSet<String>()
+            val tracks = mutableListOf<SongItem>()
+
+            fun firstId(element: kotlinx.serialization.json.JsonElement): String? =
+                when (element) {
+                    is JsonObject -> {
+                        (element["videoId"] as? JsonPrimitive)?.contentOrNull
+                            ?: (element["browseId"] as? JsonPrimitive)?.contentOrNull
+                            ?: element.values.firstNotNullOfOrNull { firstId(it) }
+                    }
+                    is kotlinx.serialization.json.JsonArray -> element.firstNotNullOfOrNull { firstId(it) }
+                    else -> null
+                }
+
+            fun walk(element: kotlinx.serialization.json.JsonElement) {
+                when (element) {
+                    is JsonObject -> {
+                        val card = element["musicCardShelfRenderer"] as? JsonObject
+                        val item = element["musicResponsiveListItemRenderer"] as? JsonObject
+                        when {
+                            card != null -> {
+                                card["onTap"]?.let { firstId(it) }?.let(ids::add)
+                                card["contents"]?.let(::walk)
+                            }
+                            item != null -> {
+                                // The row's own target: its play data, else where tapping it leads.
+                                (item["playlistItemData"] ?: item["navigationEndpoint"] ?: item["overlay"])
+                                    ?.let { firstId(it) }
+                                    ?.let(ids::add)
+                                runCatching {
+                                    SearchPage.toYTItem(rankingJson.decodeFromJsonElement(MusicResponsiveListItemRenderer.serializer(), item))
+                                }.getOrNull()
+                                    ?.let { if (it is SongItem) tracks += it }
+                            }
+                            else -> element.values.forEach(::walk)
+                        }
+                    }
+                    is kotlinx.serialization.json.JsonArray -> element.forEach(::walk)
+                    else -> Unit
+                }
+            }
+            walk(root)
+            SearchRanking(ids.toList(), tracks)
+        }
+
+    private val rankingJson =
+        Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
+
+    /** See [searchRanking]. */
+    data class SearchRanking(
+        val ids: List<String>,
+        val tracks: List<SongItem>,
+    )
+
+    /**
      * Every search request response a limited data. Use this function to get the next data
      * @param continuation continuation token from [SearchResult.continuation]
      * @return a [Result]<[SearchResult]> object
@@ -2135,11 +2201,12 @@ class YouTube {
     suspend fun getYTMusicSearchSuggestions(query: String) =
         runCatching {
             val response = ytMusic.getSearchSuggestions(WEB_REMIX, query).body<GetSearchSuggestionsResponse>()
+            // Only the suggestion sections: queries first, then recommended items.
+            val sections = response.contents?.mapNotNull { it.searchSuggestionsSectionRenderer }
             SearchSuggestions(
                 queries =
-                    response.contents
+                    sections
                         ?.getOrNull(0)
-                        ?.searchSuggestionsSectionRenderer
                         ?.contents
                         ?.mapNotNull { content ->
                             content.searchSuggestionRenderer
@@ -2148,9 +2215,8 @@ class YouTube {
                                 ?.joinToString(separator = "") { it.text }
                         }.orEmpty(),
                 recommendedItems =
-                    response.contents
+                    sections
                         ?.getOrNull(1)
-                        ?.searchSuggestionsSectionRenderer
                         ?.contents
                         ?.mapNotNull {
                             it.musicResponsiveListItemRenderer?.let { renderer ->

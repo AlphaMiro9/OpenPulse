@@ -1714,36 +1714,42 @@ internal class DataStoreManagerImpl(
         Logger.i("Auth", if (token.isEmpty()) "Discord: token cleared" else "Discord: token saved")
     }
 
-    override val discordSession: Flow<DiscordSession?> =
+    override val discordSessions: Flow<List<DiscordSession>> =
         settingsDataStore.data.map { preferences ->
-            val accessToken = preferences[DISCORD_ACCESS_TOKEN]
-            val refreshToken = preferences[DISCORD_REFRESH_TOKEN]
-            if (accessToken.isNullOrEmpty() || refreshToken.isNullOrEmpty()) {
-                null
-            } else {
-                DiscordSession(
-                    accessToken = accessToken,
-                    refreshToken = refreshToken,
-                    expiresAtMs = preferences[DISCORD_TOKEN_EXPIRES_AT] ?: 0L,
-                )
-            }
+            preferences[DISCORD_SESSIONS]
+                ?.let { stored -> runCatching { discordJson.decodeFromString<List<DiscordSession>>(stored) }.getOrNull() }
+                ?: run {
+                    // The single login the app kept before it could hold several.
+                    val accessToken = preferences[DISCORD_ACCESS_TOKEN]
+                    val refreshToken = preferences[DISCORD_REFRESH_TOKEN]
+                    if (accessToken.isNullOrEmpty() || refreshToken.isNullOrEmpty()) {
+                        emptyList()
+                    } else {
+                        listOf(
+                            DiscordSession(
+                                accessToken = accessToken,
+                                refreshToken = refreshToken,
+                                expiresAtMs = preferences[DISCORD_TOKEN_EXPIRES_AT] ?: 0L,
+                            ),
+                        )
+                    }
+                }
         }
 
-    override suspend fun setDiscordSession(session: DiscordSession?) {
+    override suspend fun setDiscordSessions(sessions: List<DiscordSession>) {
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
-                if (session == null) {
-                    settings.remove(DISCORD_ACCESS_TOKEN)
-                    settings.remove(DISCORD_REFRESH_TOKEN)
-                    settings.remove(DISCORD_TOKEN_EXPIRES_AT)
+                settings.remove(DISCORD_ACCESS_TOKEN)
+                settings.remove(DISCORD_REFRESH_TOKEN)
+                settings.remove(DISCORD_TOKEN_EXPIRES_AT)
+                if (sessions.isEmpty()) {
+                    settings.remove(DISCORD_SESSIONS)
                 } else {
-                    settings[DISCORD_ACCESS_TOKEN] = session.accessToken
-                    settings[DISCORD_REFRESH_TOKEN] = session.refreshToken
-                    settings[DISCORD_TOKEN_EXPIRES_AT] = session.expiresAtMs
+                    settings[DISCORD_SESSIONS] = discordJson.encodeToString(sessions)
                 }
             }
         }
-        Logger.i("Auth", if (session == null) "Discord: OAuth session cleared" else "Discord: OAuth session saved")
+        Logger.i("Auth", "Discord: ${sessions.size} OAuth session(s) saved")
     }
 
     override val richPresenceEnabled: Flow<String> =
@@ -2004,6 +2010,8 @@ internal class DataStoreManagerImpl(
         val DISCORD_ACCESS_TOKEN = stringPreferencesKey("discord_access_token")
         val DISCORD_REFRESH_TOKEN = stringPreferencesKey("discord_refresh_token")
         val DISCORD_TOKEN_EXPIRES_AT = longPreferencesKey("discord_token_expires_at")
+        val DISCORD_SESSIONS = stringPreferencesKey("discord_sessions")
+        val discordJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
         val RICH_PRESENCE = stringPreferencesKey("rich_presence")
 
         val LASTFM_SESSION_KEY = stringPreferencesKey("lastfm_session_key")

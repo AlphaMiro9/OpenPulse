@@ -359,6 +359,10 @@ import simpmusic.composeapp.generated.resources.log_in_to_lastfm
 import simpmusic.composeapp.generated.resources.log_in_to_spotify
 import simpmusic.composeapp.generated.resources.log_out
 import simpmusic.composeapp.generated.resources.log_out_from_discord
+import simpmusic.composeapp.generated.resources.discord_account
+import simpmusic.composeapp.generated.resources.discord_account_info
+import simpmusic.composeapp.generated.resources.discord_add_account
+import simpmusic.composeapp.generated.resources.discord_add_account_info
 import simpmusic.composeapp.generated.resources.log_out_from_lastfm
 import simpmusic.composeapp.generated.resources.log_out_from_spotify
 import simpmusic.composeapp.generated.resources.log_out_warning
@@ -667,6 +671,7 @@ fun SettingScreen(
     val japaneseDictionaryState by viewModel.japaneseDictionaryState.collectAsStateWithLifecycle()
     var showColorPickerDialog by rememberSaveable { mutableStateOf(false) }
     val discordLoggedIn by viewModel.discordLoggedIn.collectAsStateWithLifecycle()
+    val discordAccounts by viewModel.discordAccounts.collectAsStateWithLifecycle()
     val loggedIn by viewModel.loggedIn.collectAsStateWithLifecycle()
     val syncFollowToYouTube by viewModel.syncFollowToYouTube.collectAsStateWithLifecycle()
     val equalizerEnabled by viewModel.equalizerEnabled.collectAsStateWithLifecycle()
@@ -2319,29 +2324,49 @@ fun SettingScreen(
             }
             item(key = "discord") {
                 SettingGroup(title = stringResource(Res.string.discord_integration)) {
-                    SettingItem(
-                        title =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.log_out_from_discord)
-                            } else {
-                                stringResource(Res.string.log_in_to_discord)
+                    if (discordAccounts.isNotEmpty()) {
+                        // OAuth builds: one row per account, each logged out on its own.
+                        discordAccounts.forEach { account ->
+                            SettingItem(
+                                title = account.name.ifBlank { stringResource(Res.string.discord_account) },
+                                subtitle = stringResource(Res.string.discord_account_info),
+                                onClick = {
+                                    viewModel.confirmLogOut(
+                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
+                                    ) { viewModel.removeDiscordAccount(account.id) }
+                                },
+                            )
+                        }
+                        SettingItem(
+                            title = stringResource(Res.string.discord_add_account),
+                            subtitle = stringResource(Res.string.discord_add_account_info),
+                            onClick = { navController.navigate(DiscordLoginDestination) },
+                        )
+                    } else {
+                        SettingItem(
+                            title =
+                                if (discordLoggedIn) {
+                                    stringResource(Res.string.log_out_from_discord)
+                                } else {
+                                    stringResource(Res.string.log_in_to_discord)
+                                },
+                            subtitle =
+                                if (discordLoggedIn) {
+                                    stringResource(Res.string.logged_in)
+                                } else {
+                                    stringResource(Res.string.intro_login_to_discord)
+                                },
+                            onClick = {
+                                if (discordLoggedIn) {
+                                    viewModel.confirmLogOut(
+                                        confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
+                                    ) { viewModel.logOutDiscord() }
+                                } else {
+                                    navController.navigate(DiscordLoginDestination)
+                                }
                             },
-                        subtitle =
-                            if (discordLoggedIn) {
-                                stringResource(Res.string.logged_in)
-                            } else {
-                                stringResource(Res.string.intro_login_to_discord)
-                            },
-                        onClick = {
-                            if (discordLoggedIn) {
-                                viewModel.confirmLogOut(
-                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_discord) },
-                                ) { viewModel.logOutDiscord() }
-                            } else {
-                                navController.navigate(DiscordLoginDestination)
-                            }
-                        },
-                    )
+                        )
+                    }
                     SettingItem(
                         title = stringResource(Res.string.enable_rich_presence),
                         subtitle = stringResource(Res.string.rich_presence_info),

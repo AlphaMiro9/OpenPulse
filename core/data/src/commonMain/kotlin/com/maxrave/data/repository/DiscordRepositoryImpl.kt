@@ -2,6 +2,7 @@ package com.maxrave.data.repository
 
 import com.maxrave.domain.data.model.discord.DiscordSession
 import com.maxrave.domain.manager.DataStoreManager
+import com.maxrave.domain.repository.DiscordAccount
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -56,9 +58,16 @@ internal class DiscordRepositoryImpl(
 
     override val loggedIn: Flow<Boolean> =
         if (isOAuth) {
-            dataStoreManager.discordSession.map { it != null }
+            dataStoreManager.discordSessions.map { it.isNotEmpty() }
         } else {
             dataStoreManager.discordToken.map { it.isNotBlank() }
+        }
+
+    override val accounts: Flow<List<DiscordAccount>> =
+        if (isOAuth) {
+            dataStoreManager.discordSessions.map { sessions -> sessions.map { DiscordAccount(it.accountId, it.name) } }
+        } else {
+            flowOf(emptyList())
         }
 
     override fun startLogin(): String? {
@@ -73,7 +82,13 @@ internal class DiscordRepositoryImpl(
             return false
         }
         return try {
-            saveTokens(DiscordOAuth.completeLogin(callbackUrl, request))
+            val tokens = DiscordOAuth.completeLogin(callbackUrl, request)
+            val user = DiscordOAuth.fetchUser(tokens.accessToken)
+            refreshMutex.withLock {
+                val session = tokens.toSession(userId = user?.id.orEmpty(), name = user?.name.orEmpty())
+                val others = dataStoreManager.discordSessions.first().filterNot { it.accountId == session.accountId }
+                dataStoreManager.setDiscordSessions(others + session)
+            }
             pendingLogin = null
             Logger.i("Auth", "Discord: logged in through OAuth")
             true
@@ -85,24 +100,35 @@ internal class DiscordRepositoryImpl(
         }
     }
 
-    @OptIn(ExperimentalTime::class)
     override suspend fun accessToken(forceRefresh: Boolean): String? {
         if (!isOAuth) return dataStoreManager.discordToken.first().ifBlank { null }
+        val first = dataStoreManager.discordSessions.first().firstOrNull() ?: return null
+        return accessToken(first.accountId, forceRefresh)
+    }
+
+    @OptIn(ExperimentalTime::class)
+    override suspend fun accessToken(
+        accountId: String,
+        forceRefresh: Boolean,
+    ): String? {
+        if (!isOAuth) return dataStoreManager.discordToken.first().ifBlank { null }
         return refreshMutex.withLock {
-            val session = dataStoreManager.discordSession.first() ?: return@withLock null
+            val session = dataStoreManager.discordSessions.first().firstOrNull { it.accountId == accountId } ?: return@withLock null
             val now = Clock.System.now().toEpochMilliseconds()
             if (!forceRefresh && session.expiresAtMs - now > REFRESH_MARGIN.inWholeMilliseconds) {
                 return@withLock session.accessToken
             }
             try {
-                saveTokens(DiscordOAuth.refresh(session.refreshToken)).accessToken
+                val renewed = DiscordOAuth.refresh(session.refreshToken).toSession(session.userId, session.name)
+                replaceSession(accountId) { renewed }
+                renewed.accessToken
             } catch (e: CancellationException) {
                 throw e
             } catch (e: DiscordAuthException) {
                 if (e.invalidGrant) {
-                    // The user removed SimpMusic from Discord, or the refresh token expired.
-                    Logger.w("Auth", "Discord: refresh token rejected, logging out")
-                    dataStoreManager.setDiscordSession(null)
+                    // The user removed OpenPulse from this Discord account, or the refresh token expired.
+                    Logger.w("Auth", "Discord: refresh token rejected, logging this account out")
+                    replaceSession(accountId) { null }
                     null
                 } else {
                     Logger.w("Auth", "Discord: refreshing the token failed: ${e.message}")
@@ -115,26 +141,39 @@ internal class DiscordRepositoryImpl(
         }
     }
 
+    override suspend fun removeAccount(accountId: String) {
+        refreshMutex.withLock { replaceSession(accountId) { null } }
+    }
+
     override suspend fun logout() {
         pendingLogin = null
         if (isOAuth) {
-            dataStoreManager.setDiscordSession(null)
+            refreshMutex.withLock { dataStoreManager.setDiscordSessions(emptyList()) }
         } else {
             dataStoreManager.setDiscordToken("")
         }
     }
 
-    @OptIn(ExperimentalTime::class)
-    private suspend fun saveTokens(tokens: DiscordTokens): DiscordSession {
-        val session =
-            DiscordSession(
-                accessToken = tokens.accessToken,
-                refreshToken = tokens.refreshToken,
-                expiresAtMs = Clock.System.now().toEpochMilliseconds() + tokens.expiresInSeconds * 1000,
-            )
-        dataStoreManager.setDiscordSession(session)
-        return session
+    /** Replaces (or, given null, drops) one account's session. Called with [refreshMutex] held. */
+    private suspend fun replaceSession(
+        accountId: String,
+        change: (DiscordSession) -> DiscordSession?,
+    ) {
+        val sessions = dataStoreManager.discordSessions.first()
+        dataStoreManager.setDiscordSessions(sessions.mapNotNull { if (it.accountId == accountId) change(it) else it })
     }
+
+    @OptIn(ExperimentalTime::class)
+    private fun DiscordTokens.toSession(
+        userId: String,
+        name: String,
+    ) = DiscordSession(
+        accessToken = accessToken,
+        refreshToken = refreshToken,
+        expiresAtMs = Clock.System.now().toEpochMilliseconds() + expiresInSeconds * 1000,
+        userId = userId,
+        name = name,
+    )
 
     private companion object {
         val REFRESH_MARGIN = 10.minutes

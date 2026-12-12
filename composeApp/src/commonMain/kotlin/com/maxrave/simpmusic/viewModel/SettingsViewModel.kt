@@ -22,6 +22,7 @@ import com.maxrave.domain.mediaservice.handler.DownloadHandler
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.DiscordAccount
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
@@ -40,6 +41,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -234,6 +237,10 @@ class SettingsViewModel(
 
     private val _discordLoggedIn = MutableStateFlow(false)
     val discordLoggedIn: StateFlow<Boolean> = _discordLoggedIn
+
+    /** Every Discord account the presence shows on (Full builds). */
+    val discordAccounts: StateFlow<List<DiscordAccount>> =
+        discordRepository.accounts.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _richPresenceEnabled = MutableStateFlow(false)
     val richPresenceEnabled: StateFlow<Boolean> = _richPresenceEnabled
@@ -662,6 +669,15 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setLastfmScrobbleEnabled(enabled)
         }
+    }
+
+    /** Logs one account out; logging out the last one is a full logout. */
+    fun removeDiscordAccount(accountId: String) {
+        if (discordAccounts.value.size <= 1) {
+            logOutDiscord()
+            return
+        }
+        viewModelScope.launch { discordRepository.removeAccount(accountId) }
     }
 
     fun logOutDiscord() {

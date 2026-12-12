@@ -627,6 +627,10 @@
     <string name="enable_rich_presence">Aktivitätsstatus aktivieren</string>
     <string name="rich_presence_info">Medien-Session-Informationen auf deinem Discord-Profil anzeigen</string>
     <string name="log_out_from_discord">Von Discord abmelden</string>
+    <string name="discord_add_account">Weiteres Discord-Konto hinzufügen</string>
+    <string name="discord_add_account_info">Dein Status erscheint dann auf jedem hier angemeldeten Konto</string>
+    <string name="discord_account">Discord-Konto</string>
+    <string name="discord_account_info">Angemeldet · tippen, um dieses Konto abzumelden</string>
     <string name="lastfm_integration">Last.fm</string>
     <string name="log_in_to_lastfm">Bei Last.fm anmelden</string>
     <string name="log_out_from_lastfm">Von Last.fm abmelden</string>

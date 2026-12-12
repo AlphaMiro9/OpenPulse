@@ -694,6 +694,19 @@ class JvmMediaPlayerHandlerImpl(
                                                 // RPC (Fix 1). controlState.value is a safe field
                                                 // read from Dispatchers.IO, unlike player.isPlaying.
                                                 if (!controlState.value.isPlaying) return@collectLatest
+                                                // Sent at a track change the player may not know the length yet; without it Discord
+                                                // shows only the elapsed time, no progress bar. Send again once the length is known.
+                                                if (snap.durationMs <= 0) {
+                                                    coroutineScope.launch {
+                                                        repeat(30) {
+                                                            delay(500)
+                                                            if (getPlayerDuration() > 0) {
+                                                                updateDiscordRpc(snap.song)
+                                                                return@launch
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                                 discordRPC
                                                     ?.updateSong(snap.progressMs, snap.durationMs, snap.speed, snap.song, snap.watching)
                                                     ?.onFailure {

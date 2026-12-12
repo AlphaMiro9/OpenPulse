@@ -78,7 +78,8 @@ class DiscordRpc(
                             details = song.title,
                             state = song.artistName?.joinToString(", "),
                             type = DiscordPresenceLinks.type(watching),
-                            timestamps = Timestamps(start = startTime, end = endTime),
+                            // No end while the length is unknown: an end at or before now draws nothing.
+                            timestamps = Timestamps(start = startTime, end = endTime.takeIf { durationMillis > currentPlaybackTimeMillis }),
                             assets =
                                 Assets(
                                     largeImage = song.thumbnails?.let { externalImage(it) },

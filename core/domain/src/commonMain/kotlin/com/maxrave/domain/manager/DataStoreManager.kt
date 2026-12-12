@@ -598,10 +598,10 @@ interface DataStoreManager {
 
     suspend fun setDiscordToken(token: String)
 
-    /** The OAuth login used by Full builds; null when logged out. */
-    val discordSession: Flow<DiscordSession?>
+    /** Every OAuth login (Full builds), the first one added first; empty when logged out. */
+    val discordSessions: Flow<List<DiscordSession>>
 
-    suspend fun setDiscordSession(session: DiscordSession?)
+    suspend fun setDiscordSessions(sessions: List<DiscordSession>)
 
     val richPresenceEnabled: Flow<String>
 

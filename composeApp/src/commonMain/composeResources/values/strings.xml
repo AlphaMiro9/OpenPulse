@@ -680,6 +680,10 @@
     <string name="enable_rich_presence">Enable rich presence</string>
     <string name="rich_presence_info">Show media session info on your Discord profile</string>
     <string name="log_out_from_discord">Log out from Discord</string>
+    <string name="discord_add_account">Add another Discord account</string>
+    <string name="discord_add_account_info">Your status then shows on every account logged in here</string>
+    <string name="discord_account">Discord account</string>
+    <string name="discord_account_info">Logged in · tap to log this account out</string>
     <string name="lastfm_integration">Last.fm</string>
     <string name="log_in_to_lastfm">Log in to Last.fm</string>
     <string name="log_out_from_lastfm">Log out from Last.fm</string>

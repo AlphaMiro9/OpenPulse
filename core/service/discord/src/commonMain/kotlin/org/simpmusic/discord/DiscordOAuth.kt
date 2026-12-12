@@ -3,6 +3,9 @@ package org.simpmusic.discord
 import com.maxrave.ktorext.getEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.http.HttpHeaders
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Parameters
@@ -25,6 +28,11 @@ class DiscordLoginRequest internal constructor(
     internal val codeVerifier: String,
 )
 
+data class DiscordUser(
+    val id: String,
+    val name: String,
+)
+
 data class DiscordTokens(
     val accessToken: String,
     val refreshToken: String,
@@ -45,7 +53,8 @@ class DiscordAuthException(
 object DiscordOAuth {
     const val REDIRECT_URI = "openpulse://discord-auth"
 
-    private const val SCOPES = "openid sdk.social_layer_presence"
+    // identify: the account's name, so Settings can list several logins apart.
+    private const val SCOPES = "openid identify sdk.social_layer_presence"
     private const val AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
     private const val TOKEN_URL = "https://discord.com/api/v10/oauth2/token"
 
@@ -73,6 +82,9 @@ object DiscordOAuth {
                     parameters.append("state", state)
                     parameters.append("code_challenge_method", "S256")
                     parameters.append("code_challenge", codeChallenge(verifier))
+                    // Always show the consent page: it names the account and offers to switch,
+                    // which is how a second account gets added.
+                    parameters.append("prompt", "consent")
                 }.buildString()
         return DiscordLoginRequest(authorizeUrl = url, state = state, codeVerifier = verifier)
     }
@@ -140,6 +152,25 @@ object DiscordOAuth {
             message = "Token request failed: HTTP ${response.status.value} ${error.orEmpty()}",
         )
     }
+
+    /** The account behind [accessToken], or null when Discord does not say (an old login without identify). */
+    suspend fun fetchUser(accessToken: String): DiscordUser? =
+        runCatching {
+            val response =
+                client.get("https://discord.com/api/v10/users/@me") {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+            if (!response.status.isSuccess()) return@runCatching null
+            val user = json.decodeFromString<UserResponse>(response.bodyAsText())
+            DiscordUser(id = user.id, name = user.globalName?.takeIf { it.isNotBlank() } ?: user.username)
+        }.getOrNull()
+
+    @Serializable
+    private data class UserResponse(
+        @SerialName("id") val id: String,
+        @SerialName("username") val username: String,
+        @SerialName("global_name") val globalName: String? = null,
+    )
 
     /** RFC 7636 S256: BASE64URL(SHA256(ASCII(code_verifier))), without padding. */
     internal fun codeChallenge(verifier: String): String = verifier.encodeUtf8().sha256().base64Url().trimEnd('=')

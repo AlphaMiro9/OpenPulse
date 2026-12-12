@@ -13,6 +13,8 @@ adb() { timeout 90 "$ADB_BIN" "$@"; }
 adb install -r "$apk" || { echo "Installation fehlgeschlagen"; exit 1; }
 adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb logcat -c || true
+# Live log in the background: if the emulator dies, what happened before is still on disk.
+"$ADB_BIN" logcat -v time > shots/logcat-live.txt 2>/dev/null &
 
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1
 sleep 45
@@ -28,8 +30,17 @@ timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && timeout 
 
 adb logcat -d > shots/logcat.txt
 if ! adb get-state >/dev/null 2>&1; then
-  echo "::error::Der Emulator ist während des Tests abgestürzt (nicht die App)"
-  exit 1
+  # The emulator process itself died (seen on the API-34 image on GitHub runners). That is an
+  # infrastructure failure, not an app crash: check the live log for crashes of the app and
+  # only fail if there are any.
+  if grep -A1 "FATAL EXCEPTION" shots/logcat-live.txt | grep -q "Process: $pkg," || grep -qE "Fatal signal.*($pkg)|ANR in $pkg" shots/logcat-live.txt; then
+    echo "::error::OpenPulse ist abgestürzt, danach auch der Emulator"
+    grep -A60 "FATAL EXCEPTION" shots/logcat-live.txt | head -80
+    exit 1
+  fi
+  echo "::warning::Der Emulator ist während des Tests abgestürzt – im Log bis dahin kein Absturz von OpenPulse"
+  tail -40 shots/logcat-live.txt
+  exit 0
 fi
 pid=$(adb shell pidof "$pkg" | tr -d '\r')
 

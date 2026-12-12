@@ -27,6 +27,9 @@ object WindowsProtocolRegistrar {
     private const val TAG = "WindowsProtocolRegistrar"
     private const val SCHEME = "simpmusic"
 
+    /** OpenPulse's own scheme; links are read like simpmusic:// (see DesktopDeepLinkHandler). */
+    private const val OPENPULSE_SCHEME = "openpulse"
+
     /**
      * The Last.fm auth callback. Its scheme is fixed by the callback URL registered on the Last.fm
      * API account, so it cannot be folded into "simpmusic".
@@ -50,6 +53,7 @@ object WindowsProtocolRegistrar {
                     "Running inside MSIX WindowsApps; AppxManifest handles $SCHEME:// and $LASTFM_SCHEME://, cleaning up stale HKCU entries",
                 )
                 cleanupStaleHkcuIfNeeded(SCHEME)
+                cleanupStaleHkcuIfNeeded(OPENPULSE_SCHEME)
                 cleanupStaleHkcuIfNeeded(LASTFM_SCHEME)
                 return
             }
@@ -62,7 +66,8 @@ object WindowsProtocolRegistrar {
             }
 
             ProtocolRegistrationDecision.REGISTER -> {
-                register(SCHEME, "URL:OpenPulse Protocol", exePath)
+                register(OPENPULSE_SCHEME, "URL:OpenPulse Protocol", exePath)
+                register(SCHEME, "URL:OpenPulse Protocol (alt)", exePath)
                 register(LASTFM_SCHEME, "URL:OpenPulse Last.fm Callback", exePath)
             }
         }
@@ -177,7 +182,7 @@ object WindowsProtocolRegistrar {
 
         if (appDir != null) {
             val exeFile =
-                listOf("SimpMusic.exe", "simpmusic.exe")
+                listOf("OpenPulse.exe", "SimpMusic.exe", "simpmusic.exe")
                     .map { java.io.File(appDir, it) }
                     .firstOrNull { it.exists() }
             if (exeFile != null) {

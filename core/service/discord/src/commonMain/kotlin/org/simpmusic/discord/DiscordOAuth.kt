@@ -43,7 +43,7 @@ class DiscordAuthException(
  * The scopes are the Social SDK's presence set, which is what the gateway accepts a Bearer token for.
  */
 object DiscordOAuth {
-    const val REDIRECT_URI = "simpmusic://discord-auth"
+    const val REDIRECT_URI = "openpulse://discord-auth"
 
     private const val SCOPES = "openid sdk.social_layer_presence"
     private const val AUTHORIZE_URL = "https://discord.com/oauth2/authorize"

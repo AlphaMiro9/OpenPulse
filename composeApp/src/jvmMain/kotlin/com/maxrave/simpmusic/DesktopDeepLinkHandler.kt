@@ -108,7 +108,8 @@ object DesktopDeepLinkHandler {
      *    → Pass through as-is
      */
     private fun parseToIntent(uri: String): GenericIntent {
-        val parsed = Uri.parse(uri)
+        // openpulse:// is read exactly like simpmusic://, the scheme the rest of the app routes on.
+        val parsed = Uri.parse(if (uri.startsWith("openpulse://")) "simpmusic://" + uri.removePrefix("openpulse://") else uri)
 
         val actualUri = when {
             // simpmusic://open-app?url=<encoded_url>

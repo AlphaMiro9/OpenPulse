@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic
 
+import com.eygraber.uri.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -255,7 +256,12 @@ fun App(
 
     LaunchedEffect(intent) {
         val intent = intent ?: return@LaunchedEffect
-        val data = intent.data
+        // openpulse:// is OpenPulse's own scheme; it is routed exactly like simpmusic://.
+        val data =
+            intent.data?.let {
+                val s = it.toString()
+                if (s.startsWith("openpulse://")) Uri.parse("simpmusic://" + s.removePrefix("openpulse://")) else it
+            }
         Logger.d("MainActivity", "onCreate: $data")
         if (data != null) {
             // A link that launched the app can get here before NavHost, composed further down, has

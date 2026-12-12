@@ -232,6 +232,7 @@ compose.desktop {
                             <string>com.maxrave.simpmusic.deeplink</string>
                             <key>CFBundleURLSchemes</key>
                             <array>
+                                <string>openpulse</string>
                                 <string>simpmusic</string>
                             </array>
                         </dict>

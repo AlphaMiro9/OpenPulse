@@ -14,6 +14,13 @@ jobs:
   android:
     name: Android
     runs-on: ubuntu-latest
+    # A push to main builds OpenPulse Dev (own package, next to the normal app); tags, pull
+    # requests and manual runs build the release.
+    env:
+      VARIANT: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dev' || 'release' }}
+    outputs:
+      variant: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dev' || 'release' }}
+      package: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'app.openpulse.dev' || 'app.openpulse' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,17 +41,24 @@ jobs:
           elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
             echo "::error::OPENPULSE_KEYSTORE_B64 fehlt – Release wird nicht gebaut."; exit 1
           fi
-          ./gradlew :androidApp:assembleRelease --no-configuration-cache
+          if [ "$VARIANT" = dev ]; then
+            ./gradlew :androidApp:assembleDev -PopenpulseDevBuild=$GITHUB_RUN_NUMBER --no-configuration-cache
+          else
+            ./gradlew :androidApp:assembleRelease --no-configuration-cache
+          fi
       - name: Name APKs
         run: |
           version=$(grep -oP '^version-name = "\K[^"]+' gradle/libs.versions.toml)
-          cd androidApp/build/outputs/apk/release
+          if [ "$VARIANT" = dev ]; then version="$version-dev.$GITHUB_RUN_NUMBER"; fi
+          out="$GITHUB_WORKSPACE/apk-out"
+          mkdir -p "$out"
+          cd androidApp/build/outputs/apk/$VARIANT
           ls -la
-          for f in androidApp-*-release.apk; do abi=${f#androidApp-}; mv "$f" "OpenPulse-$version-android-${abi%-release.apk}.apk"; done
+          for f in androidApp-*-$VARIANT.apk; do abi=${f#androidApp-}; mv "$f" "$out/OpenPulse-$version-android-${abi%-$VARIANT.apk}.apk"; done
       - uses: actions/upload-artifact@v4
         with:
           name: OpenPulse-Android
-          path: androidApp/build/outputs/apk/release/OpenPulse-*.apk
+          path: apk-out/OpenPulse-*.apk
 
   # Starts the x86_64 APK in emulators (oldest supported Android and a current one) and fails
   # when the app is gone after the start or logcat shows a crash. Screenshot + logcat as artifact.
@@ -77,7 +91,7 @@ jobs:
           disable-animations: true
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/android-starttest.sh apk/OpenPulse-*-x86_64.apk app.openpulse
+          script: bash scripts/android-starttest.sh apk/OpenPulse-*-x86_64.apk ${{ needs.android.outputs.package }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -116,7 +130,18 @@ jobs:
             macOS) task=packageDmg ;;
             *) task=packageDistributionForCurrentOS ;;
           esac
-          ./gradlew :desktopApp:$task --no-configuration-cache
+          # A push to main packages OpenPulse Dev (own installer, folder and data), like Android.
+          dev=""
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then dev="-PopenpulseDevBuild=$GITHUB_RUN_NUMBER"; fi
+          ./gradlew :desktopApp:$task $dev --no-configuration-cache
+      - name: Name dev installers
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)-dev.$GITHUB_RUN_NUMBER
+          for f in desktopApp/build/compose/binaries/main/msi/*.msi desktopApp/build/compose/binaries/main/dmg/*.dmg; do
+            [ -e "$f" ] && mv "$f" "$(dirname "$f")/OpenPulse-Dev-$version.${f##*.}"
+          done
+          true
       - name: Name ARM installer
         if: runner.os == 'Windows' && runner.arch == 'ARM64'
         run: for f in desktopApp/build/compose/binaries/main/msi/*.msi; do mv "$f" "${f%.msi}-arm64.msi"; done
@@ -146,3 +171,28 @@ jobs:
             dist/OpenPulse-Android/*.apk
             dist/OpenPulse-Desktop-Windows-*/**/*.msi
             dist/OpenPulse-Desktop-macOS-*/**/*.dmg
+
+  # OpenPulse Dev: every push to main replaces the pre-release "dev" with the new build, which the
+  # dev app's updater follows. Pre-releases never count as "latest", so normal users don't see it.
+  # Like the release, a failed desktop build (no free Mac) only leaves its installer out.
+  dev-release:
+    name: Dev-Release
+    if: needs.android.outputs.variant == 'dev' && !cancelled() && needs.android.result == 'success' && needs.android-test.result == 'success'
+    needs: [android, android-test, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s globstar nullglob
+          version=$(grep -oP '^version-name = "\K[^"]+' gradle/libs.versions.toml)
+          files=(dist/OpenPulse-Android/*.apk dist/OpenPulse-Desktop-Windows-*/**/*.msi dist/OpenPulse-Desktop-macOS-*/**/*.dmg)
+          printf '%s\n' "${files[@]}"
+          git log -1 --pretty='%s' > notes.txt
+          gh release delete dev --cleanup-tag --yes || true
+          gh release create dev "${files[@]}" --prerelease --target "$GITHUB_SHA" --title "OpenPulse Dev $version-dev.$GITHUB_RUN_NUMBER" --notes-file notes.txt

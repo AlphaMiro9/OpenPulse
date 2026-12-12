@@ -1401,7 +1401,7 @@ class SharedViewModel(
                 System.currentTimeMillis().toString(),
             )
             if (updateChannel == DataStoreManager.GITHUB) {
-                updateRepository.checkForGithubReleaseUpdate().collectLatest { response ->
+                updateRepository.checkForGithubReleaseUpdate(dev = VersionManager.isDevBuild).collectLatest { response ->
                     val data = response.data
                     when (response) {
                         is Resource.Success if (data != null) -> {

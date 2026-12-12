@@ -12,15 +12,16 @@ import kotlinx.coroutines.flow.flowOn
 internal class UpdateRepositoryImpl(
     private val youTube: YouTube,
 ) : UpdateRepository {
-    override fun checkForGithubReleaseUpdate(): Flow<Resource<UpdateData>> =
+    override fun checkForGithubReleaseUpdate(dev: Boolean): Flow<Resource<UpdateData>> =
         flow {
             youTube
-                .checkForGithubReleaseUpdate()
+                .checkForGithubReleaseUpdate(dev)
                 .onSuccess { response ->
                     emit(
                         Resource.Success(
                             UpdateData(
-                                tagName = response.tagName ?: "",
+                                // The dev release always has the tag "dev": its name tells the builds apart.
+                                tagName = (if (dev) response.name else response.tagName) ?: "",
                                 releaseTime = response.publishedAt ?: "",
                                 body = response.body ?: "",
                                 assets =

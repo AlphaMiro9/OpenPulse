@@ -975,9 +975,9 @@ class YouTube {
             ytMusic.getSkipSegments(videoId).body<List<SkipSegments>>()
         }
 
-    suspend fun checkForGithubReleaseUpdate(): Result<GithubResponse> =
+    suspend fun checkForGithubReleaseUpdate(dev: Boolean = false): Result<GithubResponse> =
         runCatching {
-            ytMusic.checkForGithubReleaseUpdate().body<GithubResponse>()
+            ytMusic.checkForGithubReleaseUpdate(dev).body<GithubResponse>()
         }
 
     suspend fun checkForFdroidUpdate(): Result<FdroidResponse> =

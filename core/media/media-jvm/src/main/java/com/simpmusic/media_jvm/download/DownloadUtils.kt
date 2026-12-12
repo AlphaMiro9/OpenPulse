@@ -1,5 +1,6 @@
 package com.simpmusic.media_jvm.download
 
+import com.simpmusic.media_jvm.appDataDir
 import com.maxrave.common.MERGING_DATA_TYPE
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.manager.DataStoreManager
@@ -220,4 +221,4 @@ internal class DownloadUtils(
     }
 }
 
-fun getDownloadPath(): String = System.getProperty("user.home") + File.separator + ".openpulse" + File.separator + "downloads"
+fun getDownloadPath(): String = appDataDir() + File.separator + "downloads"

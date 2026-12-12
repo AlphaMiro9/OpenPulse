@@ -718,8 +718,11 @@ class Ytmusic {
             parameter("service", "YouTube")
         }
 
-    suspend fun checkForGithubReleaseUpdate() =
-        httpClient.get("https://api.github.com/repos/AlphaMiro9/OpenPulse/releases/latest") {
+    /** The latest release, or with [dev] the rolling pre-release of OpenPulse Dev (tag "dev"). */
+    suspend fun checkForGithubReleaseUpdate(dev: Boolean = false) =
+        httpClient.get(
+            "https://api.github.com/repos/AlphaMiro9/OpenPulse/releases/" + if (dev) "tags/dev" else "latest",
+        ) {
             contentType(ContentType.Application.Json)
         }
 

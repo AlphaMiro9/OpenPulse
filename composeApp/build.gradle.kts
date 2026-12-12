@@ -846,8 +846,12 @@ buildkonfig {
             libs.versions.version.code
                 .get()
                 .toInt()
-        buildConfigField(STRING, "versionName", versionName)
-        buildConfigField(INT, "versionCode", "$versionCode")
+        // OpenPulse Dev (CI passes its build number): the version shows which dev build it is, and
+        // the updater follows the dev builds instead of the releases.
+        val devBuild = (findProperty("openpulseDevBuild") as String?)?.trim()?.toIntOrNull()
+        buildConfigField(STRING, "versionName", if (devBuild != null) "$versionName-dev.$devBuild" else versionName)
+        buildConfigField(INT, "versionCode", "${devBuild ?: versionCode}")
+        buildConfigField(STRING, "updateChannel", if (devBuild != null) "dev" else "stable")
         // OpenPulse's own Discord application (public id, not a secret): Rich Presence through OAuth.
         val openPulseDiscordId = (findProperty("openpulseDiscordClientId") as String?).orEmpty().trim()
 

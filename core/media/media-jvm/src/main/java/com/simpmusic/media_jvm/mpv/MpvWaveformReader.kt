@@ -1,5 +1,6 @@
 package com.simpmusic.media_jvm.mpv
 
+import com.simpmusic.media_jvm.appDataDir
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TrackStructureAnalyzer
 import com.maxrave.domain.mediaservice.player.BassEnvelope
@@ -54,7 +55,7 @@ internal object MpvWaveformReader {
     private val UNSAFE_FILE_CHARS = Regex("[^A-Za-z0-9_-]")
 
     private val dir: File by lazy {
-        File(System.getProperty("user.home"), ".openpulse" + File.separator + "waveforms").apply { mkdirs() }
+        File(appDataDir(), "waveforms").apply { mkdirs() }
     }
 
     /**

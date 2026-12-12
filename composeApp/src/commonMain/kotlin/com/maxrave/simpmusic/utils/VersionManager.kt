@@ -18,8 +18,25 @@ object VersionManager {
 
     fun getVersionName(): String = removeDevSuffix(versionName ?: String())
 
-    /** True when [tag] names a release newer than this build. */
-    fun isBehind(tag: String): Boolean = isNewerRelease(current = getVersionName(), tag = tag)
+    /** OpenPulse Dev: follows the dev builds of main instead of the releases. */
+    val isDevBuild: Boolean
+        get() =
+            try {
+                BuildKonfig.updateChannel == "dev"
+            } catch (_: Exception) {
+                false
+            }
+
+    /**
+     * True when [tag] names a newer build than this one: a newer release, or for OpenPulse Dev a
+     * newer dev build ("1.0.6-dev.42", from the dev release's name).
+     */
+    fun isBehind(tag: String): Boolean =
+        if (isDevBuild) {
+            isNewerDevBuild(current = getVersionName(), name = tag)
+        } else {
+            isNewerRelease(current = getVersionName(), tag = tag)
+        }
 
     private fun removeDevSuffix(versionName: String): String {
         return if (versionName.endsWith("-dev")) {
@@ -42,6 +59,17 @@ internal fun isNewerRelease(
 ): Boolean {
     val release = tag.trim().removePrefix("v")
     return release != current && compareVersions(current, release) <= 0
+}
+
+/** True when dev build [name] ("OpenPulse Dev 1.0.6-dev.42") is newer than [current] ("1.0.6-dev.41"). */
+internal fun isNewerDevBuild(
+    current: String,
+    name: String,
+): Boolean {
+    val number = Regex("""-dev\.(\d+)""")
+    val latest = number.find(name)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+    val own = number.find(current)?.groupValues?.get(1)?.toIntOrNull() ?: return true
+    return latest > own
 }
 
 /** Dotted versions compared number by number, so "2.10.0" is newer than "2.9.0". A suffix such as "-hf" is ignored. */

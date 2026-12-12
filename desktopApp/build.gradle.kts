@@ -176,10 +176,27 @@ tasks.withType<AbstractProguardTask>().configureEach {
     }
 }
 
+// OpenPulse Dev (CI passes its build number): a second app next to the normal one, with its own
+// installer, install folder, data folder and single-instance lock.
+val openPulseDevBuild: Int? = (findProperty("openpulseDevBuild") as String?)?.trim()?.toIntOrNull()
+val isDevBuild = openPulseDevBuild != null
+
+/** The installers' version: the release's, or for a dev build "major.minor.build", which grows with every dev build. */
+fun installerVersion(): String {
+    val release = libs.versions.version.name.get().removeSuffix("-hf")
+    return openPulseDevBuild?.let { release.split('.').take(2).joinToString(".") + ".$it" } ?: release
+}
+
 compose.desktop {
     application {
         mainClass = "com.maxrave.simpmusic.MainKt"
         jvmArgs += "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        if (isDevBuild) {
+            // Own ~/.openpulse-dev (database, settings, logins) and own app id, so it runs beside
+            // the normal app instead of handing over to it as a "second instance".
+            jvmArgs += "-Dopenpulse.dataDir=.openpulse-dev"
+            jvmArgs += "-Dnucleus.app.id=app.openpulse.dev"
+        }
         // -PpackageJavaHome=<JDK> packages with that JDK (and its architecture), e.g. an x64 JDK
         // on Windows on ARM, where the bundled SQLite driver has no arm64 binary.
         providers.gradleProperty("packageJavaHome").orNull?.let { javaHome = it }
@@ -201,8 +218,9 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            packageName = "OpenPulse"
+            packageName = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
             macOS {
+                if (isDevBuild) bundleID = "app.openpulse.dev"
                 val formatedDate =
                     Instant.now().let {
                         DateTimeFormatter
@@ -244,25 +262,21 @@ compose.desktop {
             }
             windows {
                 includeAllModules = true
-                packageVersion =
-                    libs.versions.version.name
-                        .get()
-                        .removeSuffix("-hf")
+                packageVersion = installerVersion()
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.ico"))
                 // Start menu + desktop shortcut, so Windows search finds the app.
                 menu = true
-                menuGroup = "OpenPulse"
+                menuGroup = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
                 shortcut = true
                 // Fixed upgrade code (the one 1.0.1 shipped with): a new MSI replaces the old
                 // install instead of adding a second one.
-                upgradeUuid = "697A32FF-C24D-3773-9EBA-989898A9D29F"
+                // OpenPulse Dev has its own: it installs beside the normal app, never over it.
+                upgradeUuid = if (isDevBuild) "3BAAF732-AB47-4E7E-B27F-CE03509331E6" else "697A32FF-C24D-3773-9EBA-989898A9D29F"
             }
             linux {
                 includeAllModules = true
-                packageVersion =
-                    libs.versions.version.name
-                        .get()
-                        .removeSuffix("-hf")
+                if (isDevBuild) packageName = "openpulse-dev"
+                packageVersion = installerVersion()
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.png"))
             }
         }

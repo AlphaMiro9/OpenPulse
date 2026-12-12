@@ -13,6 +13,9 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
+// CI's build number for OpenPulse Dev (see the "dev" build type); absent everywhere else.
+val openPulseDevBuild: Int? = (findProperty("openpulseDevBuild") as String?)?.trim()?.toIntOrNull()
+
 android {
     val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
@@ -118,10 +121,21 @@ android {
                 }
             }
         }
+        // OpenPulse Dev: the newest state of main, installed next to the normal app (own package,
+        // own data). Built and published by CI on every push to main; the build number comes in as
+        // -PopenpulseDevBuild and makes each build an update of the one before.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev" + (openPulseDevBuild?.let { ".$it" } ?: "")
+            matchingFallbacks += "release"
+        }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
+            // Not ".dev": that package is OpenPulse Dev, signed with the release key, and a local
+            // debug build of the same package could never be installed over it.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
     compileOptions {
@@ -170,6 +184,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+// OpenPulse Dev is its own app, so its version code only has to grow from one dev build to the
+// next: CI's build number does exactly that, for every APK of the split.
+androidComponents {
+    onVariants(selector().withBuildType("dev")) { variant ->
+        val build = openPulseDevBuild ?: return@onVariants
+        variant.outputs.forEach { it.versionCode.set(build) }
     }
 }
 

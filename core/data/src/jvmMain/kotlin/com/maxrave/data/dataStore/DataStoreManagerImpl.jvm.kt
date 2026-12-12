@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesFileSerializer
 import com.maxrave.common.SETTINGS_FILENAME
+import com.maxrave.data.io.APP_DATA_DIR
 import com.maxrave.data.io.getHomeFolderPath
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,7 +21,7 @@ actual fun createDataStoreInstance(): DataStore<Preferences> =
         storage =
             ReadsWaitForWritesStorage(
                 FileStorage(PreferencesFileSerializer) {
-                    File(getHomeFolderPath(listOf(".openpulse")), "$SETTINGS_FILENAME.preferences_pb").absoluteFile
+                    File(getHomeFolderPath(listOf(APP_DATA_DIR)), "$SETTINGS_FILENAME.preferences_pb").absoluteFile
                 },
             ),
     )

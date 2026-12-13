@@ -181,6 +181,8 @@ jobs:
   dev-release:
     name: Dev-Release
     if: needs.android.outputs.variant == 'dev' && !cancelled() && needs.android.result == 'success' && needs.android-test.result == 'success'
+    # One at a time: two pushes in a row otherwise replace the release at the same moment and one fails.
+    concurrency: dev-release
     needs: [android, android-test, desktop]
     runs-on: ubuntu-latest
     steps:

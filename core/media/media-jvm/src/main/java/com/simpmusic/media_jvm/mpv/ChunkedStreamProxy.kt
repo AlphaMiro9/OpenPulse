@@ -52,7 +52,18 @@ internal object ChunkedStreamProxy {
     ): String {
         if (isLive || !isGoogleVideo(url)) return url
         val p = ensureStarted() ?: return url
-        return "http://127.0.0.1:$p/s?u=" + URLEncoder.encode(url, Charsets.UTF_8)
+        return "http://127.0.0.1:$p/s?u=" + URLEncoder.encode(withoutRange(url), Charsets.UTF_8)
+    }
+
+    /**
+     * [url] without a `range` parameter of its own. Songs arrive with `&range=0-<length>` already on
+     * them, and googlevideo obeys the first one it finds: every piece after a seek then came back as
+     * the whole file from byte 0, which mpv could not play, so it ended the song and the next began.
+     */
+    internal fun withoutRange(url: String): String {
+        val query = url.substringAfter('?', "")
+        if (query.isEmpty()) return url
+        return url.substringBefore('?') + "?" + query.split('&').filterNot { it.startsWith("range=") }.joinToString("&")
     }
 
     private fun isGoogleVideo(url: String) =

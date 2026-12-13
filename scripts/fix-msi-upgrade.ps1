@@ -1,23 +1,40 @@
-# Moves RemoveExistingProducts in a jpackage MSI to where Windows Installer runs it.
+# Makes a jpackage MSI really replace the installed version instead of installing beside it.
+# Two things in jpackage's MSI prevent that, each silently:
 #
-# jpackage schedules it before CostInitialize (798), but Windows Installer only runs it between
-# InstallValidate and InstallInitialize or later, and skips it silently anywhere else. So every
-# update installed beside the old version instead of replacing it: one entry per version under
-# "Installed apps", all pointing at the same folder. At 1450 (right after InstallValidate) the old
-# version is removed first, then the new one installed, which also clears all earlier leftovers
-# with the same upgrade code.
+# 1. RemoveExistingProducts is scheduled before CostInitialize (798), but Windows Installer only
+#    runs it between InstallValidate and InstallInitialize or later. 1450 is right after
+#    InstallValidate: the old version is removed first, then the new one installed.
+# 2. JpFindRelatedProducts repeats Windows' own FindRelatedProducts search and overwrites its result.
+#    In the ARM64 build it reads a corrupted upgrade code (MsiEnumRelatedProducts error 87), finds
+#    nothing and clears the right result, so nothing is removed. Windows' own search is enough.
+#
+# An update also clears all earlier leftovers with the same upgrade code.
 param([Parameter(Mandatory)][string]$Msi)
 $ErrorActionPreference = 'Stop'
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $db = $installer.OpenDatabase($Msi, 1) # transact
-$update = $db.OpenView("UPDATE InstallExecuteSequence SET Sequence=1450 WHERE Action='RemoveExistingProducts'")
-$update.Execute(); $update.Close()
+foreach ($sql in @(
+        "UPDATE InstallExecuteSequence SET Sequence=1450 WHERE Action='RemoveExistingProducts'",
+        "DELETE FROM InstallExecuteSequence WHERE Action='JpFindRelatedProducts'",
+        "DELETE FROM InstallUISequence WHERE Action='JpFindRelatedProducts'")) {
+    $view = $db.OpenView($sql)
+    [void]$view.Execute(); [void]$view.Close()
+}
 $db.Commit()
-$check = $db.OpenView("SELECT Sequence FROM InstallExecuteSequence WHERE Action='RemoveExistingProducts'")
-$check.Execute(); $row = $check.Fetch()
-$sequence = if ($row) { $row.StringData(1) } else { 'missing' }
-$check.Close()
+
+function Get-Sequence([string]$Table, [string]$Action) {
+    $view = $db.OpenView("SELECT Sequence FROM $Table WHERE Action='$Action'")
+    [void]$view.Execute(); $row = $view.Fetch()
+    if ($row) { $row.StringData(1) } else { 'missing' }
+    [void]$view.Close()
+}
+$remove = Get-Sequence 'InstallExecuteSequence' 'RemoveExistingProducts'
+$find = Get-Sequence 'InstallExecuteSequence' 'FindRelatedProducts'
+$jpExecute = Get-Sequence 'InstallExecuteSequence' 'JpFindRelatedProducts'
+$jpUi = Get-Sequence 'InstallUISequence' 'JpFindRelatedProducts'
 [void][Runtime.InteropServices.Marshal]::ReleaseComObject($db)
 [void][Runtime.InteropServices.Marshal]::ReleaseComObject($installer)
-if ($sequence -ne '1450') { throw "RemoveExistingProducts in $Msi is at $sequence, expected 1450" }
+if ($remove -ne '1450' -or $find -eq 'missing' -or $jpExecute -ne 'missing' -or $jpUi -ne 'missing') {
+    throw "Upgrade not fixed in ${Msi}: remove=$remove find=$find jp=$jpExecute/$jpUi"
+}
 Write-Output "Upgrade fixed: $(Split-Path $Msi -Leaf)"

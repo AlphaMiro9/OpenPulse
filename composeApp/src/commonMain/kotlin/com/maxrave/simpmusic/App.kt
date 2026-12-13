@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -38,6 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,12 +52,15 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
@@ -94,6 +99,9 @@ import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
 import com.maxrave.simpmusic.ui.component.LocalNowPlayingOpen
 import com.maxrave.simpmusic.ui.component.LocalUserStarted
+import com.maxrave.simpmusic.ui.component.PaneDragHandle
+import com.maxrave.simpmusic.ui.component.PaneHandleTouchWidth
+import com.maxrave.simpmusic.ui.component.PaneLayout
 import com.maxrave.simpmusic.ui.icon.ArrowForwardIos
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
@@ -190,6 +198,7 @@ fun App(
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
     // and an App recomposition meanwhile must not snap it back to what is stored.
     LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
+    LaunchedEffect(Unit) { if (PaneLayout.enabled) viewModel.restorePaneLayout() }
     val systemFont by viewModel.getSystemFont().collectAsStateWithLifecycle(false)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
@@ -780,6 +789,7 @@ fun App(
                                             showMixForYouTab = showMixForYouTab,
                                             // No end padding: the content panel's own 8dp is the gap between the two.
                                             modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
+                                            onPaneLayoutChanged = { viewModel.savePaneLayout() },
                                         ) { klass ->
                                             viewModel.reloadDestination(klass)
                                         }
@@ -875,9 +885,10 @@ fun App(
                                         // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
                                         // less, the spacer it no longer has, so the card keeps its exact size.
                                         .layout { measurable, constraints ->
+                                            val share = if (PaneLayout.enabled) PaneLayout.nowPlayingShare else PaneLayout.NOW_PLAYING_DEFAULT
                                             val width =
                                                 (
-                                                    ((constraints.maxWidth - 80.dp.roundToPx()) * 0.35f).roundToInt() -
+                                                    ((constraints.maxWidth - 80.dp.roundToPx()) * share).roundToInt() -
                                                         if (isDesktopShell) 8.dp.roundToPx() else 0
                                                 ).coerceIn(0, constraints.maxWidth)
                                             val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
@@ -934,6 +945,27 @@ fun App(
                                         }
                                         ForceDarkContent { nowPlayingPanel() }
                                     }
+                                }
+                                if (PaneLayout.enabled) {
+                                    val panes = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - 80.dp
+                                    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+                                    var pulled by remember { mutableFloatStateOf(PaneLayout.nowPlayingShare) }
+                                    PaneDragHandle(
+                                        onDragStart = { pulled = PaneLayout.nowPlayingShare },
+                                        onDrag = { delta ->
+                                            pulled += towardsStart * (delta / panes)
+                                            PaneLayout.nowPlayingShare = PaneLayout.fitNowPlaying(pulled)
+                                        },
+                                        onDragEnd = { viewModel.savePaneLayout() },
+                                        onReset = {
+                                            PaneLayout.nowPlayingShare = PaneLayout.NOW_PLAYING_DEFAULT
+                                            viewModel.savePaneLayout()
+                                        },
+                                        // Centred on the gap: Desktop's is the content panel's, left of this
+                                        // panel; a tablet's is the spacer inside it.
+                                        modifier =
+                                            Modifier.offset(x = (if (isDesktopShell) (-4).dp else 4.dp) - PaneHandleTouchWidth / 2),
+                                    )
                                 }
                             }
                         }

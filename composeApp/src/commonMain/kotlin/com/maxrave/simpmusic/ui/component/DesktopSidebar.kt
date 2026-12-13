@@ -1,7 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -65,10 +65,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -138,7 +143,6 @@ import simpmusic.composeapp.generated.resources.search_in_your_library
 import simpmusic.composeapp.generated.resources.your_library
 import kotlin.reflect.KClass
 
-private val SidebarExpandedWidth = 280.dp
 private val SidebarCollapsedWidth = 72.dp
 
 /**
@@ -154,6 +158,7 @@ fun DesktopSidebar(
     showAnalyticsTab: Boolean,
     showMixForYouTab: Boolean,
     modifier: Modifier = Modifier,
+    onPaneLayoutChanged: () -> Unit = {},
     viewModel: LibrarySidebarViewModel = koinViewModel(),
     reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
 ) {
@@ -234,7 +239,12 @@ fun DesktopSidebar(
         ).filter { filter == null || filter == LibrarySidebarKind.PLAYLIST }
     val pinnedTitles = pinned.map { stringResource(it.title) }
 
-    val width by animateDpAsState(if (collapsed) SidebarCollapsedWidth else SidebarExpandedWidth, label = "sidebarWidth")
+    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val expandedWidth = if (PaneLayout.enabled) PaneLayout.fitSidebar(PaneLayout.sidebarWidth, windowWidth) else PaneLayout.SidebarDefault
+    // Folding is animated; a drag is not, so the edge stays under the pointer.
+    val fold by animateFloatAsState(if (collapsed) 1f else 0f, label = "sidebarFold")
+    val width = lerp(expandedWidth, SidebarCollapsedWidth, fold)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // What the glass controls refract: the panel's own colour, recorded by a box that is their sibling,
     // never their parent (nesting them inside the source is the RuntimeShader feedback loop).
     val backdrop = rememberBackdrop(containerColor)
@@ -249,128 +259,151 @@ fun DesktopSidebar(
     }
     // Home's header: nothing behind it at the top of the list, the list blurred once it scrolls under.
     val blurAlpha by animateFloatAsState(if (atTop) 0f else 1f, tween(300), label = "sidebarHeaderBlur")
-    Box(
-        modifier
-            .width(width)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(12.dp))
-            .background(containerColor),
-    ) {
-        // Off, the controls draw flat and nothing reads the recording.
-        if (LocalLiquidGlassEnabled.current) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().hazeSource(hazeState),
-            // The capsule player floats over the panel's bottom (60dp tall, 20dp above the window's
-            // edge, i.e. 72dp above this panel's), so the last row can scroll up clear of it.
-            contentPadding = PaddingValues(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = 80.dp),
+    // The handle hangs over the gap to the content panel, so the sidebar has to be above that panel.
+    Box(modifier.zIndex(1f)) {
+        Box(
+            Modifier
+                .width(width)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(12.dp))
+                .background(containerColor),
         ) {
-            pinned.forEachIndexed { index, collection ->
-                if (pinnedTitles[index].contains(activeQuery, ignoreCase = true)) {
-                    item(key = "pinned_${collection.type.toStringParams()}") {
-                        SidebarLibraryRow(
-                            title = pinnedTitles[index],
-                            subtitle =
-                                "${stringResource(Res.string.playlist)} · " +
-                                    pluralStringResource(Res.plurals.liked_songs_count, collection.preview?.count ?: 0, collection.preview?.count ?: 0),
-                            pinned = true,
-                            playing = false,
-                            collapsed = collapsed,
-                            onClick = { navController.navigate(LibraryDynamicPlaylistDestination(type = collection.type.toStringParams())) },
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(48.dp)
-                                    .clip(ArtworkShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                                contentAlignment = Alignment.Center,
-                            ) { collection.icon() }
+            // Off, the controls draw flat and nothing reads the recording.
+            if (LocalLiquidGlassEnabled.current) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().hazeSource(hazeState),
+                // The capsule player floats over the panel's bottom (60dp tall, 20dp above the window's
+                // edge, i.e. 72dp above this panel's), so the last row can scroll up clear of it.
+                contentPadding = PaddingValues(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = 80.dp),
+            ) {
+                pinned.forEachIndexed { index, collection ->
+                    if (pinnedTitles[index].contains(activeQuery, ignoreCase = true)) {
+                        item(key = "pinned_${collection.type.toStringParams()}") {
+                            SidebarLibraryRow(
+                                title = pinnedTitles[index],
+                                subtitle =
+                                    "${stringResource(Res.string.playlist)} · " +
+                                        pluralStringResource(Res.plurals.liked_songs_count, collection.preview?.count ?: 0, collection.preview?.count ?: 0),
+                                pinned = true,
+                                playing = false,
+                                collapsed = collapsed,
+                                onClick = { navController.navigate(LibraryDynamicPlaylistDestination(type = collection.type.toStringParams())) },
+                            ) {
+                                Box(
+                                    Modifier
+                                        .size(48.dp)
+                                        .clip(ArtworkShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                    contentAlignment = Alignment.Center,
+                                ) { collection.icon() }
+                            }
                         }
                     }
                 }
-            }
-            items(shown, key = { it.key }) { item ->
-                SidebarLibraryRow(
-                    title = item.title,
-                    subtitle = item.subtitleText(),
-                    pinned = false,
-                    playing = item.queueId != null && item.queueId.removePrefix("VL") == playingQueueId,
-                    collapsed = collapsed,
-                    onClick = { navController.navigate(item.destination) },
-                ) {
-                    SidebarCover(item)
-                }
-            }
-            item { Spacer(Modifier.height(8.dp)) }
-        }
-        VerticalScrollBar(
-            scrollState = listState,
-            modifier = Modifier.padding(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = DesktopMiniPlayerClearance),
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { headerHeightPx = it.height }
-                // A wheel turned over the header scrolls the list under it, as anywhere else in the panel.
-                // Reversed once, like the list's own: the wheel moves the content, not the viewport.
-                .scrollable(listState, Orientation.Vertical, reverseDirection = true),
-        ) {
-            if (blurAlpha > 0f) {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .graphicsLayer { alpha = blurAlpha }
-                        .hazeBlur(HazeInput.Sources(hazeState), barBlurStyle(containerColor, 0.3f)),
-                )
-            }
-            Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                navScreens.forEach { screen ->
-                    SidebarNavRow(
-                        backdrop = backdrop,
-                        label = stringResource(screen.title),
-                        selected = selectedIndex == screen.ordinal,
+                items(shown, key = { it.key }) { item ->
+                    SidebarLibraryRow(
+                        title = item.title,
+                        subtitle = item.subtitleText(),
+                        pinned = false,
+                        playing = item.queueId != null && item.queueId.removePrefix("VL") == playingQueueId,
                         collapsed = collapsed,
-                        onClick = { selectTab(screen) },
-                        icon = screen.icon,
+                        onClick = { navController.navigate(item.destination) },
+                    ) {
+                        SidebarCover(item)
+                    }
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+            VerticalScrollBar(
+                scrollState = listState,
+                modifier = Modifier.padding(top = with(LocalDensity.current) { headerHeightPx.toDp() }, bottom = DesktopMiniPlayerClearance),
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { headerHeightPx = it.height }
+                    // A wheel turned over the header scrolls the list under it, as anywhere else in the panel.
+                    // Reversed once, like the list's own: the wheel moves the content, not the viewport.
+                    .scrollable(listState, Orientation.Vertical, reverseDirection = true),
+            ) {
+                if (blurAlpha > 0f) {
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .graphicsLayer { alpha = blurAlpha }
+                            .hazeBlur(HazeInput.Sources(hazeState), barBlurStyle(containerColor, 0.3f)),
                     )
                 }
-                HorizontalDivider(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                )
-                LibraryHeader(
-                    backdrop = backdrop,
-                    selected = selectedIndex == BottomNavScreen.Library.ordinal,
-                    collapsed = collapsed,
-                    searching = searching,
-                    query = query,
-                    onOpenLibrary = { selectTab(BottomNavScreen.Library) },
-                    onToggle = {
-                        searching = false
-                        query = ""
-                        viewModel.setCollapsed(!collapsed)
-                    },
-                    onStartSearch = { searching = true },
-                    onQueryChange = { query = it },
-                    onCloseSearch = {
-                        searching = false
-                        query = ""
-                    },
-                )
-                if (!collapsed) {
-                    LibraryFilterRow(
-                        backdrop = backdrop,
-                        kinds = kinds,
-                        filter = filter,
-                        alphabetical = alphabetical,
-                        onFilterChange = { filter = it },
-                        onSortChange = { alphabetical = it },
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    navScreens.forEach { screen ->
+                        SidebarNavRow(
+                            backdrop = backdrop,
+                            label = stringResource(screen.title),
+                            selected = selectedIndex == screen.ordinal,
+                            collapsed = collapsed,
+                            onClick = { selectTab(screen) },
+                            icon = screen.icon,
+                        )
+                    }
+                    HorizontalDivider(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
                     )
+                    LibraryHeader(
+                        backdrop = backdrop,
+                        selected = selectedIndex == BottomNavScreen.Library.ordinal,
+                        collapsed = collapsed,
+                        searching = searching,
+                        query = query,
+                        onOpenLibrary = { selectTab(BottomNavScreen.Library) },
+                        onToggle = {
+                            searching = false
+                            query = ""
+                            viewModel.setCollapsed(!collapsed)
+                        },
+                        onStartSearch = { searching = true },
+                        onQueryChange = { query = it },
+                        onCloseSearch = {
+                            searching = false
+                            query = ""
+                        },
+                    )
+                    if (!collapsed) {
+                        LibraryFilterRow(
+                            backdrop = backdrop,
+                            kinds = kinds,
+                            filter = filter,
+                            alphabetical = alphabetical,
+                            onFilterChange = { filter = it },
+                            onSortChange = { alphabetical = it },
+                        )
+                    }
                 }
             }
+        }
+        if (PaneLayout.enabled) {
+            var pulled by remember { mutableStateOf(0.dp) }
+            PaneDragHandle(
+                onDragStart = { pulled = width },
+                onDrag = { delta ->
+                    pulled += if (rtl) -delta else delta
+                    val folded = pulled < PaneLayout.SidebarFold
+                    if (folded != collapsed) viewModel.setCollapsed(folded)
+                    if (!folded) PaneLayout.sidebarWidth = PaneLayout.fitSidebar(pulled, windowWidth)
+                },
+                onDragEnd = onPaneLayoutChanged,
+                onReset = {
+                    PaneLayout.sidebarWidth = PaneLayout.SidebarDefault
+                    viewModel.setCollapsed(false)
+                    onPaneLayoutChanged()
+                },
+                // Centred on the 8dp gap.
+                modifier = Modifier.align(Alignment.CenterEnd).offset(x = PaneHandleTouchWidth / 2 + 4.dp),
+            )
         }
     }
 }

@@ -81,6 +81,7 @@ import com.maxrave.simpmusic.utils.HotfixFile
 import com.maxrave.simpmusic.utils.HotfixLoader
 import com.maxrave.simpmusic.utils.HotfixNotice
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.ui.component.PaneLayout
 import com.maxrave.simpmusic.utils.compareVersions
 import com.maxrave.simpmusic.utils.decodeLyricsPromos
 import com.maxrave.simpmusic.utils.decodePromos
@@ -2258,6 +2259,13 @@ class SharedViewModel(
 
     /** "Liquid glass look": the middle of the slider until the user moves it. */
     fun getLiquidGlassTint(): Flow<Float> = dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).map { it.toLiquidGlassTint() }
+
+    /** The pane widths the user dragged, see [PaneLayout]. */
+    suspend fun restorePaneLayout() = PaneLayout.restore(dataStoreManager.getString(PANE_LAYOUT_KEY).first())
+
+    fun savePaneLayout() {
+        viewModelScope.launch { dataStoreManager.putString(PANE_LAYOUT_KEY, PaneLayout.store()) }
+    }
 
     fun getSystemFont(): Flow<Boolean> = dataStoreManager.getString(SYSTEM_FONT_KEY).map { it == DataStoreManager.TRUE }
 

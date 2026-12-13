@@ -87,6 +87,9 @@ const val TITLE_MARQUEE_KEY = "title_marquee"
 /** DataStore key of the "Liquid glass look" slider (0 Clear … 1 Tinted), read by [SharedViewModel.getLiquidGlassTint] too. */
 const val LIQUID_GLASS_TINT_KEY = "liquid_glass_tint"
 
+/** DataStore key of the dragged pane widths, see [com.maxrave.simpmusic.ui.component.PaneLayout]. */
+const val PANE_LAYOUT_KEY = "pane_layout"
+
 /** A stored slider value, or the middle of the slider when unset or unreadable. */
 fun String?.toLiquidGlassTint(): Float = this?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: LiquidGlassLook.DEFAULT
 

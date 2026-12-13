@@ -1138,8 +1138,6 @@
     <string name="recents">Recents</string>
     <string name="alphabetical">Alphabetical</string>
     <string name="search_in_your_library">Search in Your library</string>
-    <string name="collapse_your_library">Collapse Your library</string>
-    <string name="expand_your_library">Expand Your library</string>
     <string name="add_lyrics">Add lyrics</string>
     <string name="delete_lyrics">Delete lyrics</string>
     <string name="delete_lyrics_confirm">Delete lyrics?</string>

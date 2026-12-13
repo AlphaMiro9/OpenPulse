@@ -33,16 +33,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maxrave.simpmusic.expect.ui.horizontalResizeCursor
-import com.maxrave.simpmusic.utils.VersionManager
 
 /**
  * How wide the user dragged the panes beside the content: the Desktop sidebar and Now Playing.
- * OpenPulse Dev only for now; everywhere else [enabled] is false and the panes keep their defaults.
  * App loads the stored value, the handles write it live and store it when the drag ends.
  */
 object PaneLayout {
-    val enabled: Boolean get() = VersionManager.isDevBuild
-
     val SidebarDefault = 280.dp
     val SidebarMin = 220.dp
     private val SidebarMax = 480.dp

@@ -64,14 +64,23 @@ const footerOf = (m) => (m.embeds || []).map((e) => (e.footer && e.footer.text) 
 const mine = (m) => m.author && m.author.id === me;
 
 // Posts once per key: the channel's last 50 messages are checked for the marker first.
-async function post(ch, key, msg) {
+// With [refresh], a post already there takes over a text that changed since (release notes edited later).
+async function post(ch, key, msg, refresh = false) {
   if (!ch) return null;
   let recent = [];
   if (TOKEN) {
     recent = await api('GET', `/channels/${ch.id}/messages?limit=50`);
-    if (recent.some((m) => mine(m) && footerOf(m).includes(key))) { log(`= #${ch.name}: „${key}“ schon da`); return null; }
   }
   for (const e of msg.embeds || []) e.footer = { text: `OpenPulse · ${key}`, icon_url: ICON };
+  const old = recent.find((m) => mine(m) && footerOf(m).split('· ').pop().trim() === key);
+  if (old) {
+    const text = (m) => ((m.embeds[0] || {}).description || '').trim();
+    if (refresh && text(old) !== text(msg)) {
+      await api('PATCH', `/channels/${ch.id}/messages/${old.id}`, { embeds: msg.embeds, allowed_mentions: { parse: [] } });
+      log(`✎ #${ch.name}: „${key}“ aktualisiert`);
+    } else log(`= #${ch.name}: „${key}“ schon da`);
+    return null;
+  }
   if (DRY) { log(`\n→ #${ch.name} [${key}]\n` + JSON.stringify(msg, null, 1)); return { recent }; }
   const sent = await api('POST', `/channels/${ch.id}/messages`, { allowed_mentions: { parse: [] }, ...msg });
   // Announcement channels: publish, so servers following the channel get it too.
@@ -124,12 +133,12 @@ async function releases() {
   };
   const pingRole = roleId('🔔 Update-Ping') || roles.find((r) => r.name.includes('Update-Ping'))?.id;
   const ping = pingRole ? { content: `<@&${pingRole}>`, allowed_mentions: { roles: [pingRole] } } : {};
-  await post(channel('updates'), `v${version}`, { ...ping, embeds: [embed], components: downloads(rel) });
+  await post(channel('updates'), `v${version}`, { ...ping, embeds: [embed], components: downloads(rel) }, true);
   if (/^\d+\.\d+\.0$/.test(version)) {
     await post(channel('ankündigungen'), `big-v${version}`, {
       embeds: [{ ...embed, title: `🎉 OpenPulse ${version}`, description: text }],
       components: downloads(rel),
-    });
+    }, true);
   }
 }
 

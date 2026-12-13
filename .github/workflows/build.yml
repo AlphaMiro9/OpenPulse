@@ -165,11 +165,14 @@ jobs:
     needs: [android, android-test, desktop]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: dist
       - uses: softprops/action-gh-release@v2
         with:
+          # Shown on GitHub, in the app's update window and by the Discord bot.
+          body_path: .github/release-notes/${{ github.ref_name }}.md
           files: |
             dist/OpenPulse-Android/*.apk
             dist/OpenPulse-Desktop-Windows-*/**/*.msi

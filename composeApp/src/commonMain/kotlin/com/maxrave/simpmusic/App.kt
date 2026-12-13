@@ -198,7 +198,7 @@ fun App(
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
     // and an App recomposition meanwhile must not snap it back to what is stored.
     LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
-    LaunchedEffect(Unit) { if (PaneLayout.enabled) viewModel.restorePaneLayout() }
+    LaunchedEffect(Unit) { viewModel.restorePaneLayout() }
     val systemFont by viewModel.getSystemFont().collectAsStateWithLifecycle(false)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
@@ -885,7 +885,7 @@ fun App(
                                         // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
                                         // less, the spacer it no longer has, so the card keeps its exact size.
                                         .layout { measurable, constraints ->
-                                            val share = if (PaneLayout.enabled) PaneLayout.nowPlayingShare else PaneLayout.NOW_PLAYING_DEFAULT
+                                            val share = PaneLayout.nowPlayingShare
                                             val width =
                                                 (
                                                     ((constraints.maxWidth - 80.dp.roundToPx()) * share).roundToInt() -
@@ -946,27 +946,25 @@ fun App(
                                         ForceDarkContent { nowPlayingPanel() }
                                     }
                                 }
-                                if (PaneLayout.enabled) {
-                                    val panes = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - 80.dp
-                                    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
-                                    var pulled by remember { mutableFloatStateOf(PaneLayout.nowPlayingShare) }
-                                    PaneDragHandle(
-                                        onDragStart = { pulled = PaneLayout.nowPlayingShare },
-                                        onDrag = { delta ->
-                                            pulled += towardsStart * (delta / panes)
-                                            PaneLayout.nowPlayingShare = PaneLayout.fitNowPlaying(pulled)
-                                        },
-                                        onDragEnd = { viewModel.savePaneLayout() },
-                                        onReset = {
-                                            PaneLayout.nowPlayingShare = PaneLayout.NOW_PLAYING_DEFAULT
-                                            viewModel.savePaneLayout()
-                                        },
-                                        // Centred on the gap: Desktop's is the content panel's, left of this
-                                        // panel; a tablet's is the spacer inside it.
-                                        modifier =
-                                            Modifier.offset(x = (if (isDesktopShell) (-4).dp else 4.dp) - PaneHandleTouchWidth / 2),
-                                    )
-                                }
+                                val panes = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - 80.dp
+                                val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+                                var pulled by remember { mutableFloatStateOf(PaneLayout.nowPlayingShare) }
+                                PaneDragHandle(
+                                    onDragStart = { pulled = PaneLayout.nowPlayingShare },
+                                    onDrag = { delta ->
+                                        pulled += towardsStart * (delta / panes)
+                                        PaneLayout.nowPlayingShare = PaneLayout.fitNowPlaying(pulled)
+                                    },
+                                    onDragEnd = { viewModel.savePaneLayout() },
+                                    onReset = {
+                                        PaneLayout.nowPlayingShare = PaneLayout.NOW_PLAYING_DEFAULT
+                                        viewModel.savePaneLayout()
+                                    },
+                                    // Centred on the gap: Desktop's is the content panel's, left of this
+                                    // panel; a tablet's is the spacer inside it.
+                                    modifier =
+                                        Modifier.offset(x = (if (isDesktopShell) (-4).dp else 4.dp) - PaneHandleTouchWidth / 2),
+                                )
                             }
                         }
                     }

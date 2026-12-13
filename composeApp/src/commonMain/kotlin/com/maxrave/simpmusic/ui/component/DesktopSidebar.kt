@@ -94,8 +94,6 @@ import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.FormatListBulleted
-import com.maxrave.simpmusic.ui.icon.LeftPanelClose
-import com.maxrave.simpmusic.ui.icon.LeftPanelOpen
 import com.maxrave.simpmusic.ui.icon.LibraryMusic
 import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.icon.Search
@@ -128,9 +126,7 @@ import simpmusic.composeapp.generated.resources.artist
 import simpmusic.composeapp.generated.resources.artists
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.baseline_favorite_24
-import simpmusic.composeapp.generated.resources.collapse_your_library
 import simpmusic.composeapp.generated.resources.downloaded
-import simpmusic.composeapp.generated.resources.expand_your_library
 import simpmusic.composeapp.generated.resources.favorite
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.most_played
@@ -149,7 +145,7 @@ private val SidebarCollapsedWidth = 72.dp
  * The Desktop sidebar, Spotify style: a second rounded panel beside the content panel. Navigation
  * sits on top, then "Your library", whose header opens the Library tab (so Library leaves the
  * navigation), with the pinned collections and everything else the user keeps below it. It folds to
- * a 72dp strip of icons and artwork and remembers which way it was left.
+ * a 72dp strip of icons and artwork when its edge is dragged in, and remembers how it was left.
  */
 @Composable
 fun DesktopSidebar(
@@ -240,7 +236,7 @@ fun DesktopSidebar(
     val pinnedTitles = pinned.map { stringResource(it.title) }
 
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val expandedWidth = if (PaneLayout.enabled) PaneLayout.fitSidebar(PaneLayout.sidebarWidth, windowWidth) else PaneLayout.SidebarDefault
+    val expandedWidth = PaneLayout.fitSidebar(PaneLayout.sidebarWidth, windowWidth)
     // Folding is animated; a drag is not, so the edge stays under the pointer.
     val fold by animateFloatAsState(if (collapsed) 1f else 0f, label = "sidebarFold")
     val width = lerp(expandedWidth, SidebarCollapsedWidth, fold)
@@ -360,11 +356,6 @@ fun DesktopSidebar(
                         searching = searching,
                         query = query,
                         onOpenLibrary = { selectTab(BottomNavScreen.Library) },
-                        onToggle = {
-                            searching = false
-                            query = ""
-                            viewModel.setCollapsed(!collapsed)
-                        },
                         onStartSearch = { searching = true },
                         onQueryChange = { query = it },
                         onCloseSearch = {
@@ -385,26 +376,28 @@ fun DesktopSidebar(
                 }
             }
         }
-        if (PaneLayout.enabled) {
-            var pulled by remember { mutableStateOf(0.dp) }
-            PaneDragHandle(
-                onDragStart = { pulled = width },
-                onDrag = { delta ->
-                    pulled += if (rtl) -delta else delta
-                    val folded = pulled < PaneLayout.SidebarFold
-                    if (folded != collapsed) viewModel.setCollapsed(folded)
-                    if (!folded) PaneLayout.sidebarWidth = PaneLayout.fitSidebar(pulled, windowWidth)
-                },
-                onDragEnd = onPaneLayoutChanged,
-                onReset = {
-                    PaneLayout.sidebarWidth = PaneLayout.SidebarDefault
-                    viewModel.setCollapsed(false)
-                    onPaneLayoutChanged()
-                },
-                // Centred on the 8dp gap.
-                modifier = Modifier.align(Alignment.CenterEnd).offset(x = PaneHandleTouchWidth / 2 + 4.dp),
-            )
-        }
+        var pulled by remember { mutableStateOf(0.dp) }
+        PaneDragHandle(
+            onDragStart = { pulled = width },
+            onDrag = { delta ->
+                pulled += if (rtl) -delta else delta
+                val folded = pulled < PaneLayout.SidebarFold
+                if (folded != collapsed) {
+                    searching = false
+                    query = ""
+                    viewModel.setCollapsed(folded)
+                }
+                if (!folded) PaneLayout.sidebarWidth = PaneLayout.fitSidebar(pulled, windowWidth)
+            },
+            onDragEnd = onPaneLayoutChanged,
+            onReset = {
+                PaneLayout.sidebarWidth = PaneLayout.SidebarDefault
+                viewModel.setCollapsed(false)
+                onPaneLayoutChanged()
+            },
+            // Centred on the 8dp gap.
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = PaneHandleTouchWidth / 2 + 4.dp),
+        )
     }
 }
 
@@ -478,14 +471,14 @@ private fun LibraryHeader(
     searching: Boolean,
     query: String,
     onOpenLibrary: () -> Unit,
-    onToggle: () -> Unit,
     onStartSearch: () -> Unit,
     onQueryChange: (String) -> Unit,
     onCloseSearch: () -> Unit,
 ) {
     if (collapsed) {
-        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            SidebarGlassButton(backdrop, SimpIcons.LeftPanelOpen, stringResource(Res.string.expand_your_library), onToggle)
+        val label = stringResource(Res.string.your_library)
+        SidebarNavRow(backdrop, label, selected, collapsed = true, onClick = onOpenLibrary) {
+            Icon(SimpIcons.LibraryMusic, contentDescription = label)
         }
         return
     }
@@ -544,7 +537,6 @@ private fun LibraryHeader(
                 LibrarySearchField(backdrop, query, onQueryChange, onCloseSearch, Modifier.fillMaxWidth())
             }
         }
-        SidebarGlassButton(backdrop, SimpIcons.LeftPanelClose, stringResource(Res.string.collapse_your_library), onToggle)
     }
 }
 
@@ -641,7 +633,7 @@ private fun LibraryFilterRow(
     val tailFade by animateFloatAsState(if (chipScroll.canScrollForward) 1f else 0f, label = "sidebarChipTailFade")
     var sortMenu by remember { mutableStateOf(false) }
     Row(
-        // 14dp at the end lines the sort button up with the collapse button above it.
+        // 14dp at the end lines the sort button up with the search button above it.
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

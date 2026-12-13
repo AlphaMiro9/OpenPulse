@@ -91,7 +91,7 @@ fun CreditScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = stringResource(Res.string.app_name),
+            text = VersionManager.appName,
             style = typo().titleLarge,
             fontSize = 24.sp,
         )

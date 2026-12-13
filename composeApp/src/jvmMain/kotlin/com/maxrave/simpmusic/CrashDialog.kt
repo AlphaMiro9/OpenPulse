@@ -66,13 +66,13 @@ object CrashDialog {
 
         val stackTrace = StringWriter().also { throwable.printStackTrace(PrintWriter(it)) }.toString()
         val versionInfo = try {
-            "OpenPulse Desktop v${VersionManager.getVersionName()}"
+            "${VersionManager.appName} Desktop v${VersionManager.getVersionName()}"
         } catch (_: Exception) {
             "OpenPulse Desktop"
         }
 
         val dialog = JDialog().apply {
-            title = "OpenPulse - Unexpected Error"
+            title = "${VersionManager.appName} - Unexpected Error"
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -85,7 +85,7 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("OpenPulse has crashed").apply {
+            val titleLabel = JLabel("${VersionManager.appName} has crashed").apply {
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(

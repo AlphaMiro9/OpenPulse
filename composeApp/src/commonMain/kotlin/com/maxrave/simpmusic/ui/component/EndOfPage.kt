@@ -16,7 +16,6 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.version_format
 
 @Composable
@@ -30,7 +29,7 @@ fun EndOfPage(withoutCredit: Boolean = false) {
     ) {
         if (!withoutCredit) {
             Text(
-                "@${now().year} " + stringResource(Res.string.app_name) + " " +
+                "@${now().year} " + VersionManager.appName + " " +
                     stringResource(
                         Res.string.version_format,
                         VersionManager.getVersionName(),

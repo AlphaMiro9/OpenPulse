@@ -22,6 +22,7 @@ import androidx.compose.ui.window.WindowState
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.ui.theme.LocalSystemFont
 import com.maxrave.simpmusic.ui.theme.LocalTitleMarquee
+import com.maxrave.simpmusic.utils.VersionManager
 import com.maxrave.simpmusic.utils.WindowIcon
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.UIEvent
@@ -87,7 +88,7 @@ fun MiniPlayerWindow(
 
     Window(
         onCloseRequest = onCloseRequest,
-        title = "OpenPulse - Mini Player",
+        title = "${VersionManager.appName} - Mini Player",
         alwaysOnTop = true,
         undecorated = true,
         transparent = true,

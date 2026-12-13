@@ -82,7 +82,6 @@ import org.koin.mp.KoinPlatform.getKoin
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import simpmusic.composeapp.generated.resources.Res
-import simpmusic.composeapp.generated.resources.app_name
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import simpmusic.composeapp.generated.resources.close_miniplayer
 import simpmusic.composeapp.generated.resources.explicit_content_blocked
@@ -325,7 +324,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         val quitAppString = stringResource(Res.string.quit_app)
         val openMiniPlayer = stringResource(Res.string.open_miniplayer)
         val closeMiniPlayer = stringResource(Res.string.close_miniplayer)
-        val appName = stringResource(Res.string.app_name)
+        val appName = VersionManager.appName
         val nowPlayingData by sharedViewModel.nowPlayingScreenData.collectAsState()
         val nowPlayingTitle = nowPlayingData.nowPlayingTitle
         val nowPlayingArtist = nowPlayingData.artistName
@@ -379,7 +378,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             onCloseRequest = {
                 isVisible = false
             },
-            title = stringResource(Res.string.app_name),
+            title = VersionManager.appName,
             state = windowState,
             visible = isVisible,
             // F11 toggles full screen; Esc leaves it, and only then is the key taken.

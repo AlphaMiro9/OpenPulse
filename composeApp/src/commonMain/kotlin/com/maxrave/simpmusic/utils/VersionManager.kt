@@ -27,6 +27,9 @@ object VersionManager {
                 false
             }
 
+    /** What the app calls itself: OpenPulse Dev stands apart from the normal app in titles and the tray. */
+    val appName: String get() = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
+
     /**
      * True when [tag] names a newer build than this one: a newer release, or for OpenPulse Dev a
      * newer dev build ("1.0.6-dev.42", from the dev release's name).

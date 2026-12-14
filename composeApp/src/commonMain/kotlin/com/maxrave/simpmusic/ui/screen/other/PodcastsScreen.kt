@@ -2,10 +2,6 @@ package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -53,6 +49,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.ui.component.BarEnter
+import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.expect.ui.toImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -99,6 +97,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.no_description
+import simpmusic.composeapp.generated.resources.op_error_message
 import simpmusic.composeapp.generated.resources.podcasts
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -420,8 +419,8 @@ fun PodcastScreen(
                 // Animated TopAppBar when scrolling
                 AnimatedVisibility(
                     visible = shouldHideTopBar,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
+                    enter = BarEnter,
+                    exit = BarExit,
                 ) {
                     TopAppBar(
                         title = {
@@ -482,7 +481,7 @@ fun PodcastScreen(
             }
 
             is PodcastUIState.Error -> {
-                viewModel.makeToast("Error: ${state.message}")
+                viewModel.makeToast(stringResource(Res.string.op_error_message, state.message.toString()))
                 navController.navigateUp()
             }
         }

@@ -2,10 +2,6 @@ package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
@@ -71,6 +67,8 @@ import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.titleMarquee
+import com.maxrave.simpmusic.ui.component.BarEnter
+import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
@@ -132,10 +130,13 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
 import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.baseline_downloaded
+import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
+import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.no_description
 import simpmusic.composeapp.generated.resources.other_version
+import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.year_and_category
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -386,7 +387,7 @@ fun AlbumScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = SimpIcons.MoreVert,
-                                                        contentDescription = "More",
+                                                        contentDescription = stringResource(Res.string.more),
                                                         tint = Color.White,
                                                     )
                                                 }
@@ -505,7 +506,7 @@ fun AlbumScreen(
                                                             ) {
                                                                 Icon(
                                                                     imageVector = SimpIcons.Shuffle,
-                                                                    contentDescription = "Shuffle",
+                                                                    contentDescription = stringResource(Res.string.shuffle),
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(22.dp),
                                                                 )
@@ -608,7 +609,7 @@ fun AlbumScreen(
                                                                                 Icon(
                                                                                     imageVector = SimpIcons.DownloadForOffline,
                                                                                     tint = Color.White,
-                                                                                    contentDescription = "Download",
+                                                                                    contentDescription = stringResource(Res.string.download),
                                                                                     modifier = Modifier.size(22.dp),
                                                                                 )
                                                                             }
@@ -668,7 +669,7 @@ fun AlbumScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = SimpIcons.MoreVert,
-                                                        contentDescription = "More",
+                                                        contentDescription = stringResource(Res.string.more),
                                                         tint = Color.White,
                                                     )
                                                 }
@@ -709,7 +710,7 @@ fun AlbumScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = SimpIcons.Shuffle,
-                                                            contentDescription = "Shuffle",
+                                                            contentDescription = stringResource(Res.string.shuffle),
                                                             tint = Color.White,
                                                             modifier = Modifier.size(22.dp),
                                                         )
@@ -812,7 +813,7 @@ fun AlbumScreen(
                                                                         Icon(
                                                                             imageVector = SimpIcons.DownloadForOffline,
                                                                             tint = Color.White,
-                                                                            contentDescription = "Download",
+                                                                            contentDescription = stringResource(Res.string.download),
                                                                             modifier = Modifier.size(22.dp),
                                                                         )
                                                                     }
@@ -941,8 +942,8 @@ fun AlbumScreen(
                 )
                 AnimatedVisibility(
                     visible = shouldHideTopBar && !selectionState.isActive,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
+                    enter = BarEnter,
+                    exit = BarExit,
                 ) {
                     TopAppBar(
                         title = {
@@ -983,8 +984,8 @@ fun AlbumScreen(
                 }
                 AnimatedVisibility(
                     visible = selectionState.isActive,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
+                    enter = BarEnter,
+                    exit = BarExit,
                 ) {
                     SongSelectionTopAppBar(
                         state = selectionState,

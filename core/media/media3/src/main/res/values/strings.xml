@@ -3,11 +3,11 @@
     <string name="liked">Liked</string>
     <string name="like">Like</string>
     <string name="radio">Radio</string>
-    <string name="repeat_one">Repeat One</string>
-    <string name="repeat_all">Repeat All</string>
-    <string name="repeat_off">Repeat Off</string>
+    <string name="repeat_one">Repeat one</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_off">Repeat off</string>
     <string name="shuffle">Shuffle</string>
-    <string name="notification_channel_name" translatable="false">SimpMusic Playback Notification</string>
+    <string name="notification_channel_name">OpenPulse playback</string>
     <string name="home">Home</string>
     <string name="search">Search</string>
     <string name="library">Library</string>

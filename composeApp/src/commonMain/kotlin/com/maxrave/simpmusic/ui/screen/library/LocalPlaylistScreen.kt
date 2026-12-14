@@ -12,8 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,6 +50,8 @@ import androidx.compose.material3.HorizontalDivider
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
+import com.maxrave.simpmusic.ui.component.BarEnter
+import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Close
@@ -162,6 +162,7 @@ import com.maxrave.simpmusic.ui.icon.Shuffle
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.Sort
 import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatDateTime
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.seed
@@ -184,10 +185,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -198,10 +195,16 @@ import simpmusic.composeapp.generated.resources.album_length
 import simpmusic.composeapp.generated.resources.baseline_downloaded
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.created_at
+import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.downloaded
 import simpmusic.composeapp.generated.resources.downloading
+import simpmusic.composeapp.generated.resources.more
+import simpmusic.composeapp.generated.resources.op_change_order
+import simpmusic.composeapp.generated.resources.op_done
+import simpmusic.composeapp.generated.resources.op_search_in_playlist
 import simpmusic.composeapp.generated.resources.reload
 import simpmusic.composeapp.generated.resources.remove_from_playlist
+import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.sort_by
 import simpmusic.composeapp.generated.resources.suggest
 import simpmusic.composeapp.generated.resources.sync_playlist_warning
@@ -593,21 +596,7 @@ fun LocalPlaylistScreen(
                                             text =
                                                 stringResource(
                                                     Res.string.created_at,
-                                                    uiState.inLibrary?.format(
-                                                        LocalDateTime.Format {
-                                                            hour()
-                                                            char(':')
-                                                            minute()
-                                                            chars(" - ")
-                                                            day()
-                                                            char(' ')
-                                                            monthName(
-                                                                MonthNames.ENGLISH_FULL,
-                                                            )
-                                                            char(' ')
-                                                            year()
-                                                        },
-                                                    ) ?: "",
+                                                    uiState.inLibrary?.let { formatDateTime(it) } ?: "",
                                                 ),
                                             style = typo().bodyMedium,
                                             color = Color(0xC4FFFFFF),
@@ -689,7 +678,7 @@ fun LocalPlaylistScreen(
                                         ) {
                                             Icon(
                                                 imageVector = SimpIcons.Search,
-                                                contentDescription = "Search in playlist",
+                                                contentDescription = stringResource(Res.string.op_search_in_playlist),
                                                 tint = Color.White,
                                             )
                                         }
@@ -698,7 +687,7 @@ fun LocalPlaylistScreen(
                                         ) {
                                             Icon(
                                                 imageVector = SimpIcons.MoreVert,
-                                                contentDescription = "More",
+                                                contentDescription = stringResource(Res.string.more),
                                                 tint = Color.White,
                                             )
                                         }
@@ -777,21 +766,7 @@ fun LocalPlaylistScreen(
                                                 text =
                                                     stringResource(
                                                         Res.string.created_at,
-                                                        uiState.inLibrary?.format(
-                                                            LocalDateTime.Format {
-                                                                hour()
-                                                                char(':')
-                                                                minute()
-                                                                chars(" - ")
-                                                                day()
-                                                                char(' ')
-                                                                monthName(
-                                                                    MonthNames.ENGLISH_FULL,
-                                                                )
-                                                                char(' ')
-                                                                year()
-                                                            },
-                                                        ) ?: "",
+                                                        uiState.inLibrary?.let { formatDateTime(it) } ?: "",
                                                     ),
                                                 style = typo().bodyMedium,
                                                 color = Color(0xC4FFFFFF),
@@ -827,7 +802,7 @@ fun LocalPlaylistScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = SimpIcons.Shuffle,
-                                                        contentDescription = "Shuffle",
+                                                        contentDescription = stringResource(Res.string.shuffle),
                                                         tint = Color.White,
                                                         modifier = Modifier.size(22.dp),
                                                     )
@@ -931,7 +906,7 @@ fun LocalPlaylistScreen(
                                                                     Icon(
                                                                         imageVector = SimpIcons.DownloadForOffline,
                                                                         tint = Color.White,
-                                                                        contentDescription = "Download",
+                                                                        contentDescription = stringResource(Res.string.download),
                                                                         modifier = Modifier.size(22.dp),
                                                                     )
                                                                 }
@@ -1021,7 +996,7 @@ fun LocalPlaylistScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.Search,
-                                            contentDescription = "Search in playlist",
+                                            contentDescription = stringResource(Res.string.op_search_in_playlist),
                                             tint = Color.White,
                                         )
                                     }
@@ -1030,7 +1005,7 @@ fun LocalPlaylistScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.MoreVert,
-                                            contentDescription = "More",
+                                            contentDescription = stringResource(Res.string.more),
                                             tint = Color.White,
                                         )
                                     }
@@ -1074,7 +1049,7 @@ fun LocalPlaylistScreen(
                                         ) {
                                             Icon(
                                                 imageVector = SimpIcons.Shuffle,
-                                                contentDescription = "Shuffle",
+                                                contentDescription = stringResource(Res.string.shuffle),
                                                 tint = Color.White,
                                                 modifier = Modifier.size(22.dp),
                                             )
@@ -1178,7 +1153,7 @@ fun LocalPlaylistScreen(
                                                             Icon(
                                                                 imageVector = SimpIcons.DownloadForOffline,
                                                                 tint = Color.White,
-                                                                contentDescription = "Download",
+                                                                contentDescription = stringResource(Res.string.download),
                                                                 modifier = Modifier.size(22.dp),
                                                             )
                                                         }
@@ -1317,9 +1292,9 @@ fun LocalPlaylistScreen(
                                                 Text(
                                                     text =
                                                         if (changingOrder) {
-                                                            "Done"
+                                                            stringResource(Res.string.op_done)
                                                         } else {
-                                                            "Change order"
+                                                            stringResource(Res.string.op_change_order)
                                                         },
                                                     style = typo().bodySmall,
                                                     color = Color.White,
@@ -1434,8 +1409,8 @@ fun LocalPlaylistScreen(
     )
     AnimatedVisibility(
         visible = selectionState.isActive,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
+        enter = BarEnter,
+        exit = BarExit,
     ) {
         SongSelectionTopAppBar(
             state = selectionState,
@@ -1722,8 +1697,8 @@ fun LocalPlaylistScreen(
     }
     AnimatedVisibility(
         visible = shouldHideTopBar && !selectionState.isActive,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
+        enter = BarEnter,
+        exit = BarExit,
     ) {
         TopAppBar(
             windowInsets =

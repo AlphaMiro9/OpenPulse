@@ -6,10 +6,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
@@ -114,6 +110,8 @@ import com.maxrave.simpmusic.extension.rgbFactor
 import com.maxrave.simpmusic.extension.rememberPaletteColor
 import com.maxrave.simpmusic.extension.toSquareThumbnailUrl
 import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
+import com.maxrave.simpmusic.ui.component.BarEnter
+import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.DescriptionView
@@ -173,9 +171,12 @@ import simpmusic.composeapp.generated.resources.liked_songs_by
 import simpmusic.composeapp.generated.resources.liked_songs_count
 import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.no_description
+import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.popular
+import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.related_artists
 import simpmusic.composeapp.generated.resources.share
+import simpmusic.composeapp.generated.resources.shuffle
 import simpmusic.composeapp.generated.resources.singles
 import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.videos
@@ -644,7 +645,7 @@ fun ArtistScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.Sensors,
-                                            contentDescription = "Radio",
+                                            contentDescription = stringResource(Res.string.radio),
                                             tint = artistAccent,
                                             modifier = Modifier.size(22.dp),
                                         )
@@ -670,7 +671,7 @@ fun ArtistScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.Shuffle,
-                                            contentDescription = "Shuffle",
+                                            contentDescription = stringResource(Res.string.shuffle),
                                             tint = mutedPaletteBg,
                                             modifier = Modifier.size(28.dp),
                                         )
@@ -728,8 +729,8 @@ fun ArtistScreen(
                     // Haze top bar appears once the header scrolls away.
                     AnimatedVisibility(
                         visible = shouldHideTopBar && !selectionState.isActive,
-                        enter = fadeIn() + slideInVertically(),
-                        exit = fadeOut() + slideOutVertically(),
+                        enter = BarEnter,
+                        exit = BarExit,
                     ) {
                         TopAppBar(
                             title = {
@@ -752,7 +753,7 @@ fun ArtistScreen(
                                     IconButton(onClick = { navController.navigateUp() }) {
                                         Icon(
                                             imageVector = SimpIcons.ArrowBackIosNew,
-                                            contentDescription = "Back",
+                                            contentDescription = stringResource(Res.string.op_back),
                                             tint = Color.White,
                                             modifier = Modifier.size(20.dp),
                                         )
@@ -771,8 +772,8 @@ fun ArtistScreen(
 
                 AnimatedVisibility(
                     visible = selectionState.isActive,
-                    enter = fadeIn() + slideInVertically(),
-                    exit = fadeOut() + slideOutVertically(),
+                    enter = BarEnter,
+                    exit = BarExit,
                 ) {
                     SongSelectionTopAppBar(
                         state = selectionState,

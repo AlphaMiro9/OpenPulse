@@ -1,12 +1,17 @@
 package com.maxrave.simpmusic.expect
 
 import com.maxrave.logger.Logger
+import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.showToast
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.Clipboard
 import java.awt.datatransfer.StringSelection
 import java.net.URI
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.copied_to_clipboard
+import simpmusic.composeapp.generated.resources.op_link_failed
 
 private const val TAG = "OpenUrl"
 
@@ -27,7 +32,7 @@ actual fun openUrl(url: String) {
     if (openWithSystemLauncher(url)) return
 
     Logger.e(TAG, "Could not open $url by any means")
-    showToast("Could not open the link")
+    showToast(runBlocking { getString(Res.string.op_link_failed) })
 }
 
 private fun openWithDesktopApi(url: String): Boolean =
@@ -79,5 +84,5 @@ actual fun shareUrl(
     val stringSelection = StringSelection(url)
     val clipboard: Clipboard = Toolkit.getDefaultToolkit().systemClipboard
     clipboard.setContents(stringSelection, null)
-    showToast("Copied to clipboard")
+    showToast(runBlocking { getString(Res.string.copied_to_clipboard) })
 }

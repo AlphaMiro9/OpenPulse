@@ -27,6 +27,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.MoodViewModel
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.*
 
@@ -57,7 +58,7 @@ fun MoodScreen(
                 IconButton(onClick = { navController.navigateUp() }) {
                     Icon(
                         SimpIcons.ArrowBackIosNew,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(Res.string.op_back),
                     )
                 }
             },

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.simpmusic.ui.screen.home.analytics.dayOfMonth
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthShortName
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
@@ -65,7 +66,7 @@ fun WrappedBiggestDayCard(
 
         Spacer(Modifier.weight(1.60f))
         Text(
-            text = "${day.date.day}\n${monthShortName(day.date.month)}",
+            text = "${dayOfMonth(day.date.day)}\n${monthShortName(day.date.month)}",
             // The card's hero, and its one named size. `titleLarge` already carries Bold and the
             // scale's title colour, so blowing it up needs no other argument.
             style =

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_turntable_label">Plattenspieler</string>
+    <string name="widget_turntable_description">Cover mit Abspielen und Überspringen</string>
+    <string name="widget_playlists_label">Playlists</string>
+    <string name="widget_playlists_description">Aktueller Song mit Steuerung, darunter zuletzt Hinzugefügtes</string>
+    <string name="widget_insights_label">Hörstatistik</string>
+    <string name="widget_insights_description">Hörzeit, Wiedergaben und deine Top-Songs und Top-Künstler der letzten 30 Tage</string>
+    <string name="widget_insights_time">Hörzeit</string>
+    <string name="widget_insights_plays">Wiedergaben</string>
+    <string name="widget_insights_top_songs">Top-Songs · 30 Tage</string>
+    <string name="widget_insights_top_artists">Top-Künstler · 30 Tage</string>
+    <string name="widget_recently_added">Zuletzt hinzugefügt</string>
+    <string name="qs_tile_recognize_song">Song erkennen</string>
+</resources>

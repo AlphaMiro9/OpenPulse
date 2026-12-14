@@ -168,10 +168,12 @@ import simpmusic.composeapp.generated.resources.error_occurred
 import simpmusic.composeapp.generated.resources.everything_you_need
 import simpmusic.composeapp.generated.resources.in_search
 import simpmusic.composeapp.generated.resources.no_results_found
+import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.recognize_song
 import simpmusic.composeapp.generated.resources.retry
+import simpmusic.composeapp.generated.resources.search
 import simpmusic.composeapp.generated.resources.search_for
 import simpmusic.composeapp.generated.resources.search_for_songs_artists_albums_playlists_and_more
 import simpmusic.composeapp.generated.resources.song
@@ -521,7 +523,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = SimpIcons.ArrowOutward,
-                                        contentDescription = "Search suggestion",
+                                        contentDescription = stringResource(Res.string.search),
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
@@ -599,7 +601,7 @@ fun SearchScreen(
                                 ) {
                                     Icon(
                                         imageVector = SimpIcons.History,
-                                        contentDescription = "Search history",
+                                        contentDescription = stringResource(Res.string.search),
                                         modifier = Modifier.size(24.dp),
                                     )
                                     Spacer(modifier = Modifier.padding(horizontal = 12.dp))
@@ -616,7 +618,7 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.ArrowOutward,
-                                            contentDescription = "Search suggestion",
+                                            contentDescription = stringResource(Res.string.search),
                                             modifier = Modifier.size(24.dp),
                                         )
                                     }
@@ -1156,13 +1158,13 @@ fun SearchScreen(
                                     ) {
                                         Icon(
                                             imageVector = SimpIcons.ArrowBackIosNew,
-                                            contentDescription = "Back",
+                                            contentDescription = stringResource(Res.string.op_back),
                                         )
                                     }
                                 } else {
                                     Icon(
                                         imageVector = SimpIcons.Search,
-                                        contentDescription = "Search",
+                                        contentDescription = stringResource(Res.string.search),
                                     )
                                 }
                             }

@@ -286,6 +286,15 @@ import simpmusic.composeapp.generated.resources.no_results_found
 import simpmusic.composeapp.generated.resources.now_playing
 import simpmusic.composeapp.generated.resources.now_playing_upper
 import simpmusic.composeapp.generated.resources.ok
+import simpmusic.composeapp.generated.resources.op_copy
+import simpmusic.composeapp.generated.resources.op_custom
+import simpmusic.composeapp.generated.resources.op_end_of_song
+import simpmusic.composeapp.generated.resources.op_minutes_short
+import simpmusic.composeapp.generated.resources.op_pitch_down
+import simpmusic.composeapp.generated.resources.op_pitch_up
+import simpmusic.composeapp.generated.resources.op_selected
+import simpmusic.composeapp.generated.resources.op_speed_down
+import simpmusic.composeapp.generated.resources.op_speed_up
 import simpmusic.composeapp.generated.resources.pitch
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playback_speed
@@ -2339,13 +2348,13 @@ fun HeartCheckBox(
             if (it) {
                 Image(
                     painter = painterResource(Res.drawable.baseline_favorite_24),
-                    contentDescription = "Favorite checked",
+                    contentDescription = stringResource(Res.string.like),
                     modifier = Modifier.fillMaxSize().padding(4.dp),
                 )
             } else {
                 Image(
                     imageVector = SimpIcons.FavoriteBorder,
-                    contentDescription = "Favorite unchecked",
+                    contentDescription = stringResource(Res.string.like),
                     modifier = Modifier.fillMaxSize().padding(4.dp),
                     colorFilter = ColorFilter.tint(tint),
                 )
@@ -2407,7 +2416,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             SimpIcons.Remove,
-                            contentDescription = "Decrease speed",
+                            contentDescription = stringResource(Res.string.op_speed_down),
                             tint = rememberSurfaceDarkColors().subtitle,
                         )
                     }
@@ -2429,7 +2438,7 @@ fun PlaybackSpeedPitchBottomSheet(
                     ) {
                         Icon(
                             SimpIcons.Add,
-                            contentDescription = "Increase speed",
+                            contentDescription = stringResource(Res.string.op_speed_up),
                             tint = rememberSurfaceDarkColors().subtitle,
                         )
                     }
@@ -2460,7 +2469,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 SimpIcons.Remove,
-                                contentDescription = "Decrease pitch",
+                                contentDescription = stringResource(Res.string.op_pitch_down),
                                 tint = rememberSurfaceDarkColors().subtitle,
                             )
                         }
@@ -2479,7 +2488,7 @@ fun PlaybackSpeedPitchBottomSheet(
                         ) {
                             Icon(
                                 SimpIcons.Add,
-                                contentDescription = "Increase pitch",
+                                contentDescription = stringResource(Res.string.op_pitch_up),
                                 tint = rememberSurfaceDarkColors().subtitle,
                             )
                         }
@@ -2650,7 +2659,7 @@ fun SleepTimerBottomSheet(
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "End of song",
+                            text = stringResource(Res.string.op_end_of_song),
                             style = typo().bodySmall,
                             color = if (isEndSelected) seed else rememberSurfaceDarkColors().subtitle,
                             fontWeight = if (isEndSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -2678,7 +2687,7 @@ fun SleepTimerBottomSheet(
                         contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                     ) {
                         Text(
-                            text = "Custom",
+                            text = stringResource(Res.string.op_custom),
                             style = typo().bodySmall,
                             color = if (isCustomSelected) seed else rememberSurfaceDarkColors().subtitle,
                             fontWeight = if (isCustomSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -2705,7 +2714,7 @@ fun SleepTimerBottomSheet(
                             },
                             suffix = {
                                 Text(
-                                    text = "min",
+                                    text = stringResource(Res.string.op_minutes_short),
                                     style = typo().bodySmall,
                                     color = rememberSurfaceDarkColors().disabled,
                                 )
@@ -3549,7 +3558,7 @@ fun VideoQualityBottomSheet(
                             if (isSelected) {
                                 Image(
                                     imageVector = SimpIcons.Done,
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(Res.string.op_selected),
                                     colorFilter = ColorFilter.tint(seed),
                                     modifier = Modifier.size(32.dp),
                                 )
@@ -3632,7 +3641,7 @@ fun SortPlaylistBottomSheet(
                             if (isSelected) {
                                 Image(
                                     imageVector = SimpIcons.Done,
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(Res.string.op_selected),
                                     colorFilter = ColorFilter.tint(seed),
                                     modifier = Modifier.size(32.dp),
                                 )
@@ -3758,7 +3767,7 @@ fun DevCookieLogInBottomSheet(
                             copyToClipboard(cookie.first, cookie.second ?: "")
                             showToast(copied, ToastGravity.Bottom)
                         }) {
-                            Icon(imageVector = SimpIcons.ContentCopy, contentDescription = "Copy")
+                            Icon(imageVector = SimpIcons.ContentCopy, contentDescription = stringResource(Res.string.op_copy))
                         }
                     }
                 }

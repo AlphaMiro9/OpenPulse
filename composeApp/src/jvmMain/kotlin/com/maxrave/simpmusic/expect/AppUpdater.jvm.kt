@@ -1,11 +1,15 @@
 package com.maxrave.simpmusic.expect
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
 import kotlin.system.exitProcess
+import org.jetbrains.compose.resources.getString
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_download_incomplete
 
 private val osName = System.getProperty("os.name").orEmpty().lowercase()
 private val isArm = System.getProperty("os.arch").orEmpty().lowercase().let { it == "aarch64" || it == "arm64" }
@@ -77,7 +81,7 @@ private fun download(
                 }
             }
         }
-        if (total > 0 && done != total) error("Download unvollständig")
+        if (total > 0 && done != total) error(runBlocking { getString(Res.string.op_download_incomplete) })
     } finally {
         connection.disconnect()
     }

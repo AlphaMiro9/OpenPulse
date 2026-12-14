@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,7 +81,7 @@ fun WrappedTopAlbumsCard(
                 .height(130.dp)
                 .background(
                     Brush.verticalGradient(
-                        0.00f to Color.Transparent,
+                        0.00f to ground.copy(alpha = 0f),
                         0.62f to ground,
                         1.00f to ground,
                     ),
@@ -124,8 +123,8 @@ private fun LeaderBanner(
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0.00f to Color.Transparent,
-                    0.26f to Color.Transparent,
+                    0.00f to ground.copy(alpha = 0f),
+                    0.26f to ground.copy(alpha = 0f),
                     0.58f to ground.copy(alpha = 0.58f),
                     1.00f to ground.copy(alpha = 0.94f),
                 ),

@@ -17,6 +17,7 @@ import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.getString
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_restart_apply
 import simpmusic.composeapp.generated.resources.restore_success
 import java.io.File
 import java.io.FileInputStream
@@ -69,7 +70,7 @@ actual suspend fun restoreNative(
         }
         withContext(Dispatchers.Main) {
             showToast(getString(Res.string.restore_success), ToastGravity.Bottom)
-            showToast("App will restart to apply changes", ToastGravity.Bottom)
+            showToast(getString(Res.string.op_restart_apply), ToastGravity.Bottom)
             delay(2000)
             exitProcess(0)
         }

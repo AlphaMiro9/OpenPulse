@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatDateTime
 import com.maxrave.simpmusic.ui.screen.videos.VideoWatchScreen
 import com.maxrave.simpmusic.viewModel.VideoWatch
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -143,11 +144,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -158,6 +155,10 @@ import simpmusic.composeapp.generated.resources.do_not_show_again
 import simpmusic.composeapp.generated.resources.download
 import simpmusic.composeapp.generated.resources.good_night
 import simpmusic.composeapp.generated.resources.notification
+import simpmusic.composeapp.generated.resources.ok
+import simpmusic.composeapp.generated.resources.op_learn_more
+import simpmusic.composeapp.generated.resources.op_update_downloading
+import simpmusic.composeapp.generated.resources.op_update_now
 import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
@@ -1079,7 +1080,7 @@ fun App(
                                 },
                             ) {
                                 Text(
-                                    if (updateAsset != null) "Jetzt aktualisieren" else stringResource(Res.string.download),
+                                    if (updateAsset != null) stringResource(Res.string.op_update_now) else stringResource(Res.string.download),
                                     style = typo().bodySmall,
                                 )
                             }
@@ -1109,29 +1110,14 @@ fun App(
                         },
                         text = {
                             val formatted =
-                                response.releaseTime?.let { input ->
-                                    try {
-                                        val instant = kotlin.time.Instant.parse(input)
-                                        val dateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-                                        dateTime.format(
-                                            LocalDateTime.Format {
-                                                day()
-                                                char(' ')
-                                                monthName(MonthNames.ENGLISH_ABBREVIATED)
-                                                char(' ')
-                                                year()
-                                                char(' ')
-                                                hour()
-                                                char(':')
-                                                minute()
-                                                char(':')
-                                                second()
-                                            },
-                                        )
-                                    } catch (e: Exception) {
-                                        stringResource(Res.string.unknown)
-                                    }
-                                } ?: stringResource(Res.string.unknown)
+                                response.releaseTime
+                                    ?.let { input ->
+                                        runCatching {
+                                            kotlin.time.Instant
+                                                .parse(input)
+                                                .toLocalDateTime(TimeZone.currentSystemDefault())
+                                        }.getOrNull()
+                                    }?.let { formatDateTime(it) } ?: stringResource(Res.string.unknown)
 
                             val updateMessage =
                                 runBlocking {
@@ -1153,7 +1139,7 @@ fun App(
                                     ),
                             ) {
                                 updateProgress?.let { p ->
-                                    Text("Update wird geladen …", style = typo().labelMedium)
+                                    Text(stringResource(Res.string.op_update_downloading), style = typo().labelMedium)
                                     if (p < 0f) {
                                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp))
                                     } else {
@@ -1205,7 +1191,7 @@ fun App(
                         onDismissRequest = { viewModel.dismissHotfixNotice() },
                         confirmButton = {
                             TextButton(onClick = { viewModel.dismissHotfixNotice() }) {
-                                Text("OK", style = typo().bodySmall)
+                                Text(stringResource(Res.string.ok), style = typo().bodySmall)
                             }
                         },
                         dismissButton =
@@ -1214,7 +1200,7 @@ fun App(
                                     TextButton(onClick = {
                                         viewModel.dismissHotfixNotice()
                                         openUrl(url)
-                                    }) { Text("Mehr erfahren", style = typo().bodySmall) }
+                                    }) { Text(stringResource(Res.string.op_learn_more), style = typo().bodySmall) }
                                 }
                             },
                         title = { Text(notice.title, style = typo().labelSmall) },

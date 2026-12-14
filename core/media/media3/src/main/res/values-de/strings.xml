@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="liked">Gefällt dir</string>
+    <string name="like">Gefällt mir</string>
+    <string name="radio">Radio</string>
+    <string name="repeat_one">Song wiederholen</string>
+    <string name="repeat_all">Alle wiederholen</string>
+    <string name="repeat_off">Wiederholung aus</string>
+    <string name="shuffle">Zufallswiedergabe</string>
+    <string name="notification_channel_name">OpenPulse-Wiedergabe</string>
+    <string name="home">Start</string>
+    <string name="search">Suche</string>
+    <string name="library">Bibliothek</string>
+    <string name="available_online">Online verfügbar</string>
+    <string name="songs">Songs</string>
+    <string name="favorites">Favoriten</string>
+    <string name="playlists">Playlists</string>
+    <string name="track">Song(s)</string>
+    <string name="download">Herunterladen</string>
+    <string name="downloaded">Heruntergeladen</string>
+    <string name="view_count">%1$s Aufrufe</string>
+    <string name="song">Song</string>
+    <string name="play_all">Alle abspielen</string>
+    <plurals name="n_song">
+        <item quantity="one">%d Song</item>
+        <item quantity="other">%d Songs</item>
+    </plurals>
+</resources>

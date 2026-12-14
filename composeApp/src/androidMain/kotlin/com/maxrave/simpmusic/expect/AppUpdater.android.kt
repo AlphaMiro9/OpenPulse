@@ -5,11 +5,15 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import org.koin.mp.KoinPlatform.getKoin
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_download_incomplete
 
 actual fun pickUpdateAsset(assets: Map<String, String>): Pair<String, String>? {
     val apks = assets.filterKeys { it.endsWith(".apk") }
@@ -75,7 +79,7 @@ private fun download(
                 }
             }
         }
-        if (total > 0 && done != total) error("Download unvollständig")
+        if (total > 0 && done != total) error(runBlocking { getString(Res.string.op_download_incomplete) })
     } finally {
         connection.disconnect()
     }

@@ -167,9 +167,9 @@ object SUPPORTED_LANGUAGE {
     val items: Array<CharSequence> =
         arrayOf(
             "English",
+            "Deutsch",
             "Tiếng Việt",
             "Italiano",
-            "Deutsch",
             "Русский",
             "Türkçe",
             "Suomi",
@@ -184,7 +184,7 @@ object SUPPORTED_LANGUAGE {
             "繁體中文 (Traditional Chinese)",
             "Українська",
             "עברית",
-            "Azerbaijani",
+            "Azərbaycanca",
             "हिन्दी",
             "ภาษาไทย",
             "Nederlands",
@@ -198,9 +198,9 @@ object SUPPORTED_LANGUAGE {
     val codes: Array<String> =
         arrayOf(
             "en-US",
+            "de-DE",
             "vi-VN",
             "it-IT",
-            "de-DE",
             "ru-RU",
             "tr-TR",
             "fi-FI",

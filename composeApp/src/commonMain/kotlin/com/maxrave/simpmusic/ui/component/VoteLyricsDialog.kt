@@ -26,6 +26,7 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.downvote
+import simpmusic.composeapp.generated.resources.op_votes
 import simpmusic.composeapp.generated.resources.rate_lyrics
 import simpmusic.composeapp.generated.resources.rate_translated_lyrics
 import simpmusic.composeapp.generated.resources.upvote
@@ -115,7 +116,7 @@ private fun VoteRow(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Vote: ${voteState.vote}",
+                text = stringResource(Res.string.op_votes, voteState.vote.toString()),
                 style = typo().bodySmall,
             )
             when (voteState.state) {

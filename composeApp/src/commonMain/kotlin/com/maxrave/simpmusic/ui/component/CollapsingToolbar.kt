@@ -77,7 +77,9 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_back
 
 private val paddingMedium = 0.dp
 
@@ -214,7 +216,7 @@ fun CollapsingToolbarParallaxEffect(
                                 ),
                         ),
                 ) {
-                    Icon(SimpIcons.ArrowBackIosNew, "Back")
+                    Icon(SimpIcons.ArrowBackIosNew, stringResource(Res.string.op_back))
                 }
             }
         }

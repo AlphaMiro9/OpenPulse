@@ -40,6 +40,8 @@ import simpmusic.composeapp.generated.resources.month_short_may
 import simpmusic.composeapp.generated.resources.month_short_nov
 import simpmusic.composeapp.generated.resources.month_short_oct
 import simpmusic.composeapp.generated.resources.month_short_sep
+import simpmusic.composeapp.generated.resources.op_date_time
+import simpmusic.composeapp.generated.resources.op_day_of_month
 import simpmusic.composeapp.generated.resources.this_year
 import simpmusic.composeapp.generated.resources.weekday_friday
 import simpmusic.composeapp.generated.resources.weekday_monday
@@ -132,6 +134,21 @@ fun monthFullNameResource(month: Month): StringResource =
 @Composable
 fun monthFullName(month: Month): String = stringResource(monthFullNameResource(month))
 
+/** `13`, or `13.` where the language writes a dot after the day. */
+@Composable
+fun dayOfMonth(day: Int): String = stringResource(Res.string.op_day_of_month, day.toString())
+
+/** `13 December 2026, 13:44` in the reader's language. */
+@Composable
+fun formatDateTime(value: LocalDateTime): String =
+    stringResource(
+        Res.string.op_date_time,
+        dayOfMonth(value.day),
+        monthFullName(value.month),
+        value.year.toString(),
+        "${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}",
+    )
+
 /** `Sunday` — the listening receipt spells its date out the way a till prints one. */
 @Composable
 fun weekdayFullName(day: DayOfWeek): String =
@@ -150,7 +167,7 @@ fun weekdayFullName(day: DayOfWeek): String =
 
 /** `22 Aug 2026` — the chart's day bucket. */
 @Composable
-fun formatChartDay(day: LocalDate): String = "${day.day} ${monthShortName(day.month)} ${day.year}"
+fun formatChartDay(day: LocalDate): String = "${dayOfMonth(day.day)} ${monthShortName(day.month)} ${day.year}"
 
 /**
  * `16 – 22 Aug` for a week inside one month, `28 Jul – 3 Aug` when it straddles two.
@@ -171,7 +188,7 @@ fun formatChartWeek(
 
 /** `22 Aug` — a date where the year is already obvious from its surroundings. */
 @Composable
-fun formatChartDayShort(day: LocalDate): String = "${day.day} ${monthShortName(day.month)}"
+fun formatChartDayShort(day: LocalDate): String = "${dayOfMonth(day.day)} ${monthShortName(day.month)}"
 
 /**
  * The span the period navigator names: `16 – 22 Aug`, `28 Jul – 3 Aug`, or just `2026`.

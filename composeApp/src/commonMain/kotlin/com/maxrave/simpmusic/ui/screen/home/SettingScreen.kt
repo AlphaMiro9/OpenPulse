@@ -2,10 +2,6 @@ package com.maxrave.simpmusic.ui.screen.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -137,6 +133,8 @@ import com.maxrave.simpmusic.extension.titleMarquee
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.component.ActionButton
 import com.maxrave.simpmusic.ui.component.AmbientThemeGlow
+import com.maxrave.simpmusic.ui.component.BarEnter
+import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.LoadingDialog
@@ -3681,8 +3679,8 @@ fun SettingScreen(
     val settingBarTint = MaterialTheme.colorScheme.background
     AnimatedVisibility(
         visible = showPinnedBar,
-        enter = fadeIn() + slideInVertically(),
-        exit = fadeOut() + slideOutVertically(),
+        enter = BarEnter,
+        exit = BarExit,
     ) {
         SettingTopBar(
             onBack = { navController.navigateUp() },

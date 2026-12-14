@@ -165,6 +165,12 @@ import simpmusic.composeapp.generated.resources.lt_waiting_approval
 import simpmusic.composeapp.generated.resources.lt_waiting_approval_desc
 import simpmusic.composeapp.generated.resources.lt_you
 import simpmusic.composeapp.generated.resources.ok
+import simpmusic.composeapp.generated.resources.op_host_controls
+import simpmusic.composeapp.generated.resources.op_host_listening
+import simpmusic.composeapp.generated.resources.op_playback_waits
+import simpmusic.composeapp.generated.resources.op_share_room
+import simpmusic.composeapp.generated.resources.op_waiting_everyone
+import simpmusic.composeapp.generated.resources.op_waiting_for
 import simpmusic.composeapp.generated.resources.settings
 
 /**
@@ -245,8 +251,9 @@ fun ListenTogetherScreen(
 
         val copyCode: () -> Unit = { state.roomCode?.let { clipboard.setText(AnnotatedString(it)) } }
         val shareTitle = stringResource(Res.string.listen_together)
+        val shareText = stringResource(Res.string.op_share_room, state.roomCode.orEmpty())
         val shareCode: () -> Unit = {
-            state.roomCode?.let { shareUrl(title = shareTitle, url = "$SHARE_PREFIX$it\n${listenTogetherLink(it)}") }
+            state.roomCode?.let { shareUrl(title = shareTitle, url = "$shareText\n${listenTogetherLink(it)}") }
         }
         val showQr: () -> Unit = { showingQrFor = state.roomCode }
         val openSettings: () -> Unit = { navController.navigate(ListenTogetherSettingsDestination) }
@@ -544,9 +551,6 @@ private fun CreditFooter() {
     }
 }
 
-/** Prefix for the share button; the code alone means nothing to the recipient. */
-private const val SHARE_PREFIX = "Join my OpenPulse room with code "
-
 // ───────────────────────────────── structure ─────────────────────────────────
 
 /** Status-bar inset + the 8.dp above the button + its own 48.dp. */
@@ -727,9 +731,9 @@ private fun RoomCodePoster(
             Text(
                 text =
                     if (state.isHost) {
-                        "You are the host · ${state.members.size} listening"
+                        stringResource(Res.string.op_host_listening, state.members.size.toString())
                     } else {
-                        "${state.members.firstOrNull { it.isHost }?.username.orEmpty()} is controlling playback"
+                        stringResource(Res.string.op_host_controls, state.members.firstOrNull { it.isHost }?.username.orEmpty())
                     },
                 style = typo().bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -777,12 +781,12 @@ private fun BufferBanner(names: List<String>) {
     Surface(tint = MaterialTheme.colorScheme.tertiary) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
-                text = if (names.isEmpty()) "Waiting for everyone" else "Waiting for ${names.joinToString(", ")}",
+                text = if (names.isEmpty()) stringResource(Res.string.op_waiting_everyone) else stringResource(Res.string.op_waiting_for, names.joinToString(", ")),
                 style = typo().bodyMedium,
                 color = MaterialTheme.colorScheme.tertiary,
             )
             Text(
-                "Playback resumes when everyone is ready",
+                stringResource(Res.string.op_playback_waits),
                 style = typo().bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

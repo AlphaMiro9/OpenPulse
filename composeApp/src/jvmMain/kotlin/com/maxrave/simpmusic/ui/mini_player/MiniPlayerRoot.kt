@@ -35,6 +35,9 @@ import com.maxrave.simpmusic.viewModel.SharedViewModel
 import java.awt.Cursor
 import java.awt.MouseInfo
 import java.awt.Window
+import org.jetbrains.compose.resources.stringResource
+import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_close
 
 /**
  * Root composable for the mini player window content.
@@ -138,7 +141,7 @@ fun MiniPlayerRoot(
             ) {
                 Icon(
                     imageVector = SimpIcons.Close,
-                    contentDescription = "Close",
+                    contentDescription = stringResource(Res.string.op_close),
                     tint = Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.size(16.dp),
                 )

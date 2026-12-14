@@ -80,8 +80,13 @@ import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.NowPlayingScreenData
 import com.maxrave.simpmusic.viewModel.UIEvent
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.like
+import simpmusic.composeapp.generated.resources.op_album_art
+import simpmusic.composeapp.generated.resources.op_no_track
+import simpmusic.composeapp.generated.resources.op_no_track_hint
 
 @Composable
 private fun MiniPlayerSeekBar(
@@ -291,7 +296,7 @@ fun MediumMiniLayout(
                     // Smaller artwork with hover effect
                     AsyncImage(
                         model = nowPlayingData.thumbnailURL,
-                        contentDescription = "Album Art",
+                        contentDescription = stringResource(Res.string.op_album_art),
                         placeholder = rememberHolderPainter(),
                         error = rememberHolderPainter(),
                         contentScale = ContentScale.Crop,
@@ -328,7 +333,7 @@ fun MediumMiniLayout(
                                             } else {
                                                 SimpIcons.FavoriteBorder
                                             },
-                                        contentDescription = "Like",
+                                        contentDescription = stringResource(Res.string.like),
                                         tint =
                                             if (controllerState.isLiked) {
                                                 Color(0xFFFF4081)
@@ -513,7 +518,7 @@ fun SquareMiniLayout(
             // Large centered album artwork
             AsyncImage(
                 model = nowPlayingData.thumbnailURL,
-                contentDescription = "Album Art",
+                contentDescription = stringResource(Res.string.op_album_art),
                 placeholder = rememberHolderPainter(),
                 error = rememberHolderPainter(),
                 contentScale = ContentScale.Crop,
@@ -637,7 +642,7 @@ fun SquareMiniLayout(
                                 } else {
                                     SimpIcons.FavoriteBorder
                                 },
-                            contentDescription = "Like",
+                            contentDescription = stringResource(Res.string.like),
                             tint =
                                 if (controllerState.isLiked) {
                                     Color(0xFFFF4081)
@@ -723,13 +728,13 @@ fun EmptyMiniPlayerState() {
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                text = "No track playing",
+                text = stringResource(Res.string.op_no_track),
                 style = typo().bodyMedium.copy(fontSize = 13.sp),
                 color = Color.White.copy(alpha = 0.6f),
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Play something to see controls",
+                text = stringResource(Res.string.op_no_track_hint),
                 style = typo().bodySmall.copy(fontSize = 11.sp),
                 color = Color.White.copy(alpha = 0.4f),
             )
@@ -779,7 +784,7 @@ fun ExpandedMiniLayout(
                 // Album artwork with hover animation
                 AsyncImage(
                     model = nowPlayingData.thumbnailURL,
-                    contentDescription = "Album Art",
+                    contentDescription = stringResource(Res.string.op_album_art),
                     placeholder = rememberHolderPainter(),
                     error = rememberHolderPainter(),
                     contentScale = ContentScale.Crop,
@@ -838,7 +843,7 @@ fun ExpandedMiniLayout(
                                         } else {
                                             SimpIcons.FavoriteBorder
                                         },
-                                    contentDescription = "Like",
+                                    contentDescription = stringResource(Res.string.like),
                                     tint =
                                         if (controllerState.isLiked) {
                                             Color(0xFFFF4081)

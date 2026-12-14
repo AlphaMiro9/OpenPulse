@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
+import com.maxrave.common.DiscordPresenceLinks
 import com.maxrave.common.AppIdentity
 import com.maxrave.common.Config
 import com.maxrave.common.Config.ALBUM_CLICK
@@ -341,6 +342,9 @@ class SharedViewModel(
 
     init {
         loadHotfix()
+        viewModelScope.launch {
+            dataStoreManager.language.collect { DiscordPresenceLinks.language = it }
+        }
         viewModelScope.launch {
             log("SharedViewModel init")
             if (dataStoreManager.appVersion.first() != VersionManager.getVersionName()) {

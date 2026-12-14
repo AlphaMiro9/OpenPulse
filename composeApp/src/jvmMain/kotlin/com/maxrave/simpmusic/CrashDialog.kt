@@ -71,8 +71,10 @@ object CrashDialog {
             "OpenPulse Desktop"
         }
 
+        // Compose may be what crashed, so these few texts do not come from the resources.
+        val german = java.util.Locale.getDefault().language == "de"
         val dialog = JDialog().apply {
-            title = "${VersionManager.appName} - Unexpected Error"
+            title = "${VersionManager.appName} – ${if (german) "Unerwarteter Fehler" else "Unexpected error"}"
             isModal = true
             defaultCloseOperation = JDialog.DISPOSE_ON_CLOSE
             preferredSize = Dimension(700, 500)
@@ -85,11 +87,11 @@ object CrashDialog {
 
         // Header
         val headerPanel = JPanel(BorderLayout(8, 4)).apply {
-            val titleLabel = JLabel("${VersionManager.appName} has crashed").apply {
+            val titleLabel = JLabel(if (german) "${VersionManager.appName} ist abgestürzt" else "${VersionManager.appName} has crashed").apply {
                 font = font.deriveFont(Font.BOLD, 16f)
             }
             val subtitleLabel = JLabel(
-                "<html>An unexpected error occurred. The stack trace below may help diagnose the issue.<br>" +
+                "<html>" + (if (german) "Ein unerwarteter Fehler ist aufgetreten. Der Bericht unten hilft, die Ursache zu finden." else "An unexpected error occurred. The report below helps to find the cause.") + "<br>" +
                     "<font color='gray'>$versionInfo · Thread: ${thread.name}</font></html>"
             ).apply {
                 font = font.deriveFont(12f)
@@ -115,16 +117,16 @@ object CrashDialog {
         // Buttons
         val buttonPanel = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0))
 
-        val copyButton = JButton("Copy Stack Trace").apply {
+        val copyButton = JButton(if (german) "Bericht kopieren" else "Copy report").apply {
             addActionListener {
                 val clipboard = Toolkit.getDefaultToolkit().systemClipboard
                 clipboard.setContents(StringSelection(stackTrace), null)
-                text = "Copied!"
+                text = if (german) "Kopiert" else "Copied"
                 isEnabled = false
             }
         }
 
-        val closeButton = JButton("Close").apply {
+        val closeButton = JButton(if (german) "Schließen" else "Close").apply {
             addActionListener {
                 dialog.dispose()
             }

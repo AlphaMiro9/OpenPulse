@@ -25,6 +25,10 @@ object DiscordPresenceLinks {
     @kotlin.concurrent.Volatile
     var listenTogetherRoom: String? = null
 
+    /** Language code of the app ("de-DE"); the labels are German for German and English otherwise. */
+    @kotlin.concurrent.Volatile
+    var language: String = "en"
+
     /** Button label and url pairs, at most two (Discord's limit), labels at most 32 characters. */
     fun buttons(
         videoId: String,
@@ -32,14 +36,20 @@ object DiscordPresenceLinks {
         watching: Boolean,
     ): List<Pair<String, String>> {
         val room = listenTogetherRoom
+        val german = language.startsWith("de")
         val page = Hotfix.value("discordOpenPage", OPEN_PAGE)
         val join =
             if (room != null) {
-                "Live mithören in OpenPulse" to "$page?room=$room&v=$videoId"
+                (if (german) "Live mithören in OpenPulse" else "Listen along in OpenPulse") to "$page?room=$room&v=$videoId"
             } else {
-                (if (watching) "Mitschauen in OpenPulse" else "Mithören in OpenPulse") to
+                when {
+                    german && watching -> "Mitschauen in OpenPulse"
+                    german -> "Mithören in OpenPulse"
+                    watching -> "Watch in OpenPulse"
+                    else -> "Listen in OpenPulse"
+                } to
                     "$page?v=$videoId&s=$startedAtMs${if (watching) "&m=video" else ""}"
             }
-        return listOf(join, "OpenPulse holen" to DOWNLOAD)
+        return listOf(join, (if (german) "OpenPulse holen" else "Get OpenPulse") to DOWNLOAD)
     }
 }

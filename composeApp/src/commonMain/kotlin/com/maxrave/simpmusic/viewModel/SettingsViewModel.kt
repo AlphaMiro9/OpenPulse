@@ -1534,7 +1534,7 @@ class SettingsViewModel(
 
     fun getLanguage() {
         viewModelScope.launch {
-            dataStoreManager.getString(SELECTED_LANGUAGE).collect { language ->
+            dataStoreManager.language.collect { language ->
                 _language.emit(language)
             }
         }

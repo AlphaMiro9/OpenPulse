@@ -180,7 +180,7 @@ internal class DataStoreManagerImpl(
 
     override val language: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[stringPreferencesKey(SELECTED_LANGUAGE)] ?: systemLanguageCode()
+            preferences[stringPreferencesKey(SELECTED_LANGUAGE)]?.takeIf { it.isNotBlank() } ?: systemLanguageCode()
         }
 
     override fun getString(key: String): Flow<String?> =
@@ -2040,7 +2040,6 @@ private fun systemLocation(): String {
 }
 
 private fun systemLanguageCode(): String {
-    val language = runCatching { com.maxrave.kotlinytmusicscraper.getLanguage() }.getOrDefault("").lowercase()
-    return SUPPORTED_LANGUAGE.codes.firstOrNull { it.substringBefore("-").lowercase() == language }
-        ?: SUPPORTED_LANGUAGE.codes.first()
+    val language = runCatching { com.maxrave.kotlinytmusicscraper.getLanguage() }.getOrDefault("")
+    return SUPPORTED_LANGUAGE.codeFor(language) ?: SUPPORTED_LANGUAGE.codes.first()
 }

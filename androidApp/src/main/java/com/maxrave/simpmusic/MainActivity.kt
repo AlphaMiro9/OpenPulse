@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
                     putString("location", "US")
                 }
             } else {
-                putString(SELECTED_LANGUAGE, "en-US")
+                putString(SELECTED_LANGUAGE, SUPPORTED_LANGUAGE.codeFor(Locale.getDefault().toLanguageTag()) ?: "en-US")
             }
             // Fetch the selected language from wherever it was stored. In this case its SharedPref
             getString(SELECTED_LANGUAGE)?.let {

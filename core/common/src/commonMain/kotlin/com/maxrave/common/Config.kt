@@ -227,15 +227,32 @@ object SUPPORTED_LANGUAGE {
             "hr-HR",
         )
 
+    /**
+     * The entry of [codes] for a language tag, or null when the language is not supported. Regions
+     * don't have to match: "de", "de-AT" and "de-CH" are all German.
+     */
+    fun codeFor(tag: String?): String? {
+        val parts =
+            tag
+                ?.substringBefore(',')
+                ?.replace('_', '-')
+                ?.split('-')
+                .orEmpty()
+        val language =
+            when (val primary = parts.firstOrNull().orEmpty().lowercase()) {
+                "he" -> "iw"
+                "in" -> "id"
+                else -> primary
+            }
+        if (language == "zh") {
+            val traditional = parts.drop(1).any { it.lowercase() in setOf("hant", "tw", "hk", "mo") }
+            return if (traditional) "zh-Hant-TW" else "zh-CN"
+        }
+        return codes.firstOrNull { it.substringBefore('-') == language }
+    }
+
     fun getLanguageFromCode(code: String?): String {
-        val index =
-            codes.indexOf(
-                if (code == "he-IL") {
-                    "iw-IL"
-                } else {
-                    code
-                },
-            )
+        val index = codes.indexOf(codeFor(code))
         Logger.d("Config", "getLanguageFromCode: $code")
         Logger.w("Config", "getLanguageFromCode: ${items.getOrNull(index)}")
         if (index == -1) {

@@ -13,7 +13,6 @@ import com.maxrave.common.Config.SHARE
 import com.maxrave.common.Config.SONG_CLICK
 import com.maxrave.common.Config.VIDEO_CLICK
 import com.maxrave.common.LibraryChipType
-import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.STATUS_DONE
 import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.DownloadState
@@ -1267,7 +1266,7 @@ class SharedViewModel(
 
     fun getLocation() {
         regionCode = runBlocking { dataStoreManager.location.first() }
-        language = runBlocking { dataStoreManager.getString(SELECTED_LANGUAGE).first() }
+        language = runBlocking { dataStoreManager.language.first() }
     }
 
     private fun checkAllDownloadingLocalPlaylists() {

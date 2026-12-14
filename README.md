@@ -39,7 +39,7 @@ Dazu kommt ein durchgehendes **Liquid-Glass-Design** – durchscheinende, lichtb
 | Sprache | **Kotlin** |
 | Oberfläche | Compose Multiplatform (Android + Desktop aus einer Codebasis) |
 | Wiedergabe | Media3/ExoPlayer (Android), mpv (Desktop) |
-| YouTube-Zugriff | InnerTube-Client von SimpMusic + NewPipe-Extractor |
+| YouTube-Zugriff | InnerTube-Client von SimpMusic + NewPipe Extractor |
 | Liquid Glass | [Kyant Backdrop](https://github.com/Kyant0/AndroidLiquidGlass) (Android und Desktop) |
 | Speicher | Room, DataStore |
 

@@ -6,7 +6,7 @@
     <string name="op_watch_history">History</string>
     <string name="op_search_videos">Search YouTube videos</string>
     <string name="op_empty_feed">Subscribe to channels to see their newest videos here – no account, no tracking.</string>
-    <string name="op_empty_subscriptions">You don\'t follow any channels yet.</string>
+    <string name="op_empty_subscriptions">You don't follow any channels yet.</string>
     <string name="op_empty_history">Videos you watch show up here.</string>
     <string name="op_import_subscriptions">Import (FreeTube, NewPipe, YouTube)</string>
     <string name="op_export_subscriptions">Export for FreeTube</string>
@@ -99,7 +99,7 @@
     <string name="op_subscribed">Subscribed</string>
     <string name="op_saved">Saved</string>
     <string name="op_fullscreen">Fullscreen</string>
-    <string name="liquid_glass_look">Liquid glass look</string>
+    <string name="liquid_glass_look">Liquid Glass look</string>
     <string name="liquid_glass_look_description">Make the glass clearer or more tinted</string>
     <string name="liquid_glass_clear">Clear</string>
     <string name="liquid_glass_tinted">Tinted</string>

@@ -57,7 +57,7 @@
     <string name="error">Error</string>
     <string name="follow">Follow</string>
     <string name="retry">Retry</string>
-    <string name="removed_download">Removed download</string>
+    <string name="removed_download">Download removed</string>
     <string name="share_url">Share URL</string>
     <string name="available_online">Available online</string>
     <string name="unavailable">Unavailable</string>
@@ -85,8 +85,8 @@
     <string name="content_country">Content Country</string>
     <string name="change">Change</string>
     <string name="quality">Quality</string>
-    <string name="prefer_320kbps_stream">Prefer 320kbps stream</string>
-    <string name="prefer_320kbps_stream_description">Automatically search for 320kbps audio stream when available on the internet. Falls back to default quality if not found.</string>
+    <string name="prefer_320kbps_stream">Prefer 320 kbps stream</string>
+    <string name="prefer_320kbps_stream_description">Automatically searches the internet for a 320 kbps audio stream. Falls back to the default quality if there is none.</string>
     <string name="download_quality">Download quality</string>
     <string name="video_download_quality">Video download quality</string>
     <string name="clear_downloaded_cache">Clear Downloaded Cache</string>
@@ -110,7 +110,7 @@
     <string name="about">About</string>
     <string name="let_s_start_with_a_radio">START WITH A RADIO</string>
     <string name="let_s_pick_a_playlist_for_you">A PLAYLIST FOR YOU</string>
-    <string name="moods_amp_moment"><![CDATA[Moods & Moment]]></string>
+    <string name="moods_amp_moment"><![CDATA[Moods & Moments]]></string>
     <string name="mood">Mood</string>
     <string name="genre">Genre</string>
     <string name="what_is_best_choice_today">THE BEST CHOICE FOR TODAY</string>
@@ -138,7 +138,7 @@
     <string name="restore_your_saved_data">Restore your saved data</string>
     <string name="about_us">About us</string>
     <string name="version">Version</string>
-    <string name="github">Github</string>
+    <string name="github">GitHub</string>
     <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">Follow me on X</string>
     <string name="buy_me_a_coffee">Buy me a coffee</string>
@@ -167,21 +167,21 @@
     <string name="albums_inArtist">Albums</string>
     <string name="singles_inArtist">Singles</string>
     <string name="fans_might_also_like_inArtist">Fans might also like</string>
-    <string name="crash_log">OpenPulse crashed. Sorry for this problem.\nSend crash-log to developer</string>
+    <string name="crash_log">OpenPulse crashed. Sorry about that.\nSend the crash log to the developer</string>
     <string name="crash">Crash</string>
     <string name="send">Send</string>
     <string name="mail_subject">Report Crash</string>
     <string name="delete_song_from_playlist">Remove song from playlist</string>
     <string name="log_in">Log in</string>
     <string name="log_in_to_YouTube">Log in to YouTube</string>
-    <string name="log_in_to_get_personally_data">Log in to get personally data</string>
+    <string name="log_in_to_get_personally_data">Log in to get personalized data</string>
     <string name="login_success">Logged in</string>
     <string name="login_failed">Login failed</string>
     <string name="log_out">Log out of YouTube</string>
     <string name="logged_in">Logged in</string>
     <string name="logged_out">Logged out</string>
     <string name="playlist">Playlist</string>
-    <string name="restart_app">Restart app to apply the change</string>
+    <string name="restart_app">Restart the app to apply the change</string>
     <string name="balance_media_loudness">Play all songs at the same loudness</string>
     <string name="normalize_volume">Normalize Volume</string>
     <string name="audio">Audio</string>
@@ -233,8 +233,8 @@
     <string name="skip_sponsor_part_of_video">Skip sponsored parts of videos</string>
     <string name="customactivityoncrash_error_activity_error_occurred_explanation">An unexpected error occurred. Sorry for the inconvenience.</string>
     <string name="customactivityoncrash_error_activity_restart_app">Restart app</string>
-    <string name="help_build_lyrics_database">Help OpenPulse lyrics build the lyrics database</string>
-    <string name="help_build_lyrics_database_description">Send your saved lyrics to OpenPulse lyrics's database</string>
+    <string name="help_build_lyrics_database">Help OpenPulse Lyrics build the lyrics database</string>
+    <string name="help_build_lyrics_database_description">Send your saved lyrics to the OpenPulse Lyrics database</string>
     <string name="customactivityoncrash_error_activity_close_app">Close app</string>
     <string name="customactivityoncrash_error_activity_error_details">Error details</string>
     <string name="customactivityoncrash_error_activity_error_details_title">Error details</string>
@@ -242,7 +242,7 @@
     <string name="customactivityoncrash_error_activity_error_details_copy">Copy to clipboard</string>
     <string name="customactivityoncrash_error_activity_error_details_copied">Copied to clipboard</string>
     <string name="customactivityoncrash_error_activity_error_details_clipboard_label">Error information</string>
-    <string name="no_update">Your version is the newest</string>
+    <string name="no_update">You have the latest version</string>
     <string name="sleep_timer">Sleep timer – %1$s min left</string>
     <string name="sleep_timer_end_of_song">Sleep timer – until the end of the song</string>
     <string name="sleep_timer_off">Sleep timer</string>
@@ -254,7 +254,7 @@
     <string name="yes">Yes</string>
     <string name="notification_channel_name" translatable="false">OpenPulse Playback Notification</string>
     <string name="welcome_back">Welcome back,</string>
-    <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Upload your listening history to YouTube Music server, it will make YT Music recommendation system better. Working only if logged in</string>
+    <string name="upload_your_listening_history_to_youtube_music_server_it_will_make_yt_music_recommendation_system_better_working_only_if_logged_in">Uploads your listening history to YouTube Music to improve your recommendations there. Only works while you are logged in.</string>
     <string name="send_back_listening_data_to_google">Send listening data to Google</string>
     <string name="videos_inArtist">Videos</string>
     <string name="your_youtube_playlists">Your YouTube Playlists</string>
@@ -269,8 +269,8 @@
     <string name="auto_created_by_youtube_music">Created automatically by YouTube Music</string>
     <string name="start_radio">Start radio</string>
     <string name="saved_to_local_playlist">Saved as local playlist</string>
-    <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">if you want to unsync this playlist, please go to local playlist</string>
-    <string name="log_in_to_get_YouTube_playlist">Log in to get YouTube Playlist</string>
+    <string name="if_you_want_to_unsync_this_playlist_please_go_to_local_playlist">If you want to unsync this playlist, please go to the local playlist</string>
+    <string name="log_in_to_get_YouTube_playlist">Log in to get the YouTube playlist</string>
     <string name="sync_playlist_warning">OpenPulse will create a YouTube Music playlist for this. Do you want to continue?</string>
     <string name="syncing">Syncing</string>
     <string name="unsync_playlist_warning">Stop syncing this playlist? It stays on YouTube Music.</string>
@@ -284,7 +284,7 @@
     <string name="use_ai_translation">Translate lyrics with AI</string>
     <string name="use_ai_translation_description">Lyrics are translated by an AI</string>
     <string name="translation_language">Translation Language</string>
-    <string name="follow_app_language">Follow app language</string>
+    <string name="follow_app_language">Same as the app language</string>
     <string name="email">Email</string>
     <string name="password">Password</string>
     <string name="please_enter_your_email_and_password">Please enter your email and password</string>
@@ -294,7 +294,7 @@
     <string name="lyrics_provider_betterlyrics">Lyrics from BetterLyrics</string>
     <string name="limit_player_cache">Limit Player Cache</string>
     <string name="unlimited">Unlimited</string>
-    <string name="third_party_libraries">Third party libraries</string>
+    <string name="third_party_libraries">Third-party libraries</string>
     <string name="description_and_licenses">Description and licenses</string>
     <string name="author">Author</string>
     <string name="other_app">Other app</string>
@@ -316,7 +316,7 @@
     <string name="audio_quality">Audio quality</string>
     <string name="play_video_for_video_track_instead_of_audio_only">Play the video instead of only the audio</string>
     <string name="such_as_music_video_lyrics_video_podcasts_and_more">For example music videos, lyric videos, podcasts and more</string>
-    <string name="radio_audio_only">Play audio version instead of MV in radio</string>
+    <string name="radio_audio_only">Play the audio version instead of the music video in radio</string>
     <string name="radio_audio_only_description">Play the audio version instead of the music video when there is one, and skip remixes and mashups that only exist as videos. Playlists and albums are not affected</string>
     <string name="video_quality">Video Quality</string>
     <plurals name="n_song">
@@ -325,7 +325,7 @@
     </plurals>
     <string name="dummy_button">Dummy Button</string>
     <string name="dummy_content">DUMMY\nCONTENT</string>
-    <string name="play_video_instead_of_audio_warning">This action will delete player cache. Continue?</string>
+    <string name="play_video_instead_of_audio_warning">This action will delete the player cache. Continue?</string>
     <string name="quality_video">Video Quality</string>
     <string name="add_to_queue">Add to queue</string>
     <string name="add_to_queue_disabled_radio">Add to queue (disabled while a radio or mix is playing)</string>
@@ -348,11 +348,11 @@
     <string name="equalizer_preset_custom">Custom</string>
     <string name="equalizer_reset">Reset</string>
     <string name="equalizer_autoeq" translatable="false">AutoEq</string>
-    <string name="equalizer_autoeq_choose">Choose headphone</string>
+    <string name="equalizer_autoeq_choose">Choose headphones</string>
     <string name="equalizer_autoeq_search">Headphone model</string>
     <string name="equalizer_autoeq_downloading">Downloading the AutoEq profile list…</string>
     <string name="equalizer_autoeq_unavailable">Couldn't reach AutoEq. Check your connection and try again.</string>
-    <string name="equalizer_autoeq_empty">No headphone matches that name</string>
+    <string name="equalizer_autoeq_empty">No headphones match that name</string>
     <string name="equalizer_autoeq_failed">Couldn't load that profile — it needs a connection the first time</string>
     <string name="audio_delay">Delay</string>
     <string name="audio_delay_description">Echo the sound with a repeating delay</string>
@@ -420,11 +420,11 @@
     <string name="dislike_on_youtube">Dislike (YouTube Music will suggest this song less often)</string>
     <string name="disliked">Disliked</string>
     <string name="disliking">Disliking…</string>
-    <string name="home_limit">Fetch home data limit</string>
+    <string name="home_limit">Data limit for the home page</string>
     <string name="no_album">No album</string>
     <string name="app_widget_description">Player widget</string>
-    <string name="guide_miniplayer_content">Swipe to show skip and close button</string>
-    <string name="guide_suggest_content">Show suggested songs by AI based on your playlist</string>
+    <string name="guide_miniplayer_content">Swipe to show the skip and close buttons</string>
+    <string name="guide_suggest_content">Shows songs an AI suggests based on your playlist</string>
     <string name="guide_liked_title">Add to YouTube Liked Playlist</string>
     <string name="log_out_from_spotify">Log out of Spotify</string>
     <string name="delete">Delete</string>
@@ -538,7 +538,7 @@
     <string name="lyrics_provider_lrc">Lyrics from LRCLIB</string>
     <string name="sync_first">Sync this playlist to YouTube Music first</string>
     <string name="endless_queue">Endless queue</string>
-    <string name="continue_playing">Continue Playing</string>
+    <string name="continue_playing">Continue playing</string>
     <string name="continue_playing_endless_subtitle">Automatically adds similar songs when the queue ends</string>
     <string name="lyrics_sync_provider_footer" translatable="false">%1$s • %2$s</string>
     <string name="do_not_show_again">Don't show again</string>
@@ -549,7 +549,7 @@
     <string name="playback_speed">Playback speed</string>
     <string name="pitch">Pitch</string>
     <string name="merging_audio_and_video">Merging audio and video</string>
-    <string name="error_occurred">Error occurred</string>
+    <string name="error_occurred">An error occurred</string>
     <string name="downloading_audio">Downloading audio: %1$s </string>
     <string name="downloading_video">Downloading video: %1$s </string>
     <string name="ok">OK</string>
@@ -567,14 +567,14 @@
     <string name="footguns_promo_message">OpenPulse cost me a lot of nights on Kotlin and Compose traps that no doc ever warned me about. I wrote every one of them down in kotlin-footguns, so you don't lose the same nights. If it saves even one of yours, a star would mean a lot to me.</string>
     <string name="fade_audio_effect">Fade audio effect</string>
     <string name="disabled">Disable</string>
-    <string name="fade_audio_effect_duration">Fade audio effect duration (ms) (Set to 0 for disable)</string>
+    <string name="fade_audio_effect_duration">Fade audio effect duration in ms (0 = off)</string>
     <string name="duration">Duration</string>
     <string name="invalid_number">Invalid number</string>
     <string name="shuffle_not_available">Shuffle is not available here</string>
     <string name="radio_not_available">Radio is not available here</string>
-    <string name="visitor_data_retrieved">Visitor Data Retrieved</string>
+    <string name="visitor_data_retrieved">Visitor data retrieved</string>
     <string name="data_sync_id_retrieved">DataSyncId retrieved</string>
-    <string name="retrieve_youtube_data">Retrieve YouTube Data</string>
+    <string name="retrieve_youtube_data">Retrieve YouTube data</string>
     <string name="no_results_found">No results found</string>
     <string name="ai">AI</string>
     <string name="ai_provider">AI provider</string>
@@ -612,8 +612,8 @@
     <string name="crossfade_duration">Crossfade duration</string>
     <string name="set_crossfade_duration">Set crossfade duration in seconds (%1$ds)</string>
     <string name="crossfade_auto">Auto</string>
-    <string name="crossfade_auto_description">Automatically calculate duration based on BPM (requires 320kbps stream with BPM data)</string>
-    <string name="crossfade_dj_mode">DJ-Style Transition</string>
+    <string name="crossfade_auto_description">Automatically calculates the duration based on BPM (requires a 320 kbps stream with BPM data)</string>
+    <string name="crossfade_dj_mode">DJ-style transition</string>
     <string name="crossfade_dj_mode_description">Apply low-pass and high-pass filter sweeps during crossfade for a smoother, DJ-like transition (similar to Apple Music Automix).</string>
     <string name="auto_download_liked_songs">Download songs you like</string>
     <string name="auto_download_liked_songs_description">Automatically download a song for offline playback when you add it to Favorites, using your download quality setting. Turning this on also downloads the songs you already liked. Removing a like never deletes a download.</string>
@@ -658,7 +658,7 @@
     <string name="list_all_cookies_of_this_page">List all cookies of this page</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="update_channel">Update channel</string>
-    <string name="enable_liquid_glass_effect">Enable liquid glass (BETA)</string>
+    <string name="enable_liquid_glass_effect">Enable Liquid Glass (BETA)</string>
     <string name="enable_liquid_glass_effect_description">iOS-style glass effect for some controls (Android 13+)</string>
     <string name="scroll_long_text">Scroll long text</string>
     <string name="scroll_long_text_description">Titles and names too long for their row scroll across it. Turn off to keep them still</string>
@@ -781,10 +781,10 @@
     <string name="blog_notification_description">Get notified when a new blog post is published</string>
     <string name="simpmusic_charts">OpenPulse Charts</string>
     <string name="crossfading">Crossfading</string>
-    <string name="your_320kbps_url">Your 320kbps URL</string>
+    <string name="your_320kbps_url">Your 320 kbps URL</string>
     <string name="your_320kbps_url_description">Leave empty to auto-choose a working URL from the uptime checker.</string>
     <string name="search_for">Search for</string>
-    <string name="synced_playlist_cannot_change_order">Synced playlist cannot change order</string>
+    <string name="synced_playlist_cannot_change_order">The order of a synced playlist cannot be changed</string>
     <string name="bpm">BPM</string>
     <string name="key">Key</string>
     <string name="scale">Scale</string>
@@ -931,7 +931,7 @@
     <string name="wrapped_archetype_explorer_desc">%1$s of the artists you heard were new to you. You kept walking.</string>
     <string name="wrapped_archetype_omnivore_desc">Your plays spread across %1$s artists, none of them in charge.</string>
     <string name="wrapped_archetype_devotee_desc">%1$s of your year went to five artists. You know exactly what you like.</string>
-    <string name="wrapped_archetype_deep_diver_desc">You replayed on %1$s of your plays. You find a song and you stay.</string>
+    <string name="wrapped_archetype_deep_diver_desc">%1$s of your plays were replays. You find a song and you stay.</string>
     <string name="wrapped_decades_title">How far back you went</string>
     <string name="wrapped_decades_caption">Drawn from the %1$s of plays whose album carried a year. Radio and standalone videos carry none, so they are not in here.</string>
     <string name="wrapped_share_title">The whole year, one image</string>
@@ -943,7 +943,7 @@
     <string name="wrapped_share_artists">ARTISTS</string>
     <string name="wrapped_share_days">DAYS</string>
     <string name="wrapped_entry_title">Your %1$s Wrapped is ready</string>
-    <string name="wrapped_entry_subtitle">%1$s minutes, %2$s artists, and one very obvious favourite.</string>
+    <string name="wrapped_entry_subtitle">%1$s minutes, %2$s artists, and one very obvious favorite.</string>
     <string name="wrapped_not_enough_title">Not enough of the year yet</string>
     <string name="wrapped_not_enough_body">Wrapped needs about a month of listening before it says anything true. You have %1$s so far.</string>
     <string name="wrapped_not_enough_days">%1$s days</string>
@@ -1132,7 +1132,7 @@
     <string name="create_radio_description">Pick artists and a radio is built from them</string>
     <string name="create_room_description">Start or join a room</string>
     <string name="create_room_live">Your room is live</string>
-    <string name="create_new_queue_and_play">Create a new queue and add to play</string>
+    <string name="create_new_queue_and_play">Create a new queue and play it</string>
     <string name="artist">Artist</string>
     <string name="podcast">Podcast</string>
     <string name="recents">Recents</string>
@@ -1176,7 +1176,7 @@
     <string name="browser_login_youtube">YouTube</string>
     <string name="browser_login_description">Choose a browser profile to import its %1$s sign-in. Only %1$s cookies are imported; your browser is not changed.</string>
     <string name="browser_login_found">%1$s sign-in cookies found</string>
-    <string name="browser_login_missing">No %1$s sign-in cookies found. Sign in in this browser profile, then refresh.</string>
+    <string name="browser_login_missing">No %1$s sign-in cookies found. Sign in using this browser profile, then refresh.</string>
     <string name="browser_login_permission">Permission is required to read this profile. Allow access, then try again.</string>
     <string name="browser_login_full_disk_access">Allow OpenPulse in Privacy &amp; Security → Full Disk Access. Use + to add the app if it is not listed, then return here.</string>
     <string name="browser_login_open_settings">Open System Settings</string>
@@ -1187,7 +1187,7 @@
     <string name="browser_login_busy">The browser data changed while it was being read. Close the browser and try again.</string>
     <string name="browser_login_rejected">Sign-in could not be verified. Check your connection, or sign in again in this browser profile and refresh.</string>
     <string name="browser_login_refresh">Refresh browser profiles</string>
-    <string name="soundcloud_play_count_info">%1$s - song info</string>
+    <string name="soundcloud_play_count_info">%1$s – song info</string>
     <string name="replay_mix">Replay Mix</string>
     <string name="replay_mix_subtitle">Your most played lately · updated daily</string>
     <string name="app_icon_title">App icon</string>

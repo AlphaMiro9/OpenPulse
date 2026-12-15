@@ -95,6 +95,7 @@ import com.maxrave.simpmusic.extension.copy
 import com.maxrave.simpmusic.ui.component.AppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.AppNavigationRail
 import com.maxrave.simpmusic.ui.component.DesktopSidebar
+import com.maxrave.simpmusic.ui.component.DesktopTopBar
 import com.maxrave.simpmusic.ui.component.LiquidGlassAppBottomNavigationBar
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.ui.component.LocalAppDialogOpen
@@ -637,10 +638,12 @@ fun App(
                     ) {
                         // On Android both materials go through the folding bar, which draws the mini
                         // player itself. Desktop keeps the always-open flat bar under its own one.
-                        val useFoldingBar = getPlatform() == Platform.Android || isLiquidGlassEnabled == TRUE
+                        // It is not drawn there at all, so glass must not choose the folding one: a narrow window
+                        // was left without any navigation.
+                        val useFoldingBar = getPlatform() == Platform.Android || (isLiquidGlassEnabled == TRUE && !isDesktopShell)
                         Column {
                             AnimatedVisibility(
-                                isShowMiniPlayer && !useFoldingBar && isLiquidGlassEnabled == DataStoreManager.FALSE,
+                                isShowMiniPlayer && !useFoldingBar,
                                 enter = fadeIn() + slideInHorizontally(),
                                 exit = fadeOut(),
                             ) {
@@ -756,216 +759,228 @@ fun App(
                             )
                         }
                     }
-                    Row(
-                        Modifier.fillMaxSize(),
-                    ) {
-                        // Everything left of Now Playing. On Desktop the capsule player sits on the centre of
-                        // this whole area, sidebar included, so it lives here rather than in the content panel,
-                        // which is both narrower than the capsule and clipped; and the area is what its glass
-                        // records, so the part over the sidebar refracts the sidebar instead of nothing.
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
+                    // Desktop: back and search in a bar over the whole window, Spotify style. Below it the
+                    // panels need no top inset of their own.
+                    val desktopTopBar = isDesktopShell && isTablet && !isInFullscreen
+                    Column(Modifier.fillMaxSize()) {
+                        if (desktopTopBar) {
+                            DesktopTopBar(
+                                navController = navController,
+                                // macOS draws its window buttons over this strip when the title bar is hidden.
+                                modifier = Modifier.padding(start = if (desktopPanelTop == 0.dp) 72.dp else 0.dp),
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().weight(1f),
                         ) {
-                            Row(
+                            // Everything left of Now Playing. On Desktop the capsule player sits on the centre of
+                            // this whole area, sidebar included, so it lives here rather than in the content panel,
+                            // which is both narrower than the capsule and clipped; and the area is what its glass
+                            // records, so the part over the sidebar refracts the sidebar instead of nothing.
+                            Box(
                                 Modifier
-                                    .fillMaxSize()
-                                    .then(
-                                        // The Desktop capsule player's glass refracts this. Off, the capsule
-                                        // draws flat and nothing reads the recording, so skip it.
-                                        if (isLiquidGlassEnabled == TRUE && isDesktopShell && isTablet && !isInFullscreen) {
-                                            Modifier.layerBackdrop(backdrop)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             ) {
-                                if (isTablet && !isInFullscreen) {
-                                    if (isDesktopShell) {
-                                        DesktopSidebar(
-                                            navController = navController,
-                                            containerColor = desktopPanel,
-                                            showAnalyticsTab = showAnalyticsTab,
-                                            showMixForYouTab = showMixForYouTab,
-                                            // No end padding: the content panel's own 8dp is the gap between the two.
-                                            modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
-                                            onPaneLayoutChanged = { viewModel.savePaneLayout() },
-                                        ) { klass ->
-                                            viewModel.reloadDestination(klass)
-                                        }
-                                    } else {
-                                        AppNavigationRail(
-                                            navController = navController,
-                                            showAnalyticsTab = showAnalyticsTab,
-                                            showMixForYouTab = showMixForYouTab,
-                                        ) { klass ->
-                                            viewModel.reloadDestination(klass)
-                                        }
-                                    }
-                                }
-                                // Desktop only: the content sits in its own rounded panel floating on a
-                                // pure black window, Spotify style, while the rail stays flat black
-                                // outside it. Phones keep one continuous surface — the inset only reads
-                                // as deliberate when there is a window frame around it.
-                                Box(
+                                Row(
                                     Modifier
                                         .fillMaxSize()
-                                        .weight(1f)
                                         .then(
-                                            if (isDesktopShell) {
-                                                Modifier
-                                                    .padding(start = 8.dp, top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(desktopPanel)
+                                            // The Desktop capsule player's glass refracts this. Off, the capsule
+                                            // draws flat and nothing reads the recording, so skip it.
+                                            if (isLiquidGlassEnabled == TRUE && isDesktopShell && isTablet && !isInFullscreen) {
+                                                Modifier.layerBackdrop(backdrop)
                                             } else {
                                                 Modifier
                                             },
                                         ),
                                 ) {
+                                    if (isTablet && !isInFullscreen) {
+                                        if (isDesktopShell) {
+                                            DesktopSidebar(
+                                                navController = navController,
+                                                containerColor = desktopPanel,
+                                                showAnalyticsTab = showAnalyticsTab,
+                                                showMixForYouTab = showMixForYouTab,
+                                                // No end padding: the content panel's own 8dp is the gap between the two.
+                                                modifier = Modifier.padding(start = 8.dp, top = if (desktopTopBar) 0.dp else desktopPanelTop, bottom = 8.dp),
+                                                onPaneLayoutChanged = { viewModel.savePaneLayout() },
+                                            ) { klass ->
+                                                viewModel.reloadDestination(klass)
+                                            }
+                                        } else {
+                                            AppNavigationRail(
+                                                navController = navController,
+                                                showAnalyticsTab = showAnalyticsTab,
+                                                showMixForYouTab = showMixForYouTab,
+                                            ) { klass ->
+                                                viewModel.reloadDestination(klass)
+                                            }
+                                        }
+                                    }
+                                    // Desktop only: the content sits in its own rounded panel floating on a
+                                    // pure black window, Spotify style, while the rail stays flat black
+                                    // outside it. Phones keep one continuous surface — the inset only reads
+                                    // as deliberate when there is a window frame around it.
                                     Box(
                                         Modifier
                                             .fillMaxSize()
+                                            .weight(1f)
                                             .then(
-                                                // Tablets record the capsule's source here; Desktop records it on
-                                                // the Row above, which takes in the sidebar as well.
-                                                if (isLiquidGlassEnabled == TRUE && !isDesktopShell && isTablet && !isInFullscreen) {
-                                                    Modifier.layerBackdrop(backdrop)
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ).hazeSource(hazeState),
-                                    ) {
-                                        CompositionLocalProvider(
-                                            LocalAppDialogOpen provides appDialogOpen,
-                                            LocalNowPlayingOpen provides isShowNowPlaylistScreen,
-                                            LocalUserStarted provides userStarted,
-                                            // Glass action sheets opened from these screens refract it.
-                                            LocalAppBackdrop provides backdrop,
-                                            LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
-                                        ) {
-                                            AppNavigationGraph(
-                                                innerPadding = innerPadding,
-                                                navController = navController,
-                                                hideNavBar = {
-                                                    isNavBarVisible = false
-                                                },
-                                                showNavBar = {
-                                                    isNavBarVisible = true
-                                                },
-                                                showNowPlayingSheet = {
-                                                    isShowNowPlaylistScreen = true
-                                                },
-                                                onScrolling = {
-                                                    isScrolledToTop = it
-                                                },
-                                            )
-                                        }
-                                    }
-                                    if (!isDesktopShell) {
-                                        tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
-                                    }
-                                }
-                            }
-                            if (isDesktopShell) {
-                                tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
-                            }
-                        }
-                        if (isTablet && isTabletLandscape && !isInFullscreen) {
-                            AnimatedVisibility(
-                                isShowNowPlaylistScreen,
-                                enter = expandHorizontally() + fadeIn(),
-                                exit = fadeOut() + shrinkHorizontally(),
-                            ) {
-                                Row(
-                                    Modifier
-                                        .fillMaxHeight()
-                                        // The width Now Playing has always had: `fillMaxWidth(0.35f)` of what the
-                                        // 80dp NavigationRail left in this Row. The rail and the sidebar now sit
-                                        // inside the weighted Box, so that share is taken by hand from the Row's
-                                        // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
-                                        // less, the spacer it no longer has, so the card keeps its exact size.
-                                        .layout { measurable, constraints ->
-                                            val share = PaneLayout.nowPlayingShare
-                                            val width =
-                                                (
-                                                    ((constraints.maxWidth - 80.dp.roundToPx()) * share).roundToInt() -
-                                                        if (isDesktopShell) 8.dp.roundToPx() else 0
-                                                ).coerceIn(0, constraints.maxWidth)
-                                            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                                            layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-                                        },
-                                ) {
-                                    // On Desktop the content panel's own 8dp end padding is already the gap,
-                                    // the same 8dp it keeps from the sidebar; a spacer here doubled it.
-                                    if (!isDesktopShell) Spacer(Modifier.width(8.dp))
-                                    Box(
-                                        Modifier
-                                            .padding(
-                                                innerPadding.copy(
-                                                    start = 0.dp,
-                                                    top = 0.dp,
-                                                    bottom = 0.dp,
-                                                ),
-                                            ).then(
-                                                // Matches the inset of the content panel so the two
-                                                // read as a pair of floating cards, not one panel
-                                                // with a seam down the middle.
                                                 if (isDesktopShell) {
-                                                    Modifier.padding(top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
-                                                } else {
                                                     Modifier
-                                                },
-                                            ).clip(
-                                                RoundedCornerShape(12.dp),
-                                            ).then(
-                                                if (isDesktopShell) {
-                                                    Modifier.background(desktopPanel)
+                                                        .padding(start = 8.dp, top = if (desktopTopBar) 0.dp else desktopPanelTop, end = 8.dp, bottom = 8.dp)
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(desktopPanel)
                                                 } else {
                                                     Modifier
                                                 },
                                             ),
                                     ) {
-                                        // The Desktop panel sits inside the Row the backdrop records, so the
-                                        // sheets it opens (song menu, comments, output) can be glass too.
-                                        // Elsewhere the panel is not in the recording and they stay flat.
-                                        val nowPlayingPanel: @Composable () -> Unit = {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .then(
+                                                    // Tablets record the capsule's source here; Desktop records it on
+                                                    // the Row above, which takes in the sidebar as well.
+                                                    if (isLiquidGlassEnabled == TRUE && !isDesktopShell && isTablet && !isInFullscreen) {
+                                                        Modifier.layerBackdrop(backdrop)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ).hazeSource(hazeState),
+                                        ) {
                                             CompositionLocalProvider(
-                                                LocalAppBackdrop provides if (isDesktopShell) backdrop else null,
+                                                LocalAppDialogOpen provides appDialogOpen,
+                                                LocalNowPlayingOpen provides isShowNowPlaylistScreen,
+                                                LocalUserStarted provides userStarted,
+                                                // Glass action sheets opened from these screens refract it.
+                                                LocalAppBackdrop provides backdrop,
                                                 LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
                                             ) {
-                                                NowPlayingScreenContent(
+                                                AppNavigationGraph(
+                                                    innerPadding = innerPadding,
                                                     navController = navController,
-                                                    sharedViewModel = viewModel,
-                                                    isExpanded = true,
-                                                    dismissIcon = SimpIcons.ArrowForwardIos,
-                                                ) {
-                                                    isShowNowPlaylistScreen = false
-                                                }
+                                                    hideNavBar = {
+                                                        isNavBarVisible = false
+                                                    },
+                                                    showNavBar = {
+                                                        isNavBarVisible = true
+                                                    },
+                                                    showNowPlayingSheet = {
+                                                        isShowNowPlaylistScreen = true
+                                                    },
+                                                    onScrolling = {
+                                                        isScrolledToTop = it
+                                                    },
+                                                )
                                             }
                                         }
-                                        ForceDarkContent { nowPlayingPanel() }
+                                        if (!isDesktopShell) {
+                                            tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
+                                        }
                                     }
                                 }
-                                val panes = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - 80.dp
-                                val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
-                                var pulled by remember { mutableFloatStateOf(PaneLayout.nowPlayingShare) }
-                                PaneDragHandle(
-                                    onDragStart = { pulled = PaneLayout.nowPlayingShare },
-                                    onDrag = { delta ->
-                                        pulled += towardsStart * (delta / panes)
-                                        PaneLayout.nowPlayingShare = PaneLayout.fitNowPlaying(pulled)
-                                    },
-                                    onDragEnd = { viewModel.savePaneLayout() },
-                                    onReset = {
-                                        PaneLayout.nowPlayingShare = PaneLayout.NOW_PLAYING_DEFAULT
-                                        viewModel.savePaneLayout()
-                                    },
-                                    // Centred on the gap: Desktop's is the content panel's, left of this
-                                    // panel; a tablet's is the spacer inside it.
-                                    modifier =
-                                        Modifier.offset(x = (if (isDesktopShell) (-4).dp else 4.dp) - PaneHandleTouchWidth / 2),
-                                )
+                                if (isDesktopShell) {
+                                    tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
+                                }
+                            }
+                            if (isTablet && isTabletLandscape && !isInFullscreen) {
+                                AnimatedVisibility(
+                                    isShowNowPlaylistScreen,
+                                    enter = expandHorizontally() + fadeIn(),
+                                    exit = fadeOut() + shrinkHorizontally(),
+                                ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxHeight()
+                                            // The width Now Playing has always had: `fillMaxWidth(0.35f)` of what the
+                                            // 80dp NavigationRail left in this Row. The rail and the sidebar now sit
+                                            // inside the weighted Box, so that share is taken by hand from the Row's
+                                            // own width; otherwise it would follow the sidebar. On Desktop it is 8dp
+                                            // less, the spacer it no longer has, so the card keeps its exact size.
+                                            .layout { measurable, constraints ->
+                                                val share = PaneLayout.nowPlayingShare
+                                                val width =
+                                                    (
+                                                        ((constraints.maxWidth - 80.dp.roundToPx()) * share).roundToInt() -
+                                                            if (isDesktopShell) 8.dp.roundToPx() else 0
+                                                    ).coerceIn(0, constraints.maxWidth)
+                                                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                                                layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+                                            },
+                                    ) {
+                                        // On Desktop the content panel's own 8dp end padding is already the gap,
+                                        // the same 8dp it keeps from the sidebar; a spacer here doubled it.
+                                        if (!isDesktopShell) Spacer(Modifier.width(8.dp))
+                                        Box(
+                                            Modifier
+                                                .padding(
+                                                    innerPadding.copy(
+                                                        start = 0.dp,
+                                                        top = 0.dp,
+                                                        bottom = 0.dp,
+                                                    ),
+                                                ).then(
+                                                    // Matches the inset of the content panel so the two
+                                                    // read as a pair of floating cards, not one panel
+                                                    // with a seam down the middle.
+                                                    if (isDesktopShell) {
+                                                        Modifier.padding(top = if (desktopTopBar) 0.dp else desktopPanelTop, end = 8.dp, bottom = 8.dp)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ).clip(
+                                                    RoundedCornerShape(12.dp),
+                                                ).then(
+                                                    if (isDesktopShell) {
+                                                        Modifier.background(desktopPanel)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
+                                        ) {
+                                            // The Desktop panel sits inside the Row the backdrop records, so the
+                                            // sheets it opens (song menu, comments, output) can be glass too.
+                                            // Elsewhere the panel is not in the recording and they stay flat.
+                                            val nowPlayingPanel: @Composable () -> Unit = {
+                                                CompositionLocalProvider(
+                                                    LocalAppBackdrop provides if (isDesktopShell) backdrop else null,
+                                                    LocalAppWindowHeight provides LocalWindowInfo.current.containerSize.height,
+                                                ) {
+                                                    NowPlayingScreenContent(
+                                                        navController = navController,
+                                                        sharedViewModel = viewModel,
+                                                        isExpanded = true,
+                                                        dismissIcon = SimpIcons.ArrowForwardIos,
+                                                    ) {
+                                                        isShowNowPlaylistScreen = false
+                                                    }
+                                                }
+                                            }
+                                            ForceDarkContent { nowPlayingPanel() }
+                                        }
+                                    }
+                                    val panes = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } - 80.dp
+                                    val towardsStart = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+                                    var pulled by remember { mutableFloatStateOf(PaneLayout.nowPlayingShare) }
+                                    PaneDragHandle(
+                                        onDragStart = { pulled = PaneLayout.nowPlayingShare },
+                                        onDrag = { delta ->
+                                            pulled += towardsStart * (delta / panes)
+                                            PaneLayout.nowPlayingShare = PaneLayout.fitNowPlaying(pulled)
+                                        },
+                                        onDragEnd = { viewModel.savePaneLayout() },
+                                        onReset = {
+                                            PaneLayout.nowPlayingShare = PaneLayout.NOW_PLAYING_DEFAULT
+                                            viewModel.savePaneLayout()
+                                        },
+                                        // Centred on the gap: Desktop's is the content panel's, left of this
+                                        // panel; a tablet's is the spacer inside it.
+                                        modifier =
+                                            Modifier.offset(x = (if (isDesktopShell) (-4).dp else 4.dp) - PaneHandleTouchWidth / 2),
+                                    )
+                                }
                             }
                         }
                     }

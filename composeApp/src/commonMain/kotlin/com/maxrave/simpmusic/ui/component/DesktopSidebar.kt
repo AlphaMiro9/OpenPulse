@@ -101,6 +101,7 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.icon.TrendingUp
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
+import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.screen.home.chipStripEdgeFades
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
@@ -142,7 +143,7 @@ import kotlin.reflect.KClass
 private val SidebarCollapsedWidth = 72.dp
 
 /**
- * The Desktop sidebar, Spotify style: a second rounded panel beside the content panel. Navigation
+ * The Desktop sidebar, Spotify style (search lives in [DesktopTopBar]): a second rounded panel beside the content panel. Navigation
  * sits on top, then "Your library", whose header opens the Library tab (so Library leaves the
  * navigation), with the pinned collections and everything else the user keeps below it. It folds to
  * a 72dp strip of icons and artwork when its edge is dragged in, and remembers how it was left.
@@ -163,10 +164,10 @@ fun DesktopSidebar(
     val navScreens =
         listOfNotNull(
             BottomNavScreen.Home,
+            BottomNavScreen.Music,
             BottomNavScreen.Videos,
             BottomNavScreen.MixForYou.takeIf { showMixForYouTab },
             BottomNavScreen.Analytics.takeIf { showAnalyticsTab },
-            BottomNavScreen.Search,
         )
     var selectedIndex by rememberSaveable { mutableIntStateOf(BottomNavScreen.Home.ordinal) }
     // A tab can disappear under the user (tracking turned off, YouTube session ended); fall back to
@@ -176,6 +177,18 @@ fun DesktopSidebar(
             (!showMixForYouTab && selectedIndex == BottomNavScreen.MixForYou.ordinal)
         ) {
             selectedIndex = BottomNavScreen.Home.ordinal
+        }
+    }
+    // The highlight follows the page, so going back or searching from the top bar moves it too. Search
+    // is no tab here and highlights nothing; a page opened from a tab keeps that tab's highlight.
+    LaunchedEffect(currentBackStackEntry) {
+        val destination = currentBackStackEntry?.destination ?: return@LaunchedEffect
+        if (destination.hasRoute(SearchDestination::class)) {
+            selectedIndex = -1
+        } else {
+            (navScreens + BottomNavScreen.Library)
+                .find { destination.hasRoute(it.destination::class) }
+                ?.let { selectedIndex = it.ordinal }
         }
     }
     val selectTab: (BottomNavScreen) -> Unit = { screen ->

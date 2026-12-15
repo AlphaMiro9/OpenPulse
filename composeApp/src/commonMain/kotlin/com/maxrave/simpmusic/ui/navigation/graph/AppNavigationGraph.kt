@@ -22,6 +22,7 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
@@ -86,6 +87,14 @@ fun AppNavigationGraph(
     ) {
         // Bottom bar destinations
         screen<HomeDestination> {
+            HomeScreen(
+                onScrolling = onScrolling,
+                navController = navController,
+                // Desktop's "Start" mixes in videos; the music home alone is MusicDestination.
+                withVideos = getPlatform() == Platform.Desktop,
+            )
+        }
+        screen<MusicDestination> {
             HomeScreen(
                 onScrolling = onScrolling,
                 navController = navController,

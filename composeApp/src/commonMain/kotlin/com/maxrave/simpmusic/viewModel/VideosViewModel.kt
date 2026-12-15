@@ -18,6 +18,8 @@ import com.maxrave.domain.repository.VideoRepository
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +57,9 @@ data class ChannelState(
  * private watch history. Playback goes through the shared player, so videos get the same
  * queue, background play, SponsorBlock and fullscreen player as music.
  */
+/** How many videos each trending list gives the "Start" page. */
+private const val START_TRENDING_PER_LIST = 8
+
 class VideosViewModel(
     private val videoRepository: VideoRepository,
     private val dataStoreManager: DataStoreManager,
@@ -109,6 +114,34 @@ class VideosViewModel(
     private var searchJob: Job? = null
 
     private var feedLoaded = false
+
+    private val _startTrending = MutableStateFlow<List<PulseVideo>>(emptyList())
+
+    /** Trending videos for the Desktop "Start" page, apart from [explore] so its tab keeps its own. */
+    val startTrending: StateFlow<List<PulseVideo>> = _startTrending.asStateFlow()
+
+    private var startLoaded = false
+
+    /** Loads what the "Start" page shows of videos: the feed, and the trending videos. */
+    fun ensureStart() {
+        ensureFeed()
+        if (startLoaded) return
+        startLoaded = true
+        viewModelScope.launch {
+            // YouTube leaves some of these lists empty at times (music and movies, for one), so the row
+            // takes turns through whichever have something.
+            val lists =
+                listOf(PulseExplore.MUSIC, PulseExplore.GAMING, PulseExplore.PODCASTS, PulseExplore.MOVIES)
+                    .map { kind -> async { videoRepository.explore(kind).getOrDefault(emptyList()).filterNot { it.isLive } } }
+                    .awaitAll()
+            _startTrending.value =
+                (0 until START_TRENDING_PER_LIST)
+                    .flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
+                    .distinctBy { it.id }
+            // Nothing at all: the next visit tries again.
+            if (_startTrending.value.isEmpty()) startLoaded = false
+        }
+    }
 
     /** Loads the feed the first time the video home is shown. */
     fun ensureFeed() {

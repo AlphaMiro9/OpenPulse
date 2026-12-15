@@ -56,12 +56,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -126,6 +128,7 @@ import com.maxrave.simpmusic.ui.component.PlaylistFullWidthItems
 import com.maxrave.simpmusic.ui.component.ShimmerSearchItem
 import com.maxrave.simpmusic.ui.component.SimpMusicChartButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
+import com.maxrave.simpmusic.ui.component.TopSearch
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
@@ -197,13 +200,18 @@ fun SearchScreen(
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
 
     var searchUIType by rememberSaveable { mutableStateOf(SearchUIType.EMPTY) }
-    var searchText by rememberSaveable { mutableStateOf("") }
+    // On Desktop the field sits in the window's top bar, so its text and focus live outside this page.
+    val inTopBar by TopSearch.shown
+    val ownText = rememberSaveable { mutableStateOf("") }
+    var searchText by if (inTopBar) TopSearch.text else ownText
     var isSearchSubmitted by rememberSaveable { mutableStateOf(false) }
     var isExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val focusRequester = remember { FocusRequester() }
+    val ownFocusRequester = remember { FocusRequester() }
+    val focusRequester = if (inTopBar) TopSearch.focusRequester else ownFocusRequester
 
-    var isFocused by rememberSaveable { mutableStateOf(false) }
+    val ownFocused = rememberSaveable { mutableStateOf(false) }
+    var isFocused by if (inTopBar) TopSearch.focused else ownFocused
 
     val isSearchPanelVisible =
         searchUIType == SearchUIType.SEARCH_HISTORY || searchUIType == SearchUIType.SEARCH_SUGGESTIONS
@@ -345,6 +353,40 @@ fun SearchScreen(
                 }
                 sharedViewModel.reloadDestinationDone()
             }
+        }
+    }
+
+    val submitSearch: (String) -> Unit = { query ->
+        // A pasted YouTube link is a destination, not a query. Translating it into
+        // the app's own deep link hands it to the same intent flow that handles
+        // shared links, so it plays or opens straight away instead of being
+        // searched for as text. Anything else falls through to a normal search.
+        val deepLink = query.toAppDeepLinkOrNull()
+        if (deepLink != null) {
+            focusManager.clearFocus()
+            sharedViewModel.setIntent(GenericIntent(data = deepLink))
+        } else if (query.isNotEmpty()) {
+            isSearchSubmitted = true
+            focusManager.clearFocus()
+            searchViewModel.insertSearchHistory(query)
+            when (searchScreenState.searchType) {
+                SearchType.ALL -> searchViewModel.searchAll(query)
+                SearchType.SONGS -> searchViewModel.searchSongs(query)
+                SearchType.VIDEOS -> searchViewModel.searchVideos(query)
+                SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
+                SearchType.ARTISTS -> searchViewModel.searchArtists(query)
+                SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
+                SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(query)
+                SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
+            }
+        }
+    }
+    if (inTopBar) {
+        val currentSubmit by rememberUpdatedState(submitSearch)
+        DisposableEffect(Unit) {
+            val submit: (String) -> Unit = { currentSubmit(it) }
+            TopSearch.submit = submit
+            onDispose { if (TopSearch.submit === submit) TopSearch.submit = null }
         }
     }
 
@@ -1084,136 +1126,114 @@ fun SearchScreen(
             )
         }
         // Search Bar with Animated Placeholder
-        SearchBar(
-            inputField = {
-                SearchBarDefaults.InputField(
-                    query = searchText,
-                    onQueryChange = { newText ->
-                        searchText = newText
-                    },
-                    onSearch = { query ->
-                        // A pasted YouTube link is a destination, not a query. Translating it into
-                        // the app's own deep link hands it to the same intent flow that handles
-                        // shared links, so it plays or opens straight away instead of being
-                        // searched for as text. Anything else falls through to a normal search.
-                        val deepLink = query.toAppDeepLinkOrNull()
-                        if (deepLink != null) {
-                            focusManager.clearFocus()
-                            sharedViewModel.setIntent(GenericIntent(data = deepLink))
-                        } else if (query.isNotEmpty()) {
-                            isSearchSubmitted = true
-                            focusManager.clearFocus()
-                            searchViewModel.insertSearchHistory(query)
-                            when (searchScreenState.searchType) {
-                                SearchType.ALL -> searchViewModel.searchAll(query)
-                                SearchType.SONGS -> searchViewModel.searchSongs(query)
-                                SearchType.VIDEOS -> searchViewModel.searchVideos(query)
-                                SearchType.ALBUMS -> searchViewModel.searchAlbums(query)
-                                SearchType.ARTISTS -> searchViewModel.searchArtists(query)
-                                SearchType.PLAYLISTS -> searchViewModel.searchPlaylists(query)
-                                SearchType.FEATURED_PLAYLISTS -> searchViewModel.searchFeaturedPlaylist(query)
-                                SearchType.PODCASTS -> searchViewModel.searchPodcast(query)
-                            }
-                        }
-                    },
-                    expanded = false,
-                    onExpandedChange = {},
-                    enabled = true,
-                    placeholder = {
-                        // Animated placeholder text
-                        AnimatedContent(
-                            targetState = currentPlaceholderIndex,
-                            transitionSpec = {
-                                (
-                                    fadeIn(animationSpec = tween(500)) +
-                                        slideInVertically { height -> height }
-                                ).togetherWith(
-                                    fadeOut(animationSpec = tween(500)) +
-                                        slideOutVertically { height -> -height },
+        if (!inTopBar) {
+            SearchBar(
+                inputField = {
+                    SearchBarDefaults.InputField(
+                        query = searchText,
+                        onQueryChange = { newText ->
+                            searchText = newText
+                        },
+                        onSearch = submitSearch,
+                        expanded = false,
+                        onExpandedChange = {},
+                        enabled = true,
+                        placeholder = {
+                            // Animated placeholder text
+                            AnimatedContent(
+                                targetState = currentPlaceholderIndex,
+                                transitionSpec = {
+                                    (
+                                        fadeIn(animationSpec = tween(500)) +
+                                            slideInVertically { height -> height }
+                                    ).togetherWith(
+                                        fadeOut(animationSpec = tween(500)) +
+                                            slideOutVertically { height -> -height },
+                                    )
+                                },
+                                label = "placeholder_animation",
+                            ) { index ->
+                                Text(
+                                    text = placeholderTexts[index],
+                                    style = typo().labelMedium,
                                 )
-                            },
-                            label = "placeholder_animation",
-                        ) { index ->
-                            Text(
-                                text = placeholderTexts[index],
-                                style = typo().labelMedium,
-                            )
-                        }
-                    },
-                    leadingIcon = {
-                        Crossfade(
-                            targetState = isSearchPanelVisible,
-                            modifier = Modifier.size(48.dp),
-                            animationSpec = tween(200),
-                            label = "search_back_icon",
-                        ) { showBack ->
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (showBack) {
-                                    IconButton(
-                                        onClick = dismissSearchPanel,
-                                        enabled = isSearchPanelVisible,
-                                    ) {
+                            }
+                        },
+                        leadingIcon = {
+                            Crossfade(
+                                targetState = isSearchPanelVisible,
+                                modifier = Modifier.size(48.dp),
+                                animationSpec = tween(200),
+                                label = "search_back_icon",
+                            ) { showBack ->
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (showBack) {
+                                        IconButton(
+                                            onClick = dismissSearchPanel,
+                                            enabled = isSearchPanelVisible,
+                                        ) {
+                                            Icon(
+                                                imageVector = SimpIcons.ArrowBackIosNew,
+                                                contentDescription = stringResource(Res.string.op_back),
+                                            )
+                                        }
+                                    } else {
                                         Icon(
-                                            imageVector = SimpIcons.ArrowBackIosNew,
-                                            contentDescription = stringResource(Res.string.op_back),
+                                            imageVector = SimpIcons.Search,
+                                            contentDescription = stringResource(Res.string.search),
                                         )
                                     }
-                                } else {
+                                }
+                            }
+                        },
+                        trailingIcon = {
+                            // X button only shows when there's text
+                            if (searchText.isNotEmpty()) {
+                                IconButton(
+                                    modifier = Modifier.clip(CircleShape),
+                                    onClick = {
+                                        searchText = ""
+                                        isSearchSubmitted = false
+                                    },
+                                ) {
                                     Icon(
-                                        imageVector = SimpIcons.Search,
-                                        contentDescription = stringResource(Res.string.search),
+                                        imageVector = SimpIcons.Close,
+                                        contentDescription = "Clear search",
+                                    )
+                                }
+                            } else if (getPlatform() == Platform.Android) {
+                                // An empty field offers song recognition instead (Android only).
+                                IconButton(
+                                    modifier = Modifier.clip(CircleShape),
+                                    onClick = { showRecognition = true },
+                                ) {
+                                    Icon(
+                                        imageVector = SimpIcons.GraphicEq,
+                                        contentDescription = stringResource(Res.string.recognize_song),
                                     )
                                 }
                             }
-                        }
-                    },
-                    trailingIcon = {
-                        // X button only shows when there's text
-                        if (searchText.isNotEmpty()) {
-                            IconButton(
-                                modifier = Modifier.clip(CircleShape),
-                                onClick = {
-                                    searchText = ""
-                                    isSearchSubmitted = false
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.Close,
-                                    contentDescription = "Clear search",
-                                )
-                            }
-                        } else if (getPlatform() == Platform.Android) {
-                            // An empty field offers song recognition instead (Android only).
-                            IconButton(
-                                modifier = Modifier.clip(CircleShape),
-                                onClick = { showRecognition = true },
-                            ) {
-                                Icon(
-                                    imageVector = SimpIcons.GraphicEq,
-                                    contentDescription = stringResource(Res.string.recognize_song),
-                                )
-                            }
-                        }
-                    },
-                )
-            },
-            expanded = false,
-            onExpandedChange = {},
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .onFocusChanged {
-                        isFocused = it.isFocused
-                    }.padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(8.dp),
-            // See the note on SongSelectionTopAppBar above — the Column owns the status-bar inset.
-            windowInsets = WindowInsets(0),
-            content = {},
-        )
+                        },
+                    )
+                },
+                expanded = false,
+                onExpandedChange = {},
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onFocusChanged {
+                            isFocused = it.isFocused
+                        }.padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(8.dp),
+                // See the note on SongSelectionTopAppBar above — the Column owns the status-bar inset.
+                windowInsets = WindowInsets(0),
+                content = {},
+            )
+        }
                 // Filter chips ride along inside the blurred block instead of sitting in the
                 // results branch. That way searchBarHeight covers them too, results scroll
                 // underneath the whole thing, and the glass has something to blur.

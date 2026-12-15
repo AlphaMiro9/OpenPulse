@@ -139,4 +139,9 @@
     <string name="op_day_of_month">%1$s</string>
     <string name="op_date_time">%1$s %2$s %3$s, %4$s</string>
     <string name="op_update_now">Update now</string>
+    <string name="op_music_tab">Music</string>
+    <string name="op_start_subscriptions">New from your subscriptions</string>
+    <string name="op_start_trending">Trending videos</string>
+    <string name="op_start_recently_watched">Recently watched</string>
+    <string name="op_top_search_hint">What do you want to play?</string>
 </resources>

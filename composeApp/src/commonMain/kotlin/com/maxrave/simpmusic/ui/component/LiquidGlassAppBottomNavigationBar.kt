@@ -10,11 +10,13 @@ import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.icon.AutoGraph
 import com.maxrave.simpmusic.ui.icon.Home
 import com.maxrave.simpmusic.ui.icon.LibraryMusic
+import com.maxrave.simpmusic.ui.icon.MusicNote
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Sensors
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.MixForYouDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
@@ -25,6 +27,7 @@ import simpmusic.composeapp.generated.resources.analytics
 import simpmusic.composeapp.generated.resources.home
 import simpmusic.composeapp.generated.resources.library
 import simpmusic.composeapp.generated.resources.mix
+import simpmusic.composeapp.generated.resources.op_music_tab
 import simpmusic.composeapp.generated.resources.search
 import kotlin.reflect.KClass
 
@@ -80,6 +83,19 @@ sealed class BottomNavScreen(
         icon = {
             Icon(
                 imageVector = SimpIcons.LibraryMusic,
+                contentDescription = null,
+            )
+        },
+    )
+
+    // OpenPulse, Desktop: the music home on its own, beside "Start" with music and videos together.
+    data object Music : BottomNavScreen(
+        ordinal = 6,
+        destination = MusicDestination,
+        title = Res.string.op_music_tab,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.MusicNote,
                 contentDescription = null,
             )
         },

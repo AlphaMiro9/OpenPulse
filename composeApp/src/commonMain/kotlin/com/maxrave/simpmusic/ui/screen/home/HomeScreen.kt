@@ -164,6 +164,7 @@ import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MoodDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.NotificationDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
@@ -278,6 +279,8 @@ fun HomeScreen(
     sharedViewModel: SharedViewModel =
         koinInject(),
     navController: NavController,
+    // Desktop "Start": the music shelves with rows of videos after the first one.
+    withVideos: Boolean = false,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val scrollState = rememberLazyListState()
@@ -432,7 +435,7 @@ fun HomeScreen(
         Logger.w("HomeScreen", "onRefresh")
     }
     LaunchedEffect(key1 = reloadDestination) {
-        if (reloadDestination == HomeDestination::class) {
+        if (reloadDestination == HomeDestination::class || reloadDestination == MusicDestination::class) {
             if (scrollState.firstVisibleItemIndex > 1) {
                 Logger.w("HomeScreen", "scrollState.firstVisibleItemIndex: ${scrollState.firstVisibleItemIndex}")
                 scrollState.animateScrollToItem(0)
@@ -919,6 +922,9 @@ fun HomeScreen(
                                             navController = navController,
                                             data = item,
                                         )
+                                    }
+                                    if (withVideos && index == 0) {
+                                        StartVideoShelves(navController = navController)
                                     }
                                 }
                             }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- From Android 12 xml/data_extraction_rules.xml excludes everything, so a backup saves
+         nothing and only stops the app, and the music with it, every few days. -->
+    <bool name="allow_backup">false</bool>
+</resources>

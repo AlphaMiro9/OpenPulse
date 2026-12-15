@@ -167,7 +167,6 @@
     <string name="mime_type">Mime 유형</string>
     <string name="bitrate">비트 전송률</string>
     <string name="warning">주의</string>
-    <string name="change_language_warning">언어를 바꾸면 앱이 닫힙니다. 정말 진행하시겠습니까?</string>
     <string name="this_link_is_not_supported">링크를 지원하지 않습니다</string>
     <string name="added_to_playlist">재생목록에 추가 완료</string>
     <string name="description">설명</string>

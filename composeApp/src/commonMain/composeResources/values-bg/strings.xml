@@ -163,7 +163,6 @@
     <string name="mime_type">Mime тип</string>
     <string name="bitrate">Побитова скорост</string>
     <string name="warning">Предупреждение</string>
-    <string name="change_language_warning">Промяната на езика ще затвори приложението. Сигурни ли сте?</string>
     <string name="this_link_is_not_supported">Връзката не се поддържа</string>
     <string name="added_to_playlist">Добавено към плейлист</string>
     <string name="description">Описание</string>

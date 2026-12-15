@@ -156,7 +156,6 @@
     <string name="mime_type">Mime Növü</string>
     <string name="bitrate">Bit sürəti</string>
     <string name="warning">Xəbərdarlıq</string>
-    <string name="change_language_warning">Dilin dəyişdirilməsi tətbiqinizi bağlayacaq. Əminsiz?</string>
     <string name="this_link_is_not_supported">Bu link dəstəklənmir</string>
     <string name="added_to_playlist">Pleylistə əlavə edildi</string>
     <string name="description">Açıqlama</string>

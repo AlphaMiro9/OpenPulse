@@ -6,7 +6,9 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -50,6 +52,7 @@ import simpmusic.composeapp.generated.resources.weekday_sunday
 import simpmusic.composeapp.generated.resources.weekday_thursday
 import simpmusic.composeapp.generated.resources.weekday_tuesday
 import simpmusic.composeapp.generated.resources.weekday_wednesday
+import kotlin.time.Instant
 
 /**
  * A listening total in units a person reads, rather than the raw second count.
@@ -148,6 +151,11 @@ fun formatDateTime(value: LocalDateTime): String =
         value.year.toString(),
         "${value.hour.toString().padStart(2, '0')}:${value.minute.toString().padStart(2, '0')}",
     )
+
+/** [formatDateTime] for a moment in epoch milliseconds, in the device's time zone. */
+@Composable
+fun formatEpochMillis(value: Long): String =
+    formatDateTime(Instant.fromEpochMilliseconds(value).toLocalDateTime(TimeZone.currentSystemDefault()))
 
 /** `Sunday` — the listening receipt spells its date out the way a till prints one. */
 @Composable

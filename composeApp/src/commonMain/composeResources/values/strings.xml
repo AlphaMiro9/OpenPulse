@@ -195,7 +195,6 @@
     <string name="mime_type">MIME type</string>
     <string name="bitrate">Bitrate</string>
     <string name="warning">Warning</string>
-    <string name="change_language_warning">Changing the language closes the app. Do you want to continue?</string>
     <string name="this_link_is_not_supported">This link is not supported</string>
     <string name="added_to_playlist">Added to playlist</string>
     <string name="description">Description</string>

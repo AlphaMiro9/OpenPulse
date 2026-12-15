@@ -165,8 +165,6 @@
     <string name="mime_type">نوع MIME</string>
     <string name="bitrate">نرخ بیت</string>
     <string name="warning">هشدار</string>
-    <string name="change_language_warning">تغییر زبان باعث بسته شدن برنامه شما می‌شود. آیا مطمئن
-    هستید؟</string>
     <string name="this_link_is_not_supported">این پیوند پشتیبانی نمی‌شود</string>
     <string name="added_to_playlist">به فهرست پخش افزوده شد</string>
     <string name="description">توضیحات</string>

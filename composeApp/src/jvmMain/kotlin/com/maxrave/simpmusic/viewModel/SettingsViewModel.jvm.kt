@@ -8,6 +8,7 @@ import com.maxrave.data.io.getHomeFolderPath
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.DesktopLocale
 import com.maxrave.simpmusic.extension.zipOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -139,7 +140,7 @@ internal fun resolveDesktopLocale(
 }
 
 actual fun changeLanguageNative(code: String) {
-    Locale.setDefault(resolveDesktopLocale(code))
+    DesktopLocale.set(resolveDesktopLocale(code))
 }
 actual suspend fun writePickedFile(
     uri: Uri,

@@ -195,7 +195,6 @@
     <string name="mime_type">Mime тип</string>
     <string name="bitrate">Битрейт</string>
     <string name="warning">Внимание</string>
-    <string name="change_language_warning">Изменение языка закроет ваше приложение. Вы уверены?</string>
     <string name="this_link_is_not_supported">Данная ссылка не поддерживается</string>
     <string name="added_to_playlist">Добавлено в плейлист</string>
     <string name="description">Описание</string>

@@ -138,13 +138,13 @@ object DesktopFrameGovernor : InfiniteAnimationPolicy {
     }
 }
 
-/** `application`, with every window it opens paced by [DesktopFrameGovernor]. */
+/** `application`, with every window it opens paced by [DesktopFrameGovernor] and following [DesktopLocale]. */
 fun governedApplication(content: @Composable ApplicationScope.() -> Unit) {
     DesktopFrameGovernor.install()
     // `Window` builds its ComposeWindow from the coroutine context of the composition around it, which
     // is this one: the policy reaches every window's animations without touching the windows.
     runBlocking(DesktopFrameGovernor) {
-        awaitApplication(content = content)
+        awaitApplication { DesktopLocale.Provide { content() } }
     }
     exitProcess(0)
 }

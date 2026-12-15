@@ -167,7 +167,6 @@
     <string name="mime_type">Tipus de mímica</string>
     <string name="bitrate">Taxa de bits</string>
     <string name="warning">Advertència</string>
-    <string name="change_language_warning">Si canvies d'idioma, es tancarà l'aplicació. N'estàs segur?</string>
     <string name="this_link_is_not_supported">Aquest enllaç no és compatible</string>
     <string name="added_to_playlist">Afegit a la llista de reproducció</string>
     <string name="description">Descripció</string>

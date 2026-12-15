@@ -189,7 +189,6 @@
     <string name="mime_type">Mime Type</string>
     <string name="bitrate">Bitrate</string>
     <string name="warning">Cảnh báo</string>
-    <string name="change_language_warning">Thay đổi ngôn ngữ sẽ làm ứng dụng đóng. Bạn có chắc chắn?</string>
     <string name="this_link_is_not_supported">Đường dẫn này không được hỗ trợ</string>
     <string name="added_to_playlist">Đã thêm vào danh sách phát</string>
     <string name="description">Mô tả</string>

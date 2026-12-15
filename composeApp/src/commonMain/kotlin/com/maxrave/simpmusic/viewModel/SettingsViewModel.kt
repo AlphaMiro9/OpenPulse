@@ -1542,10 +1542,12 @@ class SettingsViewModel(
 
     fun changeLanguage(code: String) {
         viewModelScope.launch {
-            dataStoreManager.putString(SELECTED_LANGUAGE, code)
             Logger.w("SettingsViewModel", "changeLanguage: $code")
-            getLanguage()
+            // Before saving: Home reloads as soon as the stored language changes and labels its
+            // items in the language that is active at that moment.
             changeLanguageNative(code)
+            dataStoreManager.putString(SELECTED_LANGUAGE, code)
+            getLanguage()
         }
     }
 

@@ -189,7 +189,6 @@
     <string name="mime_type">MIME 種別</string>
     <string name="bitrate">ビットレート</string>
     <string name="warning">警告</string>
-    <string name="change_language_warning">言語を変更するとアプリを閉じます。よろしいですか？</string>
     <string name="this_link_is_not_supported">このリンクには対応していません</string>
     <string name="added_to_playlist">再生リストに追加しました</string>
     <string name="description">説明</string>

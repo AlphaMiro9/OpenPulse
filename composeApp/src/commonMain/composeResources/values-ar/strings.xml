@@ -158,7 +158,6 @@
     <string name="mime_type">نوع تنسيق الملف</string>
     <string name="bitrate">معدل النقل</string>
     <string name="warning">تحذير</string>
-    <string name="change_language_warning">تغيير اللغة سيغلق تطبيقك. هل أنت متأكد؟</string>
     <string name="this_link_is_not_supported">هذا الرابط غير مدعوم</string>
     <string name="added_to_playlist">تمت الإضافة إلى قائمة التشغيل</string>
     <string name="description">الوصف</string>

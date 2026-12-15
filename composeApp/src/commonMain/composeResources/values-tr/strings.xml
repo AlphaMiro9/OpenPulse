@@ -165,7 +165,6 @@
     <string name="mime_type">Mime türü</string>
     <string name="bitrate">Bit hızı</string>
     <string name="warning">Uyarı</string>
-    <string name="change_language_warning">Dili değiştirmek uygulamayı kapatacaktır. Emin misin?</string>
     <string name="this_link_is_not_supported">Bu bağlantı desteklenmiyor</string>
     <string name="added_to_playlist">Oynatma listesine eklendi</string>
     <string name="description">Açıklama</string>

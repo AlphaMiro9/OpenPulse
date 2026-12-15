@@ -229,6 +229,7 @@ import simpmusic.composeapp.generated.resources.ai_model_list_unavailable
 import simpmusic.composeapp.generated.resources.ai_model_id
 import com.maxrave.simpmusic.viewModel.AiModelsState
 import com.maxrave.simpmusic.ui.icon.Search
+import com.maxrave.simpmusic.ui.screen.home.analytics.formatEpochMillis
 import androidx.compose.ui.text.style.TextOverflow
 import simpmusic.composeapp.generated.resources.ai_model_id_required
 import simpmusic.composeapp.generated.resources.ai_provider
@@ -266,7 +267,6 @@ import simpmusic.composeapp.generated.resources.animated_artwork_info
 import simpmusic.composeapp.generated.resources.canvas_info
 import simpmusic.composeapp.generated.resources.categories_sponsor_block
 import simpmusic.composeapp.generated.resources.change
-import simpmusic.composeapp.generated.resources.change_language_warning
 import simpmusic.composeapp.generated.resources.check_for_update
 import simpmusic.composeapp.generated.resources.checking
 import simpmusic.composeapp.generated.resources.clear
@@ -525,9 +525,6 @@ import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
 import simpmusic.composeapp.generated.resources.youtube_transcript
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -702,24 +699,16 @@ fun SettingScreen(
     val hazeState =
         rememberHazeState()
 
-    val checkForUpdateSubtitle by remember {
-        derivedStateOf {
-            if (isCheckingUpdate) {
-                return@derivedStateOf runBlocking { getString(Res.string.checking) }
-            } else {
-                val lastCheckLong = lastCheckUpdate?.toLong() ?: 0L
-                return@derivedStateOf runBlocking {
-                    getString(
-                        Res.string.last_checked_at,
-                        DateTimeFormatter
-                            .ofPattern("yyyy-MM-dd HH:mm:ss")
-                            .withZone(ZoneId.systemDefault())
-                            .format(Instant.ofEpochMilli(lastCheckLong)),
-                    )
-                }
-            }
+    val checkForUpdateSubtitle =
+        if (isCheckingUpdate) {
+            stringResource(Res.string.checking)
+        } else {
+            val lastCheck = lastCheckUpdate?.toLongOrNull() ?: 0L
+            stringResource(
+                Res.string.last_checked_at,
+                if (lastCheck == 0L) stringResource(Res.string.never) else formatEpochMillis(lastCheck),
+            )
         }
-    }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
         mutableStateOf(false)
@@ -1217,19 +1206,8 @@ fun SettingScreen(
                                     confirm =
                                         runBlocking { getString(Res.string.change) } to { state ->
                                             val code = SUPPORTED_LANGUAGE.getCodeFromLanguage(state.selectOne?.getSelected() ?: "English")
-                                            viewModel.setBasicAlertData(
-                                                SettingBasicAlertState(
-                                                    title = runBlocking { getString(Res.string.warning) },
-                                                    message = runBlocking { getString(Res.string.change_language_warning) },
-                                                    confirm =
-                                                        runBlocking { getString(Res.string.change) } to {
-                                                            sharedViewModel.activityRecreate()
-                                                            viewModel.setBasicAlertData(null)
-                                                            viewModel.changeLanguage(code)
-                                                        },
-                                                    dismiss = runBlocking { getString(Res.string.cancel) },
-                                                ),
-                                            )
+                                            sharedViewModel.activityRecreate()
+                                            viewModel.changeLanguage(code)
                                         },
                                     dismiss = runBlocking { getString(Res.string.cancel) },
                                 ),
@@ -2943,10 +2921,7 @@ fun SettingScreen(
                                         if (autoBackupLastTime == 0L) {
                                             stringResource(Res.string.never)
                                         } else {
-                                            DateTimeFormatter
-                                                .ofPattern("yyyy-MM-dd HH:mm:ss")
-                                                .withZone(ZoneId.systemDefault())
-                                                .format(Instant.ofEpochMilli(autoBackupLastTime))
+                                            formatEpochMillis(autoBackupLastTime)
                                         },
                                 )
                             }

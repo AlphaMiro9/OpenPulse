@@ -170,7 +170,6 @@
     <string name="mime_type">माइम टाइप</string>
     <string name="bitrate">बिटरेट</string>
     <string name="warning">चेतावनी</string>
-    <string name="change_language_warning">भाषा बदलने से ऐप बंद हो जाएगा। क्या आप सुनिश्चित हैं?</string>
     <string name="this_link_is_not_supported">यह लिंक समर्थित नहीं है</string>
     <string name="added_to_playlist">प्लेलिस्ट में जोड़ा गया</string>
     <string name="description">विवरण</string>

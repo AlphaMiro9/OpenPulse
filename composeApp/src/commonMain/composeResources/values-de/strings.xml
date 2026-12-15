@@ -304,7 +304,7 @@
     <string name="credit_app">OpenPulse vereint Musik und Videos in einer App – ohne Werbung, ohne Tracking und ohne Konto.</string>
     <string name="issue_tracker">Issue-Tracker</string>
     <string name="featured_playlists">Empfohlene Playlists</string>
-    <string name="featured_inArtist">Vertreten auf</string>
+    <string name="featured_inArtist">Zu hören in</string>
     <string name="audio_quality">Audioqualität</string>
     <string name="play_video_for_video_track_instead_of_audio_only">Bei Videos das Video statt nur den Ton abspielen</string>
     <string name="such_as_music_video_lyrics_video_podcasts_and_more">Zum Beispiel Musikvideos, Lyric-Videos, Podcasts und mehr</string>
@@ -495,7 +495,7 @@
     <string name="lyrics_provider_lrc">Songtexte von LRCLIB</string>
     <string name="sync_first">Synchronisiere diese Playlist zuerst mit YouTube Music</string>
     <string name="endless_queue">Endlose Warteschlange</string>
-    <string name="continue_playing">Weiter abspielen</string>
+    <string name="continue_playing">Weiterspielen</string>
     <string name="continue_playing_endless_subtitle">Fügt am Ende der Warteschlange automatisch ähnliche Songs hinzu</string>
     <string name="do_not_show_again">Nicht erneut anzeigen</string>
     <string name="auto_check_for_update">Automatisch nach Updates suchen</string>
@@ -923,11 +923,11 @@
     <string name="modified_build_message">Du nutzt eine inoffizielle Kopie von OpenPulse, die jemand verändert oder neu verpackt hat. Sie kann nicht verwendet werden. Lade die offizielle Version von github.com/AlphaMiro9/OpenPulse herunter.</string>
     <string name="taste_title">Wie ist dein Musikgeschmack?</string>
     <string name="taste_invite">Lass die KI in deine letzten 12 Monate Musik schauen und es dir verraten.</string>
-    <string name="taste_loading_title">Dein Musikgeschmack wird gelesen …</string>
-    <string name="taste_loading">Die KI geht durch, was du in den letzten 12 Monaten gehört hast.</string>
+    <string name="taste_loading_title">Dein Musikgeschmack wird analysiert …</string>
+    <string name="taste_loading">Die KI wertet aus, was du in den letzten 12 Monaten gehört hast.</string>
     <string name="taste_not_enough_data">Dafür brauchst du %1$s Tage mit Musik in den letzten 12 Monaten, bisher sind es %2$s.</string>
     <string name="taste_not_configured_title">KI ist nicht eingerichtet</string>
-    <string name="taste_not_configured">Füge unter Einstellungen › KI einen API-Schlüssel hinzu, damit die KI deinen Musikgeschmack lesen kann.</string>
+    <string name="taste_not_configured">Füge unter Einstellungen › KI einen API-Schlüssel hinzu, damit die KI deinen Musikgeschmack analysieren kann.</string>
     <string name="taste_error_title">Die KI meldet einen Fehler</string>
     <string name="taste_error_generic">Die KI hat keine brauchbare Antwort gegeben. Versuche es gleich noch einmal.</string>
     <string name="taste_error_with_code">%1$s (Fehler %2$s)</string>

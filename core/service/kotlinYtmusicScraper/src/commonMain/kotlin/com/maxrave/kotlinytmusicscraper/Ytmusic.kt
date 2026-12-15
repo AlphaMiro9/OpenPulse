@@ -1286,6 +1286,10 @@ class Ytmusic {
         repeat(maxRetries + 1) { attempt ->
             if (jobDone == 1) return@repeat
 
+            // Each attempt counts on its own: an error from an earlier one must not mark a
+            // download that succeeds on a retry as failed.
+            lastException = null
+
             if (attempt > 0) {
                 try {
                     if (fileSystem.exists(path)) {

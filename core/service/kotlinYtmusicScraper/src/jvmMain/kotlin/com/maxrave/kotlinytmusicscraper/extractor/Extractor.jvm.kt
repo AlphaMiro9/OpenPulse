@@ -15,6 +15,9 @@ private const val TAG = "Extractor"
 private const val LOCAL_TIER = "local"
 private const val REMOTE_TIER = "pipepipe.dev"
 
+/** Marks a stream URL that came from the YouTube Music web client. */
+private const val MUSIC_WEB_CLIENT = "&c=WEB_REMIX"
+
 actual class Extractor {
     private var newPipeDownloader = NewPipeDownloaderImpl(proxy = null)
     private var braveNewPipeDownloader = BraveNewPipeDownloaderImpl(proxy = null)
@@ -28,6 +31,8 @@ actual class Extractor {
 
     actual fun logIn(cookie: String?) {
         ServiceList.YouTube.tokens = cookie ?: ""
+        // Another account may be allowed to use it (Premium gets its 256 kbps streams there).
+        newPipeDownloader.skipMusicWebPlayer = false
     }
 
     actual fun newPipePlayer(videoId: String): List<Pair<Int, String>> {
@@ -122,6 +127,10 @@ actual class Extractor {
             }
             if (!pipeResult.headCheckRandomStream()) {
                 Logger.d(TAG, "PipePipe[$tier] stream URL HEAD check failed (non 2xx) for $videoId")
+                if (!newPipeDownloader.skipMusicWebPlayer && pipeResult.any { MUSIC_WEB_CLIENT in it.second }) {
+                    newPipeDownloader.skipMusicWebPlayer = true
+                    return pipePipeStreams(videoId, tier)
+                }
                 // A rejected URL is the one symptom of a stale player table: the signature is
                 // well-formed and still wrong, so nothing threw on the way here. Only the on-device
                 // table can go stale, so only that tier is worth invalidating.

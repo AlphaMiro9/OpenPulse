@@ -2389,10 +2389,17 @@ internal class CrossfadeExoPlayerAdapter(
                     }
                 val incomingStartMs = plan?.incomingStartMs ?: 0L
 
-                // Get or create secondary player
+                // Get or create secondary player. A precached player that already failed holds its
+                // error, not the track, and would stay silent: drop it and build the track afresh.
                 val cachedPlayerEntry =
-                    precachedPlayers.remove(nextVideoId)?.also { cached ->
+                    precachedPlayers.remove(nextVideoId)?.let { cached ->
                         cached.retryListener?.let { cached.player.removeListener(it) }
+                        if (cached.player.playerError == null) {
+                            cached
+                        } else {
+                            cleanupPlayerInternal(cached.player)
+                            null
+                        }
                     }
                 val nextPlayer: ExoPlayer
                 val nextFilter: CrossfadeFilterAudioProcessor?

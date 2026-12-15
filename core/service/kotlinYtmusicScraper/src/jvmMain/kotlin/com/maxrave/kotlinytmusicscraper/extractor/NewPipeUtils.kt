@@ -18,6 +18,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.net.Proxy
 
+private const val MUSIC_WEB_PLAYER_URL = "https://music.youtube.com/youtubei/v1/player"
+
 class NewPipeDownloaderImpl(
     proxy: Proxy?,
 ) : Downloader() {
@@ -26,6 +28,14 @@ class NewPipeDownloaderImpl(
             .Builder()
             .proxy(proxy)
             .build()
+
+    /**
+     * Leaves out the YouTube Music web client that PipePipe asks on top of its own one as soon as
+     * somebody is signed in. Its URLs win over the others, and for most accounts they only give out
+     * the first bytes: the rest of the song is refused with 403.
+     */
+    @Volatile
+    var skipMusicWebPlayer = false
 
     @Throws(IOException::class, ReCaptchaException::class)
     override fun execute(request: Request): Response {
@@ -46,6 +56,12 @@ class NewPipeDownloaderImpl(
     ): CancellableCall {
         val call = client.newCall(buildOkHttpRequest(request))
         val cancellable = CancellableCall(call)
+        if (skipMusicWebPlayer && request.url().startsWith(MUSIC_WEB_PLAYER_URL)) {
+            // PipePipe carries on with its own client when this one fails.
+            cancellable.setFinished()
+            callback?.onError(IOException("YouTube Music web player skipped"))
+            return cancellable
+        }
         call.enqueue(
             object : okhttp3.Callback {
                 override fun onFailure(

@@ -689,6 +689,10 @@ const val LOCAL_PLAYLIST_ID_SAVED_QUEUE = "LOCAL_PLAYLIST_ID_SAVED_QUEUE"
 const val LOCAL_PLAYLIST_ID_DOWNLOADED = "LOCAL_PLAYLIST_ID_DOWNLOADED"
 const val LOCAL_PLAYLIST_ID_LIKED = "LOCAL_PLAYLIST_ID_LIKED"
 const val LOCAL_PLAYLIST_ID = "LOCAL_PLAYLIST_ID"
+
+/** Start of the queue id of videos opened from the Videos tab. */
+const val VIDEO_QUEUE_ID = "OPENPULSE_"
+
 const val ASC = "ASC"
 const val DESC = "DESC"
 const val CUSTOM_ORDER = "CUSTOM_ORDER"

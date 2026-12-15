@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.eygraber.uri.Uri
 import com.maxrave.common.Config
+import com.maxrave.common.VIDEO_QUEUE_ID
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
@@ -282,7 +283,7 @@ class VideosViewModel(
                 QueueData.Data(
                     listTracks = tracks,
                     firstPlayedTrack = first,
-                    playlistId = "OPENPULSE_${video.id}",
+                    playlistId = "$VIDEO_QUEUE_ID${video.id}",
                     playlistName = playlistName,
                     playlistType = PlaylistType.PLAYLIST,
                     continuation = null,

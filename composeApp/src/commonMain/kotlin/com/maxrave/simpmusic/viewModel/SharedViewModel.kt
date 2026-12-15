@@ -259,6 +259,11 @@ class SharedViewModel(
     private var _nowPlayingState = MutableStateFlow<NowPlayingTrackState?>(null)
     val nowPlayingState: StateFlow<NowPlayingTrackState?> = _nowPlayingState
 
+    // "videoId:seconds" lyrics and canvas were already asked for on the current track. The timeline
+    // reports every length the player gives, and a fetch takes a moment to land: without this each
+    // report in between started another fetch and another AI translation.
+    private val metadataRequested = mutableSetOf<String>()
+
     fun getQueueDataState() = mediaPlayerHandler.queueData
 
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
@@ -376,17 +381,23 @@ class SharedViewModel(
                             // Lyrics and canvas both key off the track's length, which a live stream has none of.
                             if (timeline.isLive) return@collectLatest
                             log("Timeline job ${(it.first.total.toString() + it.second.songEntity?.videoId).hashCode()}")
-                            if (timeline.total > 0 && nowPlaying.songEntity != null) {
+                            // In a crossfade the timeline turns to the incoming track while this state
+                            // still holds the outgoing one until its row loads: not its own length.
+                            if (nowPlaying.mediaItem.mediaId != mediaPlayerHandler.nowPlayingState.value.mediaItem.mediaId) return@collectLatest
+                            val song = nowPlaying.songEntity
+                            if (timeline.total > 0 && song != null) {
+                                // The stored length first: it stays the same through the track, while the
+                                // timeline goes from a placeholder to the player's exact length.
+                                val durationSeconds = song.durationSeconds.takeIf { it > 0 } ?: (timeline.total / 1000).toInt()
+                                if (!metadataRequested.add("${song.videoId}:$durationSeconds")) return@collectLatest
                                 if (nowPlaying.mediaItem.isSong() && nowPlayingScreenData.value.canvasData == null) {
                                     Logger.w(tag, "Duration is ${timeline.total}")
                                     Logger.w(tag, "MediaId is ${nowPlaying.mediaItem.mediaId}")
-                                    getCanvas(nowPlaying.mediaItem.mediaId, (timeline.total / 1000).toInt())
+                                    getCanvas(nowPlaying.mediaItem.mediaId, durationSeconds)
                                 }
-                                nowPlaying.songEntity?.let { song ->
-                                    if (nowPlayingScreenData.value.lyricsData == null) {
-                                        Logger.w(tag, "Get lyrics from format")
-                                        getLyricsFromFormat(nowPlaying.mediaItem.isVideo(), song, (timeline.total / 1000).toInt())
-                                    }
+                                if (nowPlayingScreenData.value.lyricsData == null) {
+                                    Logger.w(tag, "Get lyrics from format")
+                                    getLyricsFromFormat(nowPlaying.mediaItem.isVideo(), song, durationSeconds)
                                 }
                             }
                         }
@@ -443,6 +454,7 @@ class SharedViewModel(
                     it.songEntity?.videoId
                 }.collectLatest { state ->
                     canvasJob?.cancel()
+                    metadataRequested.clear()
                     _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of

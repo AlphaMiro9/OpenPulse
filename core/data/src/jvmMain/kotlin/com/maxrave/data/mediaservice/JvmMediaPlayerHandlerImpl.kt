@@ -1579,11 +1579,13 @@ class JvmMediaPlayerHandlerImpl(
         // Separate local and remote data
         // Local Add Prefix to PlaylistID to differentiate between local and remote
         // Local: LC-PlaylistID
-        val playlistId = _queueData.value.data.playlistId ?: return
+        // Lists the app builds itself (favorites, downloaded, most played…) have no id and no next
+        // page, but Endless queue still carries them on with the radio of their last track.
+        val playlistId = _queueData.value.data.playlistId
         Logger.w("Check loadMore", playlistId.toString())
         val continuation = _queueData.value.data.continuation
         Logger.w("Check loadMore", continuation.toString())
-        if (continuation != null) {
+        if (continuation != null && playlistId != null) {
             if (playlistId.startsWith(LOCAL_PLAYLIST_ID)) {
                 coroutineScope.launch {
                     _queueData.update {

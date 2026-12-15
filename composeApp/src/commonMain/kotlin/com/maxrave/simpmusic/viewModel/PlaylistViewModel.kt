@@ -226,6 +226,13 @@ class PlaylistViewModel(
                                     saved?.let { fresh.copy(liked = it.liked, favoriteAt = it.favoriteAt) } ?: fresh,
                                 )
                                 _playlistEntity.value = playlistRepository.getPlaylist(fresh.id).firstOrNull()
+                                // Stored like a playlist's tracks: adding several selected songs to a
+                                // playlist only finds songs that are in the database.
+                                data.first.tracks.forEach { track ->
+                                    songRepository
+                                        .insertSong(track.toSongEntity().copy(inLibrary = Config.REMOVED_SONG_DATE_TIME))
+                                        .firstOrNull()
+                                }
                             }
 
                             else -> {

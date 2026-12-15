@@ -68,7 +68,7 @@
 
     <application
         android:name=".SimpMusicApplication"
-        android:allowBackup="true"
+        android:allowBackup="@bool/allow_backup"
         android:appCategory="audio"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -80,7 +80,7 @@
         android:theme="@style/Theme.SimpMusic"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
-        tools:replace="android:name"
+        tools:replace="android:name,android:allowBackup"
         tools:targetApi="tiramisu">
 
         <activity

@@ -449,7 +449,9 @@ private fun provideProxy(dataStoreManager: DataStoreManager): Proxy? =
                 DataStoreManager.ProxyType.PROXY_TYPE_HTTP -> Proxy.Type.HTTP
                 DataStoreManager.ProxyType.PROXY_TYPE_SOCKS -> Proxy.Type.SOCKS
             },
-            java.net.InetSocketAddress(it.host, it.port),
+            // Unresolved: this runs while the app starts, on the main thread, where looking up a
+            // host name crashes the app. OkHttp looks it up when it connects.
+            java.net.InetSocketAddress.createUnresolved(it.host, it.port),
         )
     }
 

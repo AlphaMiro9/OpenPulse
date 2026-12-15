@@ -370,6 +370,14 @@ class MpvPlayerAdapter(
                     cachedIsLoading = false
                 }
 
+                // A track that failed has nothing to resume: load it again.
+                InternalState.ERROR -> {
+                    Logger.d(TAG, "Play: loading the failed track again")
+                    internalPlayWhenReady = true
+                    retryCount = 0
+                    loadAndPlayTrackInternal(localCurrentMediaItemIndex, 0L, shouldPlay = true)
+                }
+
                 else -> {
                     Logger.w(TAG, "Play: Called in invalid state: $internalState")
                 }

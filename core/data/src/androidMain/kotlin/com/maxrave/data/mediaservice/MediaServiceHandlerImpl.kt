@@ -24,6 +24,7 @@ import com.maxrave.common.SPONSOR_BLOCK_MIN_SEGMENT_SECONDS
 import com.maxrave.common.SPONSOR_BLOCK_SKIP_MARGIN_MS
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.common.TITLE
+import com.maxrave.common.VIDEO_QUEUE_ID
 import com.maxrave.data.db.Converters
 import com.maxrave.data.lastfm.LastfmScrobbler
 import com.maxrave.domain.data.entities.NewFormatEntity
@@ -120,6 +121,9 @@ import kotlin.math.cos
 import kotlin.math.pow
 
 private val TAG = "Media3ServiceHandlerImpl"
+
+/** How many unplayable tracks in a row are skipped before playback pauses. */
+private const val MAX_FAILED_TRACKS_SKIPPED = 3
 
 internal class MediaServiceHandlerImpl(
     private val dataStoreManager: DataStoreManager,
@@ -255,6 +259,13 @@ internal class MediaServiceHandlerImpl(
     private val sleepFadeTailMs = 800L
 
     private var getSkipSegmentsJob: Job? = null
+
+    // The player reports one failure twice (its own error, then a generic one): the second report
+    // must not skip or pause again. Cleared on every track change.
+    private var failedTrackHandled: String? = null
+
+    // Tracks skipped in a row because they could not be played; 0 again once one plays.
+    private var failedTracksSkipped = 0
 
     private var getFormatJob: Job? = null
 
@@ -1452,11 +1463,13 @@ internal class MediaServiceHandlerImpl(
         // Separate local and remote data
         // Local Add Prefix to PlaylistID to differentiate between local and remote
         // Local: LC-PlaylistID
-        val playlistId = _queueData.value.data.playlistId ?: return
+        // Lists the app builds itself (favorites, downloaded, most played…) have no id and no next
+        // page, but Endless queue still carries them on with the radio of their last track.
+        val playlistId = _queueData.value.data.playlistId
         Logger.w("Check loadMore", playlistId.toString())
         val continuation = _queueData.value.data.continuation
         Logger.w("Check loadMore", continuation.toString())
-        if (continuation != null) {
+        if (continuation != null && playlistId != null) {
             if (playlistId.startsWith(LOCAL_PLAYLIST_ID)) {
                 coroutineScope.launch {
                     _queueData.update {
@@ -2815,6 +2828,7 @@ internal class MediaServiceHandlerImpl(
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         _controlState.value = _controlState.value.copy(isPlaying = isPlaying)
         if (isPlaying) {
+            failedTracksSkipped = 0
             startProgressUpdate()
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         } else {
@@ -2844,6 +2858,7 @@ internal class MediaServiceHandlerImpl(
         mediaItem: GenericMediaItem?,
         reason: Int,
     ) {
+        failedTrackHandled = null
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
         val currentState = simpleMediaState.value
@@ -2960,6 +2975,7 @@ internal class MediaServiceHandlerImpl(
                 } else {
                     Logger.w("Player Error", "App is not in foreground, skipping toast")
                 }
+                failedTrackHandled = player.currentMediaItem?.mediaId
                 player.pause()
             }
 
@@ -2971,8 +2987,28 @@ internal class MediaServiceHandlerImpl(
                 } else {
                     Logger.w("Player Error", "App is not in foreground, skipping toast")
                 }
-                player.pause()
+                skipFailedTrackOrPause()
             }
+        }
+    }
+
+    /**
+     * Moves on from a track that cannot be played instead of stopping the queue. Gives up after
+     * [MAX_FAILED_TRACKS_SKIPPED] in a row, so a lost connection does not run through the whole
+     * queue, and pauses when nothing follows. A video the user opened to watch is never swapped
+     * for another one.
+     */
+    private fun skipFailedTrackOrPause() {
+        val failed = player.currentMediaItem?.mediaId
+        if (failed != null && failed == failedTrackHandled) return
+        failedTrackHandled = failed
+        val isWatchQueue = queueData.value.data.playlistId?.startsWith(VIDEO_QUEUE_ID) == true
+        if (failed != null && !isWatchQueue && player.hasNextMediaItem() && failedTracksSkipped < MAX_FAILED_TRACKS_SKIPPED) {
+            failedTracksSkipped++
+            Logger.w("Player Error", "Skipping $failed, it cannot be played ($failedTracksSkipped in a row)")
+            player.seekToNext()
+        } else {
+            player.pause()
         }
     }
 

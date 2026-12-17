@@ -1,36 +1,63 @@
 <div align="center">
-  <img src="asset/openpulse-logo.png" width="320" alt="OpenPulse">
+  <img src="asset/readme/hero.webp" alt="OpenPulse – Musik und Videos in einer App">
   <h1>OpenPulse</h1>
-  <p><b>Musik und Videos in einer App – werbefrei, ohne Konto, ohne Tracking.</b><br>
-  Für Android, Windows, macOS und Linux.</p>
+  <p>Musik und Videos in einer App – werbefrei, ohne Konto, ohne Tracking.<br>
+  Für Windows und Android, kostenlos und quelloffen.</p>
+  <p>
+    <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="https://img.shields.io/github/v/release/AlphaMiro9/OpenPulse?label=Version&color=d4008f" alt="Aktuelle Version"></a>
+    <a href="https://github.com/AlphaMiro9/OpenPulse/releases"><img src="https://img.shields.io/github/downloads/AlphaMiro9/OpenPulse/total?label=Downloads&color=6a10ff" alt="Downloads"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/AlphaMiro9/OpenPulse?label=Lizenz&color=ff1230" alt="Lizenz"></a>
+  </p>
+
+  <h3>Herunterladen</h3>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-windows.png" height="58" alt="Für Windows herunterladen"></a>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-android.png" height="58" alt="Für Android herunterladen"></a>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases"><img src="asset/readme/knopf-github.png" height="58" alt="Alle Versionen auf GitHub"></a>
+
+  <h3>Neuigkeiten</h3>
+  <a href="https://www.youtube.com/@OpenPulseApp"><img src="asset/readme/knopf-youtube.png" height="58" alt="OpenPulse auf YouTube"></a>
 </div>
 
-OpenPulse verbindet zwei starke Open-Source-Projekte zu einer App:
+### Welche Datei brauche ich?
 
-- **Musik** auf Basis von [SimpMusic](https://github.com/maxrave-dev/SimpMusic): YouTube Music mit Hintergrundwiedergabe, synchronisierten Songtexten, Radio, Equalizer, Crossfade, Offline-Modus und mehr.
-- **Videos** im Stil von [FreeTube](https://github.com/FreeTubeApp/FreeTube): YouTube-Videos suchen und ansehen, Kanäle **lokal abonnieren** (kein Google-Konto), ein eigener Abo-Feed und ein privater Verlauf.
+| Gerät | Datei |
+|---|---|
+| Windows-PC | `OpenPulse-….msi` |
+| Windows mit ARM-Prozessor | `OpenPulse-…-arm64.msi` |
+| Android | `OpenPulse-…-android-universal.apk` (passt auf jedes Gerät) |
 
-Dazu kommt ein durchgehendes **Liquid-Glass-Design** – durchscheinende, lichtbrechende Glasflächen für Navigation, Mini-Player und Bedienelemente.
+## Bilder
 
-## Funktionen
+| Songtexte, die mitlaufen | Videos suchen |
+|:---:|:---:|
+| <img src="asset/readme/songtext.webp" alt="Songtext im Vollbild"> | <img src="asset/readme/videos.webp" alt="Video-Suche"> |
+| **Ansehen und abonnieren** | **Equalizer mit zehn Reglern** |
+| <img src="asset/readme/player.webp" alt="Video-Player"> | <img src="asset/readme/equalizer.webp" alt="Equalizer"> |
 
-### Videos (neu in OpenPulse)
-- Eigener **Videos-Tab** mit Abo-Feed, Kanälen und Verlauf
-- YouTube-Suche mit endlosem Scrollen
-- Kanalseiten mit Banner, Abonnentenzahl und neuesten Videos
-- Abos ohne Konto – gespeichert nur auf deinem Gerät
-- **Import** von Abos aus FreeTube (`.db`), NewPipe (`.json`) und YouTube Takeout (`.csv`/`.json`)
-- **Export** zurück ins FreeTube-Format
-- Wiedergabe als Video – oder per Menü „Nur Audio hören“
-- SponsorBlock, Hintergrundwiedergabe und Vollbild-Player aus dem Musik-Teil gelten auch für Videos
+<div align="center">
+  <img src="asset/readme/suche.webp" width="70%" alt="Suche mit Player">
+</div>
 
-### Musik (aus SimpMusic)
+## Funktionen ✨
+
+### Musik
 - YouTube Music ohne Werbung, auch im Hintergrund
-- Synchronisierte Songtexte (LRCLIB, YouTube und weitere), Übersetzung, Romanisierung
-- Radio-Builder, Mixes, Charts, Stimmungen & Genres, Podcasts
-- 10-Band-Equalizer, AutoEq, Crossfade, 8D-Audio
-- Bibliothek mit Playlists, Alben, Künstlern; Sync zwischen Handy und PC
+- Songtexte, die mitlaufen, mit Übersetzung
+- Radio, Mixe, Charts, Stimmungen und Podcasts
+- 10-Band-Equalizer, AutoEq, Crossfade und 8D-Audio
+- Bibliothek mit Playlists, Alben und Künstlern, Abgleich zwischen Handy und PC
 - Downloads und Offline-Wiedergabe (Android)
+
+### Videos
+- Eigener Videos-Bereich mit Suche, Kanälen und Verlauf
+- Kanäle abonnieren ohne Konto, gespeichert nur auf deinem Gerät
+- „Nur Audio hören“ für jedes Video
+- SponsorBlock, Hintergrundwiedergabe und Vollbild
+- Abos aus FreeTube, NewPipe und YouTube übernehmen und wieder exportieren
+
+### Design
+- Durchgehendes Liquid-Glass-Design
+- Songtexte mit bewegtem Cover im Hintergrund
 
 ## Technik
 
@@ -84,3 +111,5 @@ OpenPulse ist freie Software unter der **GNU General Public License v3.0** (sieh
 - Der Video-Teil ist von **FreeTube** inspiriert (AGPL-3.0); es wurde kein FreeTube-Code übernommen, nur kompatible Import-/Exportformate.
 
 OpenPulse ist nicht mit YouTube, Google, SimpMusic oder FreeTube verbunden.
+
+Inhalte auf den Bildern: Filme von [Blender Studio](https://studio.blender.org) (CC BY), „Code Monkey“ von [Jonathan Coulton](https://www.jonathancoulton.com) (CC BY-NC).

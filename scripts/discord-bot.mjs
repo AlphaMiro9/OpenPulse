@@ -6,21 +6,28 @@
 //   #fehler-melden   new posts become GitHub issues; closed issues get "✅ Behoben" and a reply
 //   #ideen           the same, with "✅ Umgesetzt"
 //   #allgemein       weekly summary (--weekly)
+//   #server-boosts   boosts, moved out of #willkommen (Discord puts them where it greets new members)
 //
 // No state file: posts carry a marker in the embed footer, issues carry the Discord thread id
 // in their body, and the label "discord-gemeldet" marks issues whose closing was already posted.
 //
 //   DISCORD_BOT_TOKEN=…  node scripts/discord-bot.mjs [--weekly]
+//   node scripts/discord-bot.mjs --setup    also renew logo, channels and welcome text (after changing them)
 //   node scripts/discord-bot.mjs --dry      only show what would happen (reads, never writes)
+
+import { readFileSync } from 'node:fs';
 
 const REPO = 'AlphaMiro9/OpenPulse';
 const COLOR = 0x7c5cff;
 const DEV_COLOR = 0x14b8a6;
-const ICON = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';
+// Discord keeps a picture for its address: raise the number when the logo changes.
+const ICON_FILE = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';
+const ICON = ICON_FILE + '?v=2';
 // Tolerate copy & paste leftovers: spaces, quotes, a leading "Bot ".
 const TOKEN = (process.env.DISCORD_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^Bot\s+/i, '').trim();
 const DRY = process.argv.includes('--dry') || !TOKEN;
 const WEEKLY = process.argv.includes('--weekly');
+const SETUP = process.argv.includes('--setup');
 const log = (...a) => console.log(...a);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -89,7 +96,14 @@ async function post(ch, key, msg, refresh = false) {
   return { sent, recent };
 }
 
-const linkButtons = (links) => [{ type: 1, components: links.slice(0, 5).map(([label, url]) => ({ type: 2, style: 5, label, url })) }];
+// Discord allows five buttons per row.
+const linkButtons = (links) => {
+  const rows = [];
+  for (let i = 0; i < links.length; i += 5) {
+    rows.push({ type: 1, components: links.slice(i, i + 5).map(([label, url]) => ({ type: 2, style: 5, label, url })) });
+  }
+  return rows;
+};
 const commitTitles = (commits) => [...new Set(commits.map((c) => c.commit.message.split('\n')[0]))]
   .filter((t) => !/^OpenPulse \d/.test(t) && !/^Merge /.test(t));
 
@@ -112,8 +126,9 @@ function downloads(rel) {
     ['Windows', pick(/^OpenPulse-[\d.]+\.msi$/)],
     ['Windows ARM', pick(/arm64\.msi$/)],
     ['macOS', pick(/\.dmg$/)],
+    ['Linux', pick(/\.AppImage$/)],
   ].filter(([, a]) => a).map(([label, a]) => [label, a.browser_download_url]);
-  return linkButtons([...links.slice(0, 4), ['Alle Dateien', rel.html_url]]);
+  return linkButtons([...links, ['Alle Dateien', rel.html_url]]);
 }
 
 let stable = []; // published stable releases, newest first
@@ -390,6 +405,87 @@ async function weekly() {
   });
 }
 
+// ═══ 5. Boosts → #server-boosts ═══
+
+// #server-boosts is created below #allgemein if it is missing: everyone reads, only the bot writes.
+async function boostChannel() {
+  const existing = channels.find((c) => c.name === 'server-boosts' && c.type === 0);
+  if (existing || !TOKEN) return existing || channel('server-boosts');
+  const below = channel('allgemein');
+  const ch = await api('POST', `/guilds/${guild.id}/channels`, {
+    name: 'server-boosts',
+    type: 0,
+    parent_id: below && below.parent_id,
+    position: below ? below.position + 1 : undefined,
+    topic: 'Danke an alle, die den Server boosten 💜',
+    permission_overwrites: [
+      { id: guild.id, type: 0, allow: bits(VIEW, HISTORY, REACT), deny: bits(SEND, THREADS) },
+      { id: me, type: 1, allow: bits(VIEW, SEND), deny: '0' },
+    ],
+  });
+  if (ch) { channels.push(ch); log('✨ #server-boosts angelegt'); }
+  return ch || { id: 'server-boosts', name: 'server-boosts', type: 0 };
+}
+
+async function boosts() {
+  if (!TOKEN) return;
+  const ch = await boostChannel();
+  const from = (await api('GET', `/guilds/${guild.id}`)).system_channel_id;
+  if (!from || from === ch.id) return;
+  // Message types 8 to 11: a boost, and a boost that reached level 1, 2 or 3.
+  const found = (await api('GET', `/channels/${from}/messages?limit=100`)).filter((m) => m.type >= 8 && m.type <= 11).reverse();
+  for (const m of found) {
+    const level = m.type - 8;
+    await post(ch, `boost-${m.id}`, {
+      embeds: [{
+        title: '💜 Neuer Server-Boost',
+        description: `Danke, <@${m.author.id}>!` + (level ? `\nDer Server hat jetzt **Level ${level}**.` : ''),
+        color: 0xf47fff,
+        thumbnail: m.author.avatar ? { url: `https://cdn.discordapp.com/avatars/${m.author.id}/${m.author.avatar}.png` } : undefined,
+        timestamp: m.timestamp,
+      }],
+    });
+    await api('DELETE', `/channels/${from}/messages/${m.id}`);
+  }
+}
+
+// ═══ 6. Logo and welcome text (--setup) ═══
+
+async function setup() {
+  if (!TOKEN) return;
+  const image = 'data:image/png;base64,' + readFileSync(new URL('../asset/openpulse-round.png', import.meta.url)).toString('base64');
+  await api('PATCH', '/users/@me', { avatar: image });
+  await api('PATCH', '/applications/@me', { icon: image });
+  await api('PATCH', `/guilds/${guild.id}`, { icon: image });
+  log('✎ Logo von Bot, App und Server erneuert');
+
+  // Posts sent before the logo changed still show the picture Discord kept for the old address.
+  for (const name of ['updates', 'ankündigungen', 'dev-builds', 'allgemein']) {
+    const ch = channel(name);
+    if (!ch) continue;
+    const old = (await api('GET', `/channels/${ch.id}/messages?limit=100`))
+      .filter((m) => mine(m) && (m.embeds || []).some((e) => [e.footer?.icon_url, e.thumbnail?.url].some((u) => u && u.startsWith(ICON_FILE) && u !== ICON)));
+    for (const m of old) {
+      const embeds = m.embeds.map((e) => ({
+        title: e.title, url: e.url, description: e.description, color: e.color, timestamp: e.timestamp, fields: e.fields,
+        footer: e.footer && { text: e.footer.text, icon_url: ICON },
+        thumbnail: e.thumbnail && { url: e.thumbnail.url.startsWith(ICON_FILE) ? ICON : e.thumbnail.url },
+      }));
+      await api('PATCH', `/channels/${ch.id}/messages/${m.id}`, { embeds, allowed_mentions: { parse: [] } });
+    }
+    log(`✎ #${name}: Logo in ${old.length} Nachrichten erneuert`);
+  }
+
+  const hello = channel('willkommen');
+  const text = hello && (await api('GET', `/channels/${hello.id}/messages?limit=100`)).find((m) => mine(m) && m.content.includes('Für Android und Windows.'));
+  if (text) {
+    await api('PATCH', `/channels/${hello.id}/messages/${text.id}`, {
+      content: text.content.replace('Für Android und Windows.', 'Für Windows, macOS, Linux und Android.'), allowed_mentions: { parse: [] },
+    });
+    log('✎ #willkommen: Text aktualisiert');
+  }
+}
+
 // ═══ main ═══
 
 if (TOKEN) {
@@ -407,7 +503,7 @@ stable = (await gh('/releases?per_page=30')).filter((r) => !r.draft && !r.prerel
 
 // Each part on its own: one failing part must not stop the others.
 let failed = false;
-for (const [name, run] of [['Releases', releases], ['Dev-Builds', devBuild], ['Foren', forums], ...(WEEKLY ? [['Wochenrückblick', weekly]] : [])]) {
+for (const [name, run] of [['Releases', releases], ['Dev-Builds', devBuild], ['Foren', forums], ['Boosts', boosts], ...(SETUP ? [['Einrichtung', setup]] : []), ...(WEEKLY ? [['Wochenrückblick', weekly]] : [])]) {
   try { await run(); } catch (e) { failed = true; console.error(`✗ ${name}: ${e.message}`); }
 }
 if (failed) process.exit(1);

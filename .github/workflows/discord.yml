@@ -1,7 +1,7 @@
 name: Discord-Bot
 
 # OpenPulse Discord server (scripts/discord-bot.mjs): release and dev-build posts,
-# forum posts ↔ GitHub issues, weekly summary on Sundays.
+# forum posts ↔ GitHub issues, server boosts, weekly summary on Sundays.
 # Needs the repository secret DISCORD_BOT_TOKEN; without it the run is a dry run.
 on:
   release:
@@ -22,6 +22,10 @@ on:
         default: false
       weekly:
         description: 'Wochenrückblick jetzt posten'
+        type: boolean
+        default: false
+      setup:
+        description: 'Logo und Willkommenstext erneuern'
         type: boolean
         default: false
 
@@ -48,4 +52,5 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DRY: ${{ inputs.dry && '--dry' || '' }}
           WEEKLY: ${{ (inputs.weekly || github.event.schedule == '0 17 * * 0') && '--weekly' || '' }}
-        run: node scripts/discord-bot.mjs $DRY $WEEKLY
+          SETUP: ${{ inputs.setup && '--setup' || '' }}
+        run: node scripts/discord-bot.mjs $DRY $WEEKLY $SETUP

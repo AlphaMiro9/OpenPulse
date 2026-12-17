@@ -2,7 +2,7 @@
   <img src="asset/readme/hero.webp" alt="OpenPulse – Musik und Videos in einer App">
   <h1>OpenPulse</h1>
   <p>Musik und Videos in einer App – werbefrei, ohne Konto, ohne Tracking.<br>
-  Für Windows und Android, kostenlos und quelloffen.</p>
+  Für Windows, macOS, Linux und Android, kostenlos und quelloffen.</p>
   <p>
     <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="https://img.shields.io/github/v/release/AlphaMiro9/OpenPulse?label=Version&color=d4008f" alt="Aktuelle Version"></a>
     <a href="https://github.com/AlphaMiro9/OpenPulse/releases"><img src="https://img.shields.io/github/downloads/AlphaMiro9/OpenPulse/total?label=Downloads&color=6a10ff" alt="Downloads"></a>
@@ -11,7 +11,9 @@
 
   <h3>Herunterladen</h3>
   <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-windows.png" height="58" alt="Für Windows herunterladen"></a>
-  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-android.png" height="58" alt="Für Android herunterladen"></a>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-mac.png" height="58" alt="Für macOS herunterladen"></a>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-linux.png" height="58" alt="Für Linux herunterladen"></a>
+  <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest"><img src="asset/readme/knopf-android.png" height="58" alt="Für Android herunterladen"></a><br>
   <a href="https://github.com/AlphaMiro9/OpenPulse/releases"><img src="asset/readme/knopf-github.png" height="58" alt="Alle Versionen auf GitHub"></a>
 
   <h3>Neuigkeiten</h3>
@@ -24,7 +26,13 @@
 |---|---|
 | Windows-PC | `OpenPulse-….msi` |
 | Windows mit ARM-Prozessor | `OpenPulse-…-arm64.msi` |
+| Mac (Intel und Apple-Chip) | `OpenPulse-….dmg` |
+| Linux | `OpenPulse-…-x86_64.AppImage` |
 | Android | `OpenPulse-…-android-universal.apk` (passt auf jedes Gerät) |
+
+**Mac:** Die App ist nicht bei Apple registriert. Beim ersten Start musst du sie unter Systemeinstellungen → Datenschutz & Sicherheit mit „Dennoch öffnen“ erlauben.
+
+**Linux:** Die Datei in den Eigenschaften als ausführbar markieren, dann doppelklicken.
 
 **OpenPulse Dev** ist die Testversion mit den neuesten Änderungen. Sie installiert sich neben der normalen App und kann Fehler haben.
 

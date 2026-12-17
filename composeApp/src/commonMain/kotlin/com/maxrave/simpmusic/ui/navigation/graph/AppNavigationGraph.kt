@@ -20,6 +20,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.ui.component.DesktopTopBarPage
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
@@ -52,7 +53,7 @@ internal inline fun <reified T : Any> NavGraphBuilder.screen(
                 content(entry)
             }
         } else {
-            content(entry)
+            DesktopTopBarPage(T::class) { content(entry) }
         }
     }
 }

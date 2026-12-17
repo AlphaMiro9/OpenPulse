@@ -226,7 +226,9 @@ compose.desktop {
             }
             targetFormats(*listTarget.toTypedArray())
             modules("jdk.unsupported")
-            packageName = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
+            // On Linux the program file carries this name too, so no space there.
+            val onLinux = System.getProperty("os.name").contains("Linux")
+            packageName = if (!isDevBuild) "OpenPulse" else if (onLinux) "openpulse-dev" else "OpenPulse Dev"
             macOS {
                 if (isDevBuild) bundleID = "app.openpulse.dev"
                 val formatedDate =
@@ -283,7 +285,6 @@ compose.desktop {
             }
             linux {
                 includeAllModules = true
-                if (isDevBuild) packageName = "openpulse-dev"
                 packageVersion = installerVersion()
                 iconFile.set(rootDir.resolve("composeApp/icon/circle_app_icon.png"))
             }

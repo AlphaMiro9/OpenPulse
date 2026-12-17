@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -81,6 +85,9 @@ import com.maxrave.simpmusic.ui.component.taste.ShareTasteSheet
 import com.maxrave.simpmusic.ui.component.taste.TasteCard
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
 import com.maxrave.simpmusic.ui.component.RippleIconButton
+import com.maxrave.simpmusic.ui.component.TopBarBackWidth
+import com.maxrave.simpmusic.ui.component.TopSearch
+import com.maxrave.simpmusic.ui.component.topSearchSlot
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
@@ -453,6 +460,8 @@ fun LibraryScreen(
             onCreate = viewModel::createPlaylist,
         )
     }
+    // Desktop: the app's back button and search share the title's row, see DesktopTopBar.
+    val searchInRow by TopSearch.shown
     Column(
         Modifier
             .background(Color.Transparent)
@@ -462,17 +471,24 @@ fun LibraryScreen(
     ) {
         TopAppBar(
             title = {
-                Text(
-                    text = stringResource(Res.string.library),
-                    style = typo().titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(Res.string.library),
+                        style = typo().titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    if (searchInRow) {
+                        Spacer(Modifier.padding(start = 16.dp, end = 8.dp).weight(1f).height(44.dp).topSearchSlot())
+                    }
+                }
             },
             colors =
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
                 ),
             navigationIcon = {
+                if (searchInRow) Spacer(Modifier.width(TopBarBackWidth + 8.dp))
                 AnimatedVisibility(
                     !accountThumbnail.isNullOrEmpty(),
                     modifier = Modifier.padding(horizontal = 12.dp),

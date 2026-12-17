@@ -764,17 +764,9 @@ fun App(
                             }
                         }
                     }
-                    // Desktop: back and search in a bar over the whole window, Spotify style. Below it the
-                    // panels need no top inset of their own.
+                    // Desktop: back and search sit in the top row of the content panel, see DesktopTopBar.
                     val desktopTopBar = isDesktopShell && isTablet && !isInFullscreen
                     Column(Modifier.fillMaxSize()) {
-                        if (desktopTopBar) {
-                            DesktopTopBar(
-                                navController = navController,
-                                // macOS draws its window buttons over this strip when the title bar is hidden.
-                                modifier = Modifier.padding(start = if (desktopPanelTop == 0.dp) 72.dp else 0.dp),
-                            )
-                        }
                         Row(
                             Modifier.fillMaxWidth().weight(1f),
                         ) {
@@ -808,7 +800,7 @@ fun App(
                                                 showAnalyticsTab = showAnalyticsTab,
                                                 showMixForYouTab = showMixForYouTab,
                                                 // No end padding: the content panel's own 8dp is the gap between the two.
-                                                modifier = Modifier.padding(start = 8.dp, top = if (desktopTopBar) 0.dp else desktopPanelTop, bottom = 8.dp),
+                                                modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
                                                 onPaneLayoutChanged = { viewModel.savePaneLayout() },
                                             ) { klass ->
                                                 viewModel.reloadDestination(klass)
@@ -834,7 +826,7 @@ fun App(
                                             .then(
                                                 if (isDesktopShell) {
                                                     Modifier
-                                                        .padding(start = 8.dp, top = if (desktopTopBar) 0.dp else desktopPanelTop, end = 8.dp, bottom = 8.dp)
+                                                        .padding(start = 8.dp, top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
                                                         .clip(RoundedCornerShape(12.dp))
                                                         .background(desktopPanel)
                                                 } else {
@@ -881,6 +873,7 @@ fun App(
                                                 )
                                             }
                                         }
+                                        if (desktopTopBar) DesktopTopBar(navController)
                                         if (!isDesktopShell) {
                                             tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
                                         }
@@ -931,7 +924,7 @@ fun App(
                                                     // read as a pair of floating cards, not one panel
                                                     // with a seam down the middle.
                                                     if (isDesktopShell) {
-                                                        Modifier.padding(top = if (desktopTopBar) 0.dp else desktopPanelTop, end = 8.dp, bottom = 8.dp)
+                                                        Modifier.padding(top = desktopPanelTop, end = 8.dp, bottom = 8.dp)
                                                     } else {
                                                         Modifier
                                                     },

@@ -80,6 +80,9 @@ import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.SearchTextField
+import com.maxrave.simpmusic.ui.component.TopBarBackWidth
+import com.maxrave.simpmusic.ui.component.TopSearch
+import com.maxrave.simpmusic.ui.component.topSearchSlot
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -424,7 +427,9 @@ private fun VideosTopBar(
                 // Opening the search bar puts the cursor straight into the field, as YouTube does.
                 LaunchedEffect(Unit) { if (query.isBlank()) runCatching { focusRequester.requestFocus() } }
             } else {
-                Spacer(Modifier.width(8.dp))
+                // Desktop: the app's back button and search share this row, see DesktopTopBar.
+                val searchInRow by TopSearch.shown
+                Spacer(Modifier.width(if (searchInRow) 8.dp + TopBarBackWidth else 8.dp))
                 PlayLogo()
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -433,8 +438,12 @@ private fun VideosTopBar(
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    modifier = if (searchInRow) Modifier else Modifier.weight(1f),
                 )
+                if (searchInRow) {
+                    Spacer(Modifier.padding(start = 16.dp, end = 4.dp).weight(1f).height(44.dp).topSearchSlot())
+                }
                 IconButton(onClick = onRefresh) {
                     Icon(SimpIcons.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                 }

@@ -158,7 +158,10 @@ import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
+import com.maxrave.simpmusic.ui.component.TopBarBackWidth
+import com.maxrave.simpmusic.ui.component.TopSearch
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
+import com.maxrave.simpmusic.ui.component.topSearchSlot
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Notifications
 import com.maxrave.simpmusic.ui.icon.Person
@@ -1113,6 +1116,9 @@ fun HomeScreen(
                             .height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Desktop: back sits before the avatar, the search between the chips and Create.
+                    val searchInRow by TopSearch.shown
+                    if (searchInRow) Spacer(Modifier.width(TopBarBackWidth))
                     Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
                         HomeAccountButton(
                             accountName = accountInfo?.first,
@@ -1122,7 +1128,7 @@ fun HomeScreen(
                     }
                     BoxWithConstraints(
                         Modifier
-                            .weight(1f)
+                            .then(if (searchInRow) Modifier.leaveRoomForSearch() else Modifier.weight(1f))
                             .fillMaxHeight(),
                     ) {
                         Row(
@@ -1132,7 +1138,7 @@ fun HomeScreen(
                                     .chipStripEdgeFades(32.dp, start = { chipHeadFade }, end = { chipTailFade })
                                     .mouseDragScroll(chipRowState)
                                     .horizontalScroll(chipRowState)
-                                    .widthIn(min = maxWidth)
+                                    .widthIn(min = if (searchInRow) 0.dp else maxWidth)
                                     .padding(end = if (createPinned) 0.dp else 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -1169,6 +1175,9 @@ fun HomeScreen(
                             }
                         }
                     }
+                    if (searchInRow) {
+                        Spacer(Modifier.padding(start = 12.dp, end = 4.dp).weight(1f).height(44.dp).topSearchSlot())
+                    }
                     if (createPinned) {
                         Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                     }
@@ -1177,6 +1186,20 @@ fun HomeScreen(
         }
     }
 }
+
+/**
+ * Caps the chips' width so the search and Create keep their place in the row: a full field where
+ * there is room for one, otherwise its round button. The chips scroll in what is left.
+ */
+private fun Modifier.leaveRoomForSearch(): Modifier =
+    layout { measurable, constraints ->
+        val reserved = if (constraints.maxWidth >= 520.dp.roundToPx()) 340.dp else 200.dp
+        val placeable =
+            measurable.measure(
+                constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - reserved.roundToPx()).coerceAtLeast(0)),
+            )
+        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
+    }
 
 /**
  * Fades each end of the chip strip out (a DstIn mask) while chips wait past that edge, so the row

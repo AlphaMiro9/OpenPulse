@@ -135,8 +135,17 @@ jobs:
           esac
           # A push to main packages OpenPulse Dev (own installer, folder and data), like Android.
           dev=""
-          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then dev="-PopenpulseDevBuild=$GITHUB_RUN_NUMBER"; fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            dev="-PopenpulseDevBuild=$GITHUB_RUN_NUMBER"
+            # ProGuard: starts faster and is smaller. Only in OpenPulse Dev until it has proven itself.
+            if [ "$RUNNER_OS" = Windows ]; then task=packageReleaseMsi; fi
+          fi
           ./gradlew :desktopApp:$task $dev --no-configuration-cache
+          # The release task has its own output folder; the steps below read this one.
+          if [ "$task" = packageReleaseMsi ]; then
+            mkdir -p desktopApp/build/compose/binaries/main/msi
+            mv desktopApp/build/compose/binaries/main-release/msi/*.msi desktopApp/build/compose/binaries/main/msi/
+          fi
       - name: Name dev installers
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

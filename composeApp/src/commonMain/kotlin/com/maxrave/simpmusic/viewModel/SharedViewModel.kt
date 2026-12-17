@@ -455,7 +455,6 @@ class SharedViewModel(
                 }.collectLatest { state ->
                     canvasJob?.cancel()
                     metadataRequested.clear()
-                    _nowPlayingState.value = state
 
                     // Seed the timeline from METADATA as soon as the track is known, instead of
                     // waiting for the player. SimpleMediaState.Ready carries a duration and only
@@ -504,6 +503,9 @@ class SharedViewModel(
                                         ?.isEndlessQueueId() == true,
                             )
                     }
+                    // Only now: the timeline job runs as soon as this changes, asks for lyrics and canvas
+                    // once per track, and skips what the screen still holds from the previous one.
+                    _nowPlayingState.value = state
                     state.mediaItem.let { now ->
                         _canvas.value = null
                         getLikeStatus(now.mediaId)

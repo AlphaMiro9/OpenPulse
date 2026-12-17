@@ -103,11 +103,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-11-arm, macos-latest, ubuntu-latest]
+        # The Intel Mac: GitHub hardly ever has a free Apple silicon one. Its app runs on both.
+        os: [windows-latest, windows-11-arm, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     # GitHub often has no free Mac and cancels the waiting job: that must not mark the whole build
     # as failed. The releases then simply carry no .dmg.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    continue-on-error: ${{ matrix.os == 'macos-15-intel' }}
     defaults:
       run:
         shell: bash
@@ -131,7 +132,7 @@ jobs:
           case "$RUNNER_OS" in
             Windows) task=packageMsi ;;
             macOS) task=packageDmg ;;
-            *) task=packageDistributionForCurrentOS ;;
+            *) task=packageLinuxAppImage ;;
           esac
           # A push to main packages OpenPulse Dev (own installer, folder and data), like Android.
           dev=""
@@ -150,7 +151,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           version=$(sed -n 's/^version-name = "\(.*\)"/\1/p' gradle/libs.versions.toml)-dev.$GITHUB_RUN_NUMBER
-          for f in desktopApp/build/compose/binaries/main/msi/*.msi desktopApp/build/compose/binaries/main/dmg/*.dmg; do
+          for f in desktopApp/build/compose/binaries/main/msi/*.msi desktopApp/build/compose/binaries/main/dmg/*.dmg desktopApp/build/compose/binaries/main/appimage/*.AppImage; do
             [ -e "$f" ] && mv "$f" "$(dirname "$f")/OpenPulse-Dev-$version.${f##*.}"
           done
           true
@@ -163,7 +164,6 @@ jobs:
           path: |
             desktopApp/build/compose/binaries/main/msi/*
             desktopApp/build/compose/binaries/main/dmg/*
-            desktopApp/build/compose/binaries/main/app-image/*
             desktopApp/build/compose/binaries/main/appimage/*
 
   release:
@@ -186,6 +186,7 @@ jobs:
             dist/OpenPulse-Android/*.apk
             dist/OpenPulse-Desktop-Windows-*/**/*.msi
             dist/OpenPulse-Desktop-macOS-*/**/*.dmg
+            dist/OpenPulse-Desktop-Linux-*/**/*.AppImage
 
   # OpenPulse Dev: every push to main replaces the pre-release "dev" with the new build, which the
   # dev app's updater follows. Pre-releases never count as "latest", so normal users don't see it.
@@ -208,7 +209,7 @@ jobs:
         run: |
           shopt -s globstar nullglob
           version=$(grep -oP '^version-name = "\K[^"]+' gradle/libs.versions.toml)
-          files=(dist/OpenPulse-Android/*.apk dist/OpenPulse-Desktop-Windows-*/**/*.msi dist/OpenPulse-Desktop-macOS-*/**/*.dmg)
+          files=(dist/OpenPulse-Android/*.apk dist/OpenPulse-Desktop-Windows-*/**/*.msi dist/OpenPulse-Desktop-macOS-*/**/*.dmg dist/OpenPulse-Desktop-Linux-*/**/*.AppImage)
           printf '%s\n' "${files[@]}"
           git log -1 --pretty='%s' > notes.txt
           gh release delete dev --cleanup-tag --yes || true

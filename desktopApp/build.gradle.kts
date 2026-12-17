@@ -197,6 +197,14 @@ compose.desktop {
             jvmArgs += "-Dopenpulse.dataDir=.openpulse-dev"
             jvmArgs += "-Dnucleus.app.id=app.openpulse.dev"
         }
+        // Same as `run` below and conveyor.conf: the window class (Linux) and the AWT internals (macOS).
+        val os = org.gradle.internal.os.OperatingSystem.current()
+        if (os.isLinux) jvmArgs += "--add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED"
+        if (os.isMacOsX) {
+            jvmArgs += "--add-opens=java.desktop/sun.awt=ALL-UNNAMED"
+            jvmArgs += "--add-opens=java.desktop/sun.lwawt=ALL-UNNAMED"
+            jvmArgs += "--add-opens=java.desktop/sun.lwawt.macosx=ALL-UNNAMED"
+        }
         // -PpackageJavaHome=<JDK> packages with that JDK (and its architecture), e.g. an x64 JDK
         // on Windows on ARM, where the bundled SQLite driver has no arm64 binary.
         providers.gradleProperty("packageJavaHome").orNull?.let { javaHome = it }
@@ -394,9 +402,27 @@ val conveyorMakeLinuxApp =
         standardInput = System.`in`
     }
 
+// Without Conveyor: wraps the app folder jpackage builds. This is what CI uses.
+// Usage: `./gradlew :desktopApp:packageLinuxAppImage --no-configuration-cache` on Linux.
+tasks.register("packageLinuxAppImage") {
+    group = "distribution"
+    description = "Build the app with jpackage and wrap it into a portable .AppImage."
+    dependsOn("createDistributable")
+    val name = if (isDevBuild) "openpulse-dev" else "OpenPulse"
+    wrapAsAppImage(layout.buildDirectory.dir("compose/binaries/main/app/$name").get().asFile, name)
+}
+
 tasks.register("packageConveyorAppImage") {
     group = "distribution"
     description = "Wrap Conveyor's linux-app output (./output) into a portable .AppImage."
+    wrapAsAppImage(rootDir.resolve("output"), "simpmusic")
+}
+
+/** Wraps [appFolder], whose program is bin/[launcher], into build/compose/binaries/main/appimage/. */
+fun Task.wrapAsAppImage(
+    appFolder: File,
+    launcher: String,
+) {
     // Captures project references (rootDir, layout, libs catalog) inside
     // doLast — necessary for the per-build paths, incompatible with the
     // Gradle 9 configuration cache. This is a manual one-shot packaging
@@ -407,13 +433,12 @@ tasks.register("packageConveyorAppImage") {
     )
 
     doLast {
-        val appName = "OpenPulse"
-        val conveyorOutput = rootDir.resolve("output")
-        if (!conveyorOutput.exists()) {
-            throw GradleException(
-                "Conveyor output (./output) not found. Run `conveyor " +
-                    "-Kapp.machines=linux.amd64.glibc make linux-app` first.",
-            )
+        val appName = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
+        // The normal app keeps the id the media widget looks for (JvmMediaPlayerHandlerImpl).
+        val desktopId = "com-maxrave-simpmusic-MainKt" + if (isDevBuild) "-dev" else ""
+        val iconName = if (isDevBuild) "openpulse-dev" else "simpmusic"
+        if (!appFolder.resolve("bin/$launcher").exists()) {
+            throw GradleException("No app in $appFolder, build it first.")
         }
 
         val appimagetool =
@@ -424,7 +449,7 @@ tasks.register("packageConveyorAppImage") {
                 .resolve("appimagetool-x86_64.AppImage")
         if (!appimagetool.exists()) {
             downloadFile(
-                "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage",
+                "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage",
                 appimagetool,
             )
         }
@@ -434,25 +459,21 @@ tasks.register("packageConveyorAppImage") {
 
         val appDir =
             layout.buildDirectory
-                .dir("appimage/conveyor/$appName.AppDir")
+                .dir("appimage/OpenPulse.AppDir")
                 .get()
                 .asFile
         if (appDir.exists()) {
             appDir.deleteRecursively()
         }
 
-        // Stage scaffold (icon source) + Conveyor binary tree.
-        val appDirSrc = rootDir.resolve("composeApp/appimage")
-        if (appDirSrc.exists()) {
-            FileUtils.copyDirectory(appDirSrc, appDir)
-        } else {
-            appDir.mkdirs()
-        }
-        FileUtils.copyDirectory(conveyorOutput, appDir)
+        // `cp -a` keeps the execute bits of the launcher and the Java runtime.
+        appDir.mkdirs()
+        val copied = ProcessBuilder("cp", "-a", "$appFolder/.", appDir.path).inheritIO().start().waitFor()
+        if (copied != 0) throw GradleException("Copying $appFolder failed")
 
         // Ensure top-level PNG icon expected by appimagetool exists.
         val iconSrc = rootDir.resolve("composeApp/icon/circle_app_icon.png")
-        val iconDst = appDir.resolve("simpmusic.png")
+        val iconDst = appDir.resolve("$iconName.png")
         if (!iconDst.exists() && iconSrc.exists()) {
             FileUtils.copyFile(iconSrc, iconDst)
         }
@@ -460,7 +481,7 @@ tasks.register("packageConveyorAppImage") {
         val versionName =
             libs.versions.version.name
                 .get()
-        val desktopFile = appDir.resolve("simpmusic.desktop")
+        val desktopFile = appDir.resolve("$iconName.desktop")
         // This file, not Conveyor's, is what actually reaches the user: AppRun installs it into
         // ~/.local/share/applications and runs update-desktop-database. So every scheme listed in
         // `app.url-schemes` in conveyor.conf has to be repeated here as an x-scheme-handler MIME
@@ -471,14 +492,14 @@ tasks.register("packageConveyorAppImage") {
             """[Desktop Entry]
             |Type=Application
             |Version=1.0
-            |Name=OpenPulse
+            |Name=$appName
             |Comment=OpenPulse v$versionName - Musik & Videos ohne Tracking
-            |Exec=bin/simpmusic %u
-            |Icon=simpmusic
+            |Exec=bin/$launcher %u
+            |Icon=$iconName
             |Terminal=false
             |Categories=Audio;AudioVideo;
             |StartupWMClass=OpenPulse
-            |MimeType=x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
+            |MimeType=x-scheme-handler/openpulse;x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
             |
             """.trimMargin(),
         )
@@ -492,9 +513,9 @@ tasks.register("packageConveyorAppImage") {
             |
             |# Install icon into XDG dirs so GNOME/KDE pick it up the first time.
             |ICON_DIR="${'$'}HOME/.local/share/icons/hicolor/256x256/apps"
-            |if [ ! -f "${'$'}ICON_DIR/simpmusic.png" ] || [ "${'$'}HERE/simpmusic.png" -nt "${'$'}ICON_DIR/simpmusic.png" ]; then
+            |if [ ! -f "${'$'}ICON_DIR/$iconName.png" ] || [ "${'$'}HERE/$iconName.png" -nt "${'$'}ICON_DIR/$iconName.png" ]; then
             |    mkdir -p "${'$'}ICON_DIR"
-            |    cp "${'$'}HERE/simpmusic.png" "${'$'}ICON_DIR/simpmusic.png"
+            |    cp "${'$'}HERE/$iconName.png" "${'$'}ICON_DIR/$iconName.png"
             |    gtk-update-icon-cache -f -t "${'$'}HOME/.local/share/icons/hicolor" 2>/dev/null || true
             |fi
             |
@@ -502,13 +523,13 @@ tasks.register("packageConveyorAppImage") {
             |DESKTOP_DIR="${'$'}HOME/.local/share/applications"
             |mkdir -p "${'$'}DESKTOP_DIR"
             |APPIMAGE_PATH="${'$'}{APPIMAGE:-${'$'}SELF}"
-            |sed "s|Exec=bin/simpmusic|Exec=${'$'}APPIMAGE_PATH|" "${'$'}HERE/simpmusic.desktop" > "${'$'}DESKTOP_DIR/com-maxrave-simpmusic-MainKt.desktop"
+            |sed "s|Exec=bin/$launcher|Exec=\"${'$'}APPIMAGE_PATH\"|" "${'$'}HERE/$iconName.desktop" > "${'$'}DESKTOP_DIR/$desktopId.desktop"
             |update-desktop-database "${'$'}DESKTOP_DIR" 2>/dev/null || true
             |# Make this entry, which now points at this AppImage, the one that opens our links. With
             |# several versions integrated (AppImageLauncher writes an entry per AppImage, each claiming
             |# the schemes), xdg-open took the first entry by name, an old version: it lost the Discord
             |# and Last.fm callbacks, since it hands links to the running app the old way (#2894).
-            |xdg-mime default com-maxrave-simpmusic-MainKt.desktop x-scheme-handler/simpmusic x-scheme-handler/wordbyword 2>/dev/null || true
+            |xdg-mime default $desktopId.desktop x-scheme-handler/openpulse x-scheme-handler/simpmusic x-scheme-handler/wordbyword 2>/dev/null || true
             |
             |# Cap glibc's per-thread malloc arenas.
             |#
@@ -524,26 +545,29 @@ tasks.register("packageConveyorAppImage") {
             |export MALLOC_ARENA_MAX=2
             |
             |cd "${'$'}HERE"
-            |exec bin/simpmusic "${'$'}@"
+            |exec "bin/$launcher" "${'$'}@"
             |
             """.trimMargin(),
         )
         appRun.setExecutable(true, false)
 
-        // Conveyor's launcher lives at output/bin/simpmusic (lowercase).
-        val appExecutable = appDir.resolve("bin/simpmusic")
-        if (appExecutable.exists() && !appExecutable.canExecute()) {
-            appExecutable.setExecutable(true)
-        }
-
-        val outputAppImage = appDir.parentFile.resolve("$appName-x86_64.AppImage")
+        val outputAppImage =
+            layout.buildDirectory
+                .file("compose/binaries/main/appimage/OpenPulse-${installerVersion()}-x86_64.AppImage")
+                .get()
+                .asFile
+        outputAppImage.parentFile.mkdirs()
         val process =
             ProcessBuilder(
                 appimagetool.canonicalPath,
-                "$appName.AppDir",
-                outputAppImage.name,
+                appDir.name,
+                outputAppImage.path,
             ).directory(appDir.parentFile)
-                .apply { environment()["ARCH"] = "x86_64" }
+                .apply {
+                    environment()["ARCH"] = "x86_64"
+                    // The tool is an AppImage itself; this way it needs no FUSE on the build machine.
+                    environment()["APPIMAGE_EXTRACT_AND_RUN"] = "1"
+                }
                 .inheritIO()
                 .start()
 

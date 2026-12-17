@@ -205,7 +205,9 @@ fun DesktopSidebar(
                     saveState = true
                 }
                 launchSingleTop = true
-                restoreState = true
+                // Home always opens the start page: restoring would bring back what was opened
+                // from it, such as the search.
+                restoreState = screen != BottomNavScreen.Home
             }
         }
     }

@@ -26,8 +26,6 @@
 | Windows mit ARM-Prozessor | `OpenPulse-…-arm64.msi` |
 | Android | `OpenPulse-…-android-universal.apk` (passt auf jedes Gerät) |
 
-[OpenPulse Dev](https://github.com/AlphaMiro9/OpenPulse/releases/tag/dev) ist die Testversion mit den neuesten Änderungen. Sie installiert sich neben der normalen App und kann Fehler haben.
-
 ## Bilder
 
 | Songtexte, die mitlaufen | Videos suchen |

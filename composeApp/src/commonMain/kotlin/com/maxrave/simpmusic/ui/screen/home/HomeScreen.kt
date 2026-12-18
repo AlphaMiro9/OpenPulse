@@ -47,10 +47,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -122,6 +120,7 @@ import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.openUrl
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.layerBackdrop
 import com.maxrave.simpmusic.expect.ui.rememberBackdrop
@@ -141,6 +140,9 @@ import com.maxrave.simpmusic.ui.component.DropdownButton
 import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.ExpandableChip
 import com.maxrave.simpmusic.ui.component.FootgunsStarDialog
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
+import com.maxrave.simpmusic.ui.component.GlassDropdownMenu
+import com.maxrave.simpmusic.ui.component.GlassRim
 import com.maxrave.simpmusic.ui.component.HomeDiscoverSection
 import com.maxrave.simpmusic.ui.component.HomeItem
 import com.maxrave.simpmusic.ui.component.HomeItemContentPlaylist
@@ -161,6 +163,7 @@ import com.maxrave.simpmusic.ui.component.ShareSavedLyricsDialog
 import com.maxrave.simpmusic.ui.component.TopBarBackWidth
 import com.maxrave.simpmusic.ui.component.TopSearch
 import com.maxrave.simpmusic.ui.component.homeCardAspectRatio
+import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.component.topSearchSlot
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.icon.Notifications
@@ -697,7 +700,7 @@ fun HomeScreen(
         var doNotShowAgain by rememberSaveable {
             mutableStateOf(false)
         }
-        AlertDialog(
+        GlassAlertDialog(
             title = {
                 Text(stringResource(Res.string.warning))
             },
@@ -1121,6 +1124,7 @@ fun HomeScreen(
                     if (searchInRow) Spacer(Modifier.width(TopBarBackWidth))
                     Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
                         HomeAccountButton(
+                            backdrop = chipBackdrop,
                             accountName = accountInfo?.first,
                             thumbnailUrl = accountInfo?.second,
                             navController = navController,
@@ -1257,6 +1261,7 @@ private const val CHIP_FADE_STEPS = 24
  */
 @Composable
 private fun HomeAccountButton(
+    backdrop: PlatformBackdrop,
     accountName: String?,
     thumbnailUrl: String?,
     navController: NavController,
@@ -1283,8 +1288,9 @@ private fun HomeAccountButton(
             size = 44.dp,
             contentDescription = displayName,
             modifier = Modifier.clickable { menuOpen = true },
+            backdrop = backdrop,
         )
-        DropdownMenu(
+        GlassDropdownMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false },
             // The draft's 280dp (also Material's widest menu item) instead of wrapping its content,
@@ -1345,6 +1351,8 @@ private fun AccountAvatar(
     size: Dp,
     contentDescription: String?,
     modifier: Modifier = Modifier,
+    // Glass for the stand-in shown without a picture, like the buttons beside it; null draws it plain.
+    backdrop: PlatformBackdrop? = null,
 ) {
     val avatarModifier =
         Modifier
@@ -1369,7 +1377,12 @@ private fun AccountAvatar(
         )
     } else {
         Box(
-            modifier = avatarModifier.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            modifier =
+                if (backdrop != null) {
+                    Modifier.size(size).liquidGlass(backdrop, CircleShape, highlight = GlassRim).clip(CircleShape).then(modifier)
+                } else {
+                    avatarModifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                },
             contentAlignment = Alignment.Center,
         ) {
             Icon(

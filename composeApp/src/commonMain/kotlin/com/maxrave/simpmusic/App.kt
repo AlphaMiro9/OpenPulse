@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
 import com.maxrave.simpmusic.ui.screen.home.analytics.formatDateTime
 import com.maxrave.simpmusic.ui.screen.videos.VideoWatchScreen
 import com.maxrave.simpmusic.viewModel.VideoWatch
@@ -613,6 +613,8 @@ fun App(
         // On Desktop the page is the panel: its colour is painted outside the recorded layer, and
         // colorScheme.background carries the seed's hue, which the glass's saturation boost brings out.
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
+        // The page behind App's own dialogs and the sidebar's menus, while the recording shows what is there.
+        val dialogBackdrop = backdrop.takeIf { isDesktopShell && !isInFullscreen && !videoWatchOpen }
         Scaffold(
             // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
             // layers of their own, so a press inside one (closing the update dialog, say) does not count.
@@ -766,6 +768,8 @@ fun App(
                     }
                     // Desktop: back and search sit in the top row of the content panel, see DesktopTopBar.
                     val desktopTopBar = isDesktopShell && isTablet && !isInFullscreen
+                    // Its glass refracts the pages below it, so they are recorded without the bar.
+                    val topBarBackdrop = rememberBackdrop(desktopPanel)
                     Column(Modifier.fillMaxSize()) {
                         Row(
                             Modifier.fillMaxWidth().weight(1f),
@@ -794,16 +798,18 @@ fun App(
                                 ) {
                                     if (isTablet && !isInFullscreen) {
                                         if (isDesktopShell) {
-                                            DesktopSidebar(
-                                                navController = navController,
-                                                containerColor = desktopPanel,
-                                                showAnalyticsTab = showAnalyticsTab,
-                                                showMixForYouTab = showMixForYouTab,
-                                                // No end padding: the content panel's own 8dp is the gap between the two.
-                                                modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
-                                                onPaneLayoutChanged = { viewModel.savePaneLayout() },
-                                            ) { klass ->
-                                                viewModel.reloadDestination(klass)
+                                            CompositionLocalProvider(LocalAppBackdrop provides dialogBackdrop) {
+                                                DesktopSidebar(
+                                                    navController = navController,
+                                                    containerColor = desktopPanel,
+                                                    showAnalyticsTab = showAnalyticsTab,
+                                                    showMixForYouTab = showMixForYouTab,
+                                                    // No end padding: the content panel's own 8dp is the gap between the two.
+                                                    modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
+                                                    onPaneLayoutChanged = { viewModel.savePaneLayout() },
+                                                ) { klass ->
+                                                    viewModel.reloadDestination(klass)
+                                                }
                                             }
                                         } else {
                                             AppNavigationRail(
@@ -842,6 +848,8 @@ fun App(
                                                     // the Row above, which takes in the sidebar as well.
                                                     if (isLiquidGlassEnabled == TRUE && !isDesktopShell && isTablet && !isInFullscreen) {
                                                         Modifier.layerBackdrop(backdrop)
+                                                    } else if (isLiquidGlassEnabled == TRUE && desktopTopBar) {
+                                                        Modifier.layerBackdrop(topBarBackdrop)
                                                     } else {
                                                         Modifier
                                                     },
@@ -873,7 +881,7 @@ fun App(
                                                 )
                                             }
                                         }
-                                        if (desktopTopBar) DesktopTopBar(navController)
+                                        if (desktopTopBar) DesktopTopBar(navController, topBarBackdrop)
                                         if (!isDesktopShell) {
                                             tabletMiniPlayer(Modifier.padding(innerPadding).align(Alignment.BottomCenter))
                                         }
@@ -1011,7 +1019,8 @@ fun App(
 
                 if (sleepTimerState.isDone) {
                     Logger.w("MainActivity", "Sleep Timer Done: $sleepTimerState")
-                    AlertDialog(
+                    GlassAlertDialog(
+                        page = dialogBackdrop,
                         properties =
                             DialogProperties(
                                 dismissOnBackPress = false,
@@ -1053,7 +1062,8 @@ fun App(
                     var updateProgress by remember(response) { mutableStateOf<Float?>(null) }
                     var updateError by remember(response) { mutableStateOf<String?>(null) }
                     val updateScope = rememberCoroutineScope()
-                    AlertDialog(
+                    GlassAlertDialog(
+                        page = dialogBackdrop,
                         properties =
                             DialogProperties(
                                 dismissOnBackPress = false,
@@ -1200,7 +1210,8 @@ fun App(
 
                 hotfixNotice?.let { notice ->
                     // A message sent with a hotfix (docs/hotfix.json), shown once.
-                    AlertDialog(
+                    GlassAlertDialog(
+                        page = dialogBackdrop,
                         onDismissRequest = { viewModel.dismissHotfixNotice() },
                         confirmButton = {
                             TextButton(onClick = { viewModel.dismissHotfixNotice() }) {
@@ -1230,7 +1241,8 @@ fun App(
                             viewModel.dismissNotificationPermissionDialog(doNotShowAgain)
                         }
                     }
-                    AlertDialog(
+                    GlassAlertDialog(
+                        page = dialogBackdrop,
                         onDismissRequest = {
                             dismissPermissionDialog()
                         },

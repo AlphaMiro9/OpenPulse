@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
@@ -53,6 +52,7 @@ import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.ui.component.BarEnter
 import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Close
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1531,7 +1531,7 @@ fun LocalPlaylistScreen(
         )
     }
     if (showSyncAlertDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             containerColor = rememberSurfaceDarkColors().container,
             titleContentColor = rememberSurfaceDarkColors().content,
             textContentColor = rememberSurfaceDarkColors().content,
@@ -1556,7 +1556,7 @@ fun LocalPlaylistScreen(
         )
     }
     if (showUnsyncAlertDialog) {
-        AlertDialog(
+        GlassAlertDialog(
             containerColor = rememberSurfaceDarkColors().container,
             titleContentColor = rememberSurfaceDarkColors().content,
             textContentColor = rememberSurfaceDarkColors().content,

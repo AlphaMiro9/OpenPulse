@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.Checkbox
@@ -76,6 +75,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -116,7 +116,10 @@ import com.maxrave.simpmusic.expect.setAppIcon
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.LibrarySyncDialog
 import com.maxrave.simpmusic.expect.ui.LoginSyncDialog
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.expect.ui.syncedAgo
 import com.maxrave.simpmusic.expect.ui.filePickerResult
 import com.maxrave.simpmusic.expect.ui.fileSaverResult
@@ -137,13 +140,13 @@ import com.maxrave.simpmusic.ui.component.BarEnter
 import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
+import com.maxrave.simpmusic.ui.component.GlassBarButton
+import com.maxrave.simpmusic.ui.component.GlassSearchField
 import com.maxrave.simpmusic.ui.component.LoadingDialog
 import com.maxrave.simpmusic.ui.component.LocalSettingSearch
 import com.maxrave.simpmusic.ui.component.RippleIconButton
-import com.maxrave.simpmusic.ui.component.SearchTextField
 import com.maxrave.simpmusic.ui.component.SettingGroup
-import com.maxrave.simpmusic.ui.component.SettingGroupShape
-import com.maxrave.simpmusic.ui.component.settingGroupBackground
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
@@ -160,6 +163,7 @@ import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestina
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.SpotifyLoginDestination
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.md_theme_dark_primary
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
@@ -222,6 +226,7 @@ import simpmusic.composeapp.generated.resources.add_an_account
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
+import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.other_ai_model
 import simpmusic.composeapp.generated.resources.search_ai_models
 import simpmusic.composeapp.generated.resources.search_settings
@@ -733,6 +738,7 @@ fun SettingScreen(
     }
 
     val settingListState = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
     // What is typed in the search field at the top of the list. Every row and group filters itself
     // against it through LocalSettingSearch, so nothing below has to know the search exists.
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -755,18 +761,22 @@ fun SettingScreen(
     // taller than the glow, so the glow has fully left before the branch ever switches — no jump.
     // graphicsLayer reads the state in the DRAW phase, so scrolling redraws without recomposing.
     // Tinted with the app's own primary rather than the song playing: this page is about the app.
-    AmbientThemeGlow(
-        tint = MaterialTheme.colorScheme.primary,
-        modifier =
-            Modifier.graphicsLayer {
-                translationY =
-                    if (settingListState.firstVisibleItemIndex == 0) {
-                        -settingListState.firstVisibleItemScrollOffset.toFloat()
-                    } else {
-                        -size.height
-                    }
-            },
-    )
+    // Recorded for the glass of the search field and the back button above it.
+    val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+    Box(Modifier.fillMaxSize().then(if (LocalLiquidGlassEnabled.current) Modifier.layerBackdrop(backdrop) else Modifier)) {
+        AmbientThemeGlow(
+            tint = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier.graphicsLayer {
+                    translationY =
+                        if (settingListState.firstVisibleItemIndex == 0) {
+                            -settingListState.firstVisibleItemScrollOffset.toFloat()
+                        } else {
+                            -size.height
+                        }
+                },
+        )
+    }
     CompositionLocalProvider(LocalSettingSearch provides searchText) {
         LazyColumn(
             state = settingListState,
@@ -784,6 +794,7 @@ fun SettingScreen(
                     // The toolbar's in-list copy, stretched across the list's side margin so it sits exactly
                     // where the pinned copy appears; the list's top padding already clears the status bar.
                     SettingTopBar(
+                        backdrop = backdrop,
                         onBack = { navController.navigateUp() },
                         windowInsets = WindowInsets(0),
                         modifier =
@@ -794,14 +805,13 @@ fun SettingScreen(
                                 layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
                             },
                     )
-                    SearchTextField(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        placeholder = stringResource(Res.string.search_settings),
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        // The groups' own corner and fill, so the field reads as one of them.
-                        shape = SettingGroupShape,
-                        containerColor = settingGroupBackground(),
+                    GlassSearchField(
+                        backdrop = backdrop,
+                        text = searchQuery,
+                        onTextChange = { searchQuery = it },
+                        hint = stringResource(Res.string.search_settings),
+                        onSearch = { focusManager.clearFocus() },
+                        modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
                     )
                     // Above every section, and inside item 0 rather than an item of its own, for the
                     // glow reason above.
@@ -3043,7 +3053,7 @@ fun SettingScreen(
     val basisAlertData by viewModel.basicAlertData.collectAsStateWithLifecycle()
     if (basisAlertData != null) {
         val alertBasicState = basisAlertData ?: return
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { viewModel.setBasicAlertData(null) },
             title = {
                 Text(
@@ -3093,7 +3103,7 @@ fun SettingScreen(
             )
         var pendingHex by rememberSaveable { mutableStateOf(customThemeColorHex.takeLast(6)) }
         val parsedColor = parseThemeColorHex(pendingHex)
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { showColorPickerDialog = false },
             title = { Text(text = stringResource(Res.string.custom_color), style = typo().titleSmall) },
             text = {
@@ -3362,7 +3372,7 @@ fun SettingScreen(
     if (alertData != null) {
         val alertState = alertData ?: return
         // AlertDialog
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { viewModel.setAlertData(null) },
             title = {
                 Text(
@@ -3658,6 +3668,7 @@ fun SettingScreen(
         exit = BarExit,
     ) {
         SettingTopBar(
+            backdrop = backdrop,
             onBack = { navController.navigateUp() },
             // The house recipe from AlbumScreen's bars, thinned: ultraThin's built-in tint stacked
             // on this page's dark ground read as a solid lid. 0.3 keeps the blur doing the work and
@@ -3674,6 +3685,7 @@ fun SettingScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingTopBar(
+    backdrop: PlatformBackdrop,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
@@ -3686,16 +3698,15 @@ private fun SettingTopBar(
             )
         },
         navigationIcon = {
-            Box(Modifier.padding(horizontal = 5.dp)) {
-                RippleIconButton(
-                    SimpIcons.ArrowBackIosNew,
-                    Modifier.size(32.dp),
-                    true,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    onBack()
-                }
-            }
+            GlassBarButton(
+                backdrop,
+                SimpIcons.ArrowBackIosNew,
+                stringResource(Res.string.op_back),
+                // 16dp from the edge with the bar's own 4dp, in line with the groups below.
+                modifier = Modifier.padding(start = 12.dp, end = 8.dp),
+                iconSize = 18.dp,
+                onClick = onBack,
+            )
         },
         windowInsets = windowInsets,
         modifier = modifier,
@@ -3718,7 +3729,7 @@ private fun ImportProgressDialog(
     onDismiss: () -> Unit,
 ) {
     val finished = progress is ImportProgress.Success || progress is ImportProgress.Error
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = { if (finished) onDismiss() },
         properties =
             DialogProperties(
@@ -3817,7 +3828,7 @@ private fun AiModelPickerDialog(
     val models = (state as? AiModelsState.Loaded)?.models
     val manual = typing || state is AiModelsState.Unavailable
     val value = if (manual) typed else selected
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

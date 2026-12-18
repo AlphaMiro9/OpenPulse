@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.RadioButton
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.maxrave.domain.data.model.loginsync.LoginSyncHostState
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
 import com.maxrave.simpmusic.ui.component.QrCodeImage
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.LoginSyncHostViewModel
@@ -61,7 +61,7 @@ actual fun LoginSyncDialog(onDismiss: () -> Unit) {
             state is LoginSyncHostState.NoNetwork ||
             state is LoginSyncHostState.Failed ||
             state is LoginSyncHostState.Rejected
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(Res.string.login_sync_desktop_title), style = typo().titleSmall) },
         text = {

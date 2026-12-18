@@ -1,6 +1,5 @@
 package com.maxrave.simpmusic.ui.component
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,7 +25,7 @@ fun BlogPromoDialog(
     onVisitBlog: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
-    AlertDialog(
+    GlassAlertDialog(
         properties =
             DialogProperties(
                 dismissOnBackPress = true,

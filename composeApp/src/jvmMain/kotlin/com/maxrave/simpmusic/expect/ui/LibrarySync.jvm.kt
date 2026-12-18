@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.RadioButton
@@ -36,6 +35,7 @@ import com.maxrave.domain.data.model.librarysync.SyncPeer
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LibrarySyncHostRepository
 import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.ui.component.GlassAlertDialog
 import com.maxrave.simpmusic.ui.component.QrCodeImage
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
@@ -86,7 +86,7 @@ actual fun LibrarySyncDialog(onDismiss: () -> Unit) {
     DisposableEffect(viewModel) { onDispose { viewModel.close() } }
 
     val showingQr = pairing !is LibrarySyncPairingState.Idle && pairing !is LibrarySyncPairingState.Paired
-    AlertDialog(
+    GlassAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(Res.string.library_sync_title), style = typo().titleSmall) },
         text = {
@@ -220,7 +220,7 @@ actual fun LibrarySyncDialog(onDismiss: () -> Unit) {
     )
 
     removing?.let { peer ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(text = stringResource(Res.string.library_sync_remove_title, peer.name), style = typo().titleSmall) },
             text = { Text(text = stringResource(Res.string.library_sync_remove_message, peer.name)) },
@@ -267,7 +267,7 @@ fun LibrarySyncLoginPrompt(sharedViewModel: SharedViewModel) {
         customThemeColor = parseThemeColorHex(customThemeColorHex),
         systemFont = systemFont,
     ) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = {},
             title = { Text(text = stringResource(Res.string.library_sync_logins_title, logins.fromName), style = typo().titleSmall) },
             text = { Text(text = stringResource(Res.string.library_sync_logins_message, logins.services.joinToString { it.label })) },

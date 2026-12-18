@@ -50,7 +50,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -1524,7 +1523,7 @@ fun NowPlayingBottomSheet(
 
     if (sleepTimerWarning) {
         SheetTheme {
-            AlertDialog(
+            GlassAlertDialog(
                 containerColor = rememberSurfaceDarkColors().container,
                 onDismissRequest = { sleepTimerWarning = false },
                 confirmButton = {
@@ -1556,7 +1555,7 @@ fun NowPlayingBottomSheet(
 
     pendingDeleteLyrics?.let { delete ->
         SheetTheme {
-            AlertDialog(
+            GlassAlertDialog(
                 containerColor = rememberSurfaceDarkColors().container,
                 onDismissRequest = { pendingDeleteLyrics = null },
                 confirmButton = {
@@ -1594,7 +1593,7 @@ fun NowPlayingBottomSheet(
         }
 
         SheetTheme {
-            AlertDialog(
+            GlassAlertDialog(
                 onDismissRequest = { mainLyricsProvider = false },
                 containerColor = rememberSurfaceDarkColors().container,
                 title = {

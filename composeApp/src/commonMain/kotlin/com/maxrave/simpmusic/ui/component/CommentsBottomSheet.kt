@@ -29,7 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -254,7 +253,7 @@ fun CommentsBottomSheet(
                 }
             }
             if (showLogIn) {
-                AlertDialog(
+                GlassAlertDialog(
                     title = { Text(stringResource(Res.string.log_in)) },
                     text = { Text(stringResource(Res.string.comments_log_in_message)) },
                     confirmButton = {

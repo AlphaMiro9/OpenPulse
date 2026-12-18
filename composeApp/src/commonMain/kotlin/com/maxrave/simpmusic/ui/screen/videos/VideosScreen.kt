@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -31,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -73,16 +73,23 @@ import com.maxrave.domain.data.model.pulse.PulseExplore
 import com.maxrave.domain.data.model.pulse.PulseSearchFilter
 import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.expect.ui.fileSaverResult
 import com.maxrave.simpmusic.expect.ui.filePickerResult
+import com.maxrave.simpmusic.expect.ui.layerBackdrop
+import com.maxrave.simpmusic.expect.ui.rememberBackdrop
 import com.maxrave.simpmusic.extension.mouseDragScroll
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
 import com.maxrave.simpmusic.ui.component.EndOfPage
+import com.maxrave.simpmusic.ui.component.GlassBarButton
+import com.maxrave.simpmusic.ui.component.GlassControlSize
+import com.maxrave.simpmusic.ui.component.GlassDropdownMenu
+import com.maxrave.simpmusic.ui.component.GlassRim
+import com.maxrave.simpmusic.ui.component.GlassSearchField
 import com.maxrave.simpmusic.ui.component.SearchTextField
-import com.maxrave.simpmusic.ui.component.TopBarBackWidth
 import com.maxrave.simpmusic.ui.component.TopSearch
-import com.maxrave.simpmusic.ui.component.topSearchSlot
+import com.maxrave.simpmusic.ui.component.liquidGlass
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.MoreVert
@@ -90,6 +97,7 @@ import com.maxrave.simpmusic.ui.icon.Refresh
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideoChannelDestination
+import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.VideoListState
 import com.maxrave.simpmusic.viewModel.VideosTab
@@ -102,6 +110,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.app_icon
 import simpmusic.composeapp.generated.resources.op_add_watch_later
+import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.op_clear_history
 import simpmusic.composeapp.generated.resources.op_date_any
 import simpmusic.composeapp.generated.resources.op_date_day
@@ -142,6 +151,7 @@ import simpmusic.composeapp.generated.resources.op_upload_date
 import simpmusic.composeapp.generated.resources.op_views
 import simpmusic.composeapp.generated.resources.op_watch_history
 import simpmusic.composeapp.generated.resources.op_watch_later
+import simpmusic.composeapp.generated.resources.reload
 import simpmusic.composeapp.generated.resources.videos
 
 /** YouTube's red, used for the LIVE badge. */
@@ -223,33 +233,55 @@ fun VideosScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
     ) {
-        VideosTopBar(
-            searching = searching,
-            query = query,
-            onQuery = viewModel::setQuery,
-            onOpenSearch = { searchOpen = true },
-            onCloseSearch = {
-                searchOpen = false
-                if (tab == VideosTab.SEARCH) viewModel.selectTab(VideosTab.FEED)
-            },
-            onSearch = {
-                searchOpen = false
-                viewModel.search()
-            },
-            onRefresh = refresh,
-        )
-        if (tab == VideosTab.SEARCH) {
-            SearchFilterRow(filter, viewModel::setFilter)
-        } else if (!searching) {
-            CategoryRow(
-                tab = tab,
-                exploreKind = exploreKind,
-                onTab = viewModel::selectTab,
-                onExplore = { kind ->
-                    viewModel.selectTab(VideosTab.EXPLORE)
-                    viewModel.selectExplore(kind)
-                },
-            )
+        val desktopBar by TopSearch.shown
+        // The bar and the chips stand on the page's plain ground, which is all their glass refracts.
+        val backdrop = rememberBackdrop(MaterialTheme.colorScheme.background)
+        Box {
+            if (LocalLiquidGlassEnabled.current) Box(Modifier.matchParentSize().layerBackdrop(backdrop))
+            Column {
+                val closeSearch = {
+                    searchOpen = false
+                    if (tab == VideosTab.SEARCH) viewModel.selectTab(VideosTab.FEED)
+                }
+                if (desktopBar) {
+                    VideosDesktopBar(
+                        backdrop = backdrop,
+                        query = query,
+                        onQuery = viewModel::setQuery,
+                        onSearch = { if (query.isNotBlank()) viewModel.search() },
+                        canGoBack = tab == VideosTab.SEARCH || navController.previousBackStackEntry != null,
+                        onBack = { if (tab == VideosTab.SEARCH) closeSearch() else navController.navigateUp() },
+                        onRefresh = refresh,
+                    )
+                } else {
+                    VideosTopBar(
+                        searching = searching,
+                        query = query,
+                        onQuery = viewModel::setQuery,
+                        onOpenSearch = { searchOpen = true },
+                        onCloseSearch = closeSearch,
+                        onSearch = {
+                            searchOpen = false
+                            viewModel.search()
+                        },
+                        onRefresh = refresh,
+                    )
+                }
+                if (tab == VideosTab.SEARCH) {
+                    SearchFilterRow(backdrop, filter, viewModel::setFilter)
+                } else if (!searching) {
+                    CategoryRow(
+                        backdrop = backdrop,
+                        tab = tab,
+                        exploreKind = exploreKind,
+                        onTab = viewModel::selectTab,
+                        onExplore = { kind ->
+                            viewModel.selectTab(VideosTab.EXPLORE)
+                            viewModel.selectExplore(kind)
+                        },
+                    )
+                }
+            }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f))
 
@@ -427,9 +459,7 @@ private fun VideosTopBar(
                 // Opening the search bar puts the cursor straight into the field, as YouTube does.
                 LaunchedEffect(Unit) { if (query.isBlank()) runCatching { focusRequester.requestFocus() } }
             } else {
-                // Desktop: the app's back button and search share this row, see DesktopTopBar.
-                val searchInRow by TopSearch.shown
-                Spacer(Modifier.width(if (searchInRow) 8.dp + TopBarBackWidth else 8.dp))
+                Spacer(Modifier.width(8.dp))
                 PlayLogo()
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -439,17 +469,72 @@ private fun VideosTopBar(
                     fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
-                    modifier = if (searchInRow) Modifier else Modifier.weight(1f),
+                    modifier = Modifier.weight(1f),
                 )
-                if (searchInRow) {
-                    Spacer(Modifier.padding(start = 16.dp, end = 4.dp).weight(1f).height(44.dp).topSearchSlot())
-                }
                 IconButton(onClick = onRefresh) {
                     Icon(SimpIcons.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                 }
                 IconButton(onClick = onOpenSearch) {
                     Icon(SimpIcons.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The Desktop bar, as on YouTube: logo and title on the left, the search in the middle, refresh on the
+ * right. The sides are equally wide, so the search stays centred; a narrow bar drops logo and title.
+ */
+@Composable
+private fun VideosDesktopBar(
+    backdrop: PlatformBackdrop,
+    query: String,
+    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
+    canGoBack: Boolean,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val focus = LocalFocusManager.current
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)) {
+        val showTitle = maxWidth >= 620.dp
+        val side = if (showTitle) 176.dp else GlassControlSize
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.width(side), verticalAlignment = Alignment.CenterVertically) {
+                GlassBarButton(backdrop, SimpIcons.ArrowBackIosNew, stringResource(Res.string.op_back), enabled = canGoBack, iconSize = 18.dp) {
+                    focus.clearFocus()
+                    onBack()
+                }
+                if (showTitle) {
+                    Spacer(Modifier.width(12.dp))
+                    PlayLogo()
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(Res.string.videos),
+                        style = typo().titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                GlassSearchField(
+                    backdrop = backdrop,
+                    text = query,
+                    onTextChange = onQuery,
+                    hint = stringResource(Res.string.op_search_videos),
+                    onSearch = {
+                        focus.clearFocus()
+                        onSearch()
+                    },
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                )
+            }
+            Box(Modifier.width(side), contentAlignment = Alignment.CenterEnd) {
+                GlassBarButton(backdrop, SimpIcons.Refresh, stringResource(Res.string.reload), onClick = onRefresh)
             }
         }
     }
@@ -468,6 +553,7 @@ private fun PlayLogo() {
 /** One row of categories, YouTube's chip bar: subscriptions, the trending lists, and your own lists. */
 @Composable
 private fun CategoryRow(
+    backdrop: PlatformBackdrop,
     tab: VideosTab,
     exploreKind: PulseExplore,
     onTab: (VideosTab) -> Unit,
@@ -492,32 +578,36 @@ private fun CategoryRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        YouTubeChip(stringResource(Res.string.op_feed), selected = tab == VideosTab.FEED) { onTab(VideosTab.FEED) }
+        YouTubeChip(stringResource(Res.string.op_feed), selected = tab == VideosTab.FEED, backdrop = backdrop) { onTab(VideosTab.FEED) }
         exploreLabels.forEach { (kind, label) ->
-            YouTubeChip(stringResource(label), selected = tab == VideosTab.EXPLORE && exploreKind == kind) { onExplore(kind) }
+            YouTubeChip(stringResource(label), selected = tab == VideosTab.EXPLORE && exploreKind == kind, backdrop = backdrop) { onExplore(kind) }
         }
         Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.2f)))
-        YouTubeChip(stringResource(Res.string.op_subscriptions), selected = tab == VideosTab.CHANNELS) { onTab(VideosTab.CHANNELS) }
-        YouTubeChip(stringResource(Res.string.op_watch_later), selected = tab == VideosTab.WATCH_LATER) { onTab(VideosTab.WATCH_LATER) }
-        YouTubeChip(stringResource(Res.string.op_watch_history), selected = tab == VideosTab.HISTORY) { onTab(VideosTab.HISTORY) }
+        YouTubeChip(stringResource(Res.string.op_subscriptions), selected = tab == VideosTab.CHANNELS, backdrop = backdrop) { onTab(VideosTab.CHANNELS) }
+        YouTubeChip(stringResource(Res.string.op_watch_later), selected = tab == VideosTab.WATCH_LATER, backdrop = backdrop) { onTab(VideosTab.WATCH_LATER) }
+        YouTubeChip(stringResource(Res.string.op_watch_history), selected = tab == VideosTab.HISTORY, backdrop = backdrop) { onTab(VideosTab.HISTORY) }
     }
 }
 
-/** YouTube's chip: a small rounded rectangle, light when selected, grey otherwise. */
+/** YouTube's chip: a small rounded rectangle, light when selected, glass or plain grey otherwise. */
 @Composable
 private fun YouTubeChip(
     text: String,
     selected: Boolean,
     trailingArrow: Boolean = false,
+    backdrop: PlatformBackdrop? = null,
     onClick: () -> Unit,
 ) {
     val bg = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
     val fg = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
+    val shape = RoundedCornerShape(8.dp)
+    val glass = backdrop?.takeIf { !selected && LocalLiquidGlassEnabled.current }
     Row(
         Modifier
             .height(32.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
+            .then(if (glass != null) Modifier.liquidGlass(glass, shape, highlight = GlassRim) else Modifier)
+            .clip(shape)
+            .then(if (glass != null) Modifier else Modifier.background(bg))
             .clickable(onClick = onClick)
             .padding(start = 12.dp, end = if (trailingArrow) 6.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -532,6 +622,7 @@ private fun YouTubeChip(
 /** YouTube's search filters as chips with a drop-down each: sort, upload date, length. */
 @Composable
 private fun SearchFilterRow(
+    backdrop: PlatformBackdrop,
     filter: PulseSearchFilter,
     onFilter: (PulseSearchFilter) -> Unit,
 ) {
@@ -554,18 +645,21 @@ private fun SearchFilterRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilterChip(
+            backdrop = backdrop,
             title = Res.string.op_sort,
             labels = sortLabels,
             selected = sorts.indexOf(filter.sort),
             isDefault = filter.sort == PulseSearchFilter.Sort.RELEVANCE,
         ) { onFilter(filter.copy(sort = sorts[it])) }
         FilterChip(
+            backdrop = backdrop,
             title = Res.string.op_upload_date,
             labels = dateLabels,
             selected = dates.indexOf(filter.uploadDate),
             isDefault = filter.uploadDate == PulseSearchFilter.UploadDate.ANY,
         ) { onFilter(filter.copy(uploadDate = dates[it])) }
         FilterChip(
+            backdrop = backdrop,
             title = Res.string.op_duration,
             labels = durationLabels,
             selected = durations.indexOf(filter.duration),
@@ -577,6 +671,7 @@ private fun SearchFilterRow(
 /** A chip that shows its current choice (or its title while unchanged) and opens a list to pick from. */
 @Composable
 private fun FilterChip(
+    backdrop: PlatformBackdrop,
     title: StringResource,
     labels: List<StringResource>,
     selected: Int,
@@ -589,8 +684,9 @@ private fun FilterChip(
             text = if (isDefault) stringResource(title) else stringResource(labels[selected]),
             selected = !isDefault,
             trailingArrow = true,
+            backdrop = backdrop,
         ) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        GlassDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             labels.forEachIndexed { i, label ->
                 DropdownMenuItem(
                     text = {
@@ -758,7 +854,7 @@ fun VideoCard(
                 IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
                     Icon(SimpIcons.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(20.dp))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.op_listen_audio), style = typo().labelSmall) },
                         onClick = {

@@ -2,25 +2,14 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -31,43 +20,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.toSize
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
-import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination
-import com.maxrave.simpmusic.ui.theme.typo
 import kotlin.reflect.KClass
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
@@ -94,10 +72,13 @@ object TopSearch {
 }
 
 /** Pages whose own top row takes back and search in. On every other page they get a row above it. */
-private val InlinePages = listOf(HomeDestination::class, MusicDestination::class, VideosDestination::class, LibraryDestination::class)
+private val InlinePages = listOf(HomeDestination::class, MusicDestination::class, LibraryDestination::class)
+
+/** Pages with a back button and a search of their own, which a second search above would only repeat. */
+private val OwnSearchPages = listOf(SettingsDestination::class, VideosDestination::class)
 
 private val TopBarHeight = 56.dp
-private val ControlSize = 44.dp
+private val ControlSize = GlassControlSize
 private val EdgePadding = 16.dp
 
 /** Room an inline page leaves before its row's first item, which otherwise starts at 16dp. */
@@ -114,7 +95,7 @@ private class TopBarPage(
 
 private val LocalTopBarPage = staticCompositionLocalOf<TopBarPage?> { null }
 
-/** Wraps a Desktop page: leaves the bar's row free above it, unless the page takes the bar in. */
+/** Wraps a Desktop page: leaves the bar's row free above it, unless the page takes the bar in or needs none. */
 @Composable
 fun DesktopTopBarPage(
     destination: KClass<*>,
@@ -125,7 +106,7 @@ fun DesktopTopBarPage(
     Box(
         Modifier
             .fillMaxSize()
-            .padding(top = if (shown && destination !in InlinePages) TopBarHeight else 0.dp)
+            .padding(top = if (shown && destination !in InlinePages && destination !in OwnSearchPages) TopBarHeight else 0.dp)
             .onPlaced { page.coordinates = it },
     ) {
         CompositionLocalProvider(LocalTopBarPage provides page, content = content)
@@ -147,10 +128,14 @@ fun Modifier.topSearchSlot(): Modifier {
 /**
  * Back and the search field in the top row of the Desktop content panel. One field for all pages,
  * drawn over them, so it keeps its text and focus when typing in it opens the search page: there it
- * takes the whole row, on [InlinePages] it fits into the room the page's own row leaves.
+ * takes the whole row, on [InlinePages] it fits into the room the page's own row leaves. Its glass
+ * refracts [backdrop], which records the pages and must not take in the bar itself.
  */
 @Composable
-fun DesktopTopBar(navController: NavController) {
+fun DesktopTopBar(
+    navController: NavController,
+    backdrop: PlatformBackdrop,
+) {
     DisposableEffect(Unit) {
         TopSearch.shown.value = true
         onDispose { TopSearch.shown.value = false }
@@ -173,9 +158,10 @@ fun DesktopTopBar(navController: NavController) {
     LaunchedEffect(slot) { if (slot != null) lastSlot = slot }
     // 1 in the page's own row, 0 across the whole row. Only a change of page is animated; within a
     // page the field follows its room at once.
-    val inline by animateFloatAsState(if (inlinePage != null) 1f else 0f, tween(250), label = "topBarInline")
-    // The page uses its whole row itself, as Videos does while searching there, or is not laid out yet.
-    if (inlinePage != null && slot == null) return
+    val ownSearch = OwnSearchPages.any { destination?.hasRoute(it) == true }
+    val inline by animateFloatAsState(if (inlinePage != null || ownSearch) 1f else 0f, tween(250), label = "topBarInline")
+    // The page brings its own search, or is not laid out yet.
+    if (ownSearch || (inlinePage != null && slot == null)) return
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
@@ -193,106 +179,36 @@ fun DesktopTopBar(navController: NavController) {
                 TopSearch.focusRequester.requestFocus()
             }
         }
-        Box(
-            Modifier
-                .offset(x = EdgePadding, y = top)
-                .size(ControlSize)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(enabled = canGoBack) { navController.navigateUp() }
-                .alpha(if (canGoBack) 1f else 0.4f),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(SimpIcons.ArrowBackIosNew, stringResource(Res.string.op_back), Modifier.size(18.dp))
-        }
+        GlassBarButton(
+            backdrop,
+            SimpIcons.ArrowBackIosNew,
+            stringResource(Res.string.op_back),
+            enabled = canGoBack,
+            iconSize = 18.dp,
+            modifier = Modifier.offset(x = EdgePadding, y = top),
+        ) { navController.navigateUp() }
         if (compact) {
-            Box(
-                Modifier
-                    .offset(x = end - ControlSize, y = top)
-                    .size(ControlSize)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable {
-                        focusField = true
-                        openSearchPage()
-                    },
-                contentAlignment = Alignment.Center,
+            GlassBarButton(
+                backdrop,
+                SimpIcons.Search,
+                stringResource(Res.string.search),
+                Modifier.offset(x = end - ControlSize, y = top),
             ) {
-                Icon(SimpIcons.Search, stringResource(Res.string.search), Modifier.size(22.dp))
+                focusField = true
+                openSearchPage()
             }
             return@BoxWithConstraints
         }
-        Row(
-            Modifier
-                .offset(x = start, y = top)
-                .width(end - start)
-                .height(ControlSize)
-                .clip(RoundedCornerShape(ControlSize / 2))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable {
-                    openSearchPage()
-                    TopSearch.focusRequester.requestFocus()
-                }.padding(start = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                SimpIcons.Search,
-                contentDescription = stringResource(Res.string.search),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-            Box(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                if (text.isEmpty()) {
-                    Text(
-                        stringResource(Res.string.op_top_search_hint),
-                        style = typo().bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-                BasicTextField(
-                    value = text,
-                    onValueChange = {
-                        text = it
-                        openSearchPage()
-                    },
-                    singleLine = true,
-                    textStyle = typo().bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .focusRequester(TopSearch.focusRequester)
-                            .onFocusChanged {
-                                TopSearch.focused.value = it.isFocused
-                                if (it.isFocused) openSearchPage()
-                            }.onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.key) {
-                                    Key.Enter, Key.NumPadEnter -> {
-                                        TopSearch.submit?.invoke(text.trim())
-                                        true
-                                    }
-
-                                    Key.Escape -> {
-                                        focusManager.clearFocus()
-                                        true
-                                    }
-
-                                    else -> false
-                                }
-                            },
-                )
-            }
-            if (text.isNotEmpty()) {
-                Box(
-                    Modifier.size(32.dp).clip(CircleShape).clickable { text = "" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(SimpIcons.Close, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
+        GlassSearchField(
+            backdrop = backdrop,
+            text = text,
+            onTextChange = { text = it },
+            hint = stringResource(Res.string.op_top_search_hint),
+            onSearch = { TopSearch.submit?.invoke(text.trim()) },
+            onOpen = openSearchPage,
+            onFocusChange = { TopSearch.focused.value = it },
+            focusRequester = TopSearch.focusRequester,
+            modifier = Modifier.offset(x = start, y = top).width(end - start),
+        )
     }
 }

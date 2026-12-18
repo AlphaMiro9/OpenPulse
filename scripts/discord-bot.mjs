@@ -200,6 +200,8 @@ async function devBuild() {
       const titles = commitTitles(cmp.commits).reverse(); // newest first
       if (titles.length) changes = `**Neu seit ${base.tag_name}:**\n` + titles.slice(0, 10).map((t) => '• ' + t).join('\n')
         + (titles.length > 10 ? `\n… und ${titles.length - 10} weitere` : '');
+      // Built together with a release: nothing is newer, so say what that release brought.
+      else changes = `**Gleicher Stand wie ${base.tag_name}:**\n\n` + await notes(base, stable[1]);
     } catch { /* keep the release text */ }
   }
   const ch = await devChannel();
@@ -213,7 +215,7 @@ async function devBuild() {
       timestamp: rel.published_at,
     }],
     components: linkButtons([['Dev-APK herunterladen', apk.browser_download_url], ['Auf GitHub', rel.html_url]]),
-  });
+  }, true);
   // Older dev posts point at a deleted release: drop their buttons.
   if (res && res.recent) {
     for (const m of res.recent) {

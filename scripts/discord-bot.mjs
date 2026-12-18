@@ -216,6 +216,17 @@ async function devBuild() {
     }],
     components: linkButtons([['Dev-APK herunterladen', apk.browser_download_url], ['Auf GitHub', rel.html_url]]),
   }, true);
+  // Older dev posts that only say "OpenPulse x.y.z" get that version's release notes.
+  for (const m of TOKEN ? await api('GET', `/channels/${ch.id}/messages?limit=50`) : []) {
+    const embed = (m.embeds || [])[0];
+    const only = mine(m) && embed && (embed.description || '').match(/^OpenPulse (\d+\.\d+\.\d+)\s*(?=\n|$)/);
+    const of = only && stable.find((s) => s.tag_name === 'v' + only[1]);
+    if (!of) continue;
+    const description = `**Gleicher Stand wie ${of.tag_name}:**\n\n` + await notes(of, stable[stable.indexOf(of) + 1]) + embed.description.slice(only[0].length);
+    const { title, url, color, timestamp, footer } = embed;
+    if (!DRY) await api('PATCH', `/channels/${ch.id}/messages/${m.id}`, { embeds: [{ title, url, color, timestamp, footer: { text: footer.text, icon_url: ICON }, description }], allowed_mentions: { parse: [] } });
+    log(`✎ #${ch.name}: Beschreibung nachgetragen (${title})`);
+  }
   // Older dev posts point at a deleted release: drop their buttons.
   if (res && res.recent) {
     for (const m of res.recent) {

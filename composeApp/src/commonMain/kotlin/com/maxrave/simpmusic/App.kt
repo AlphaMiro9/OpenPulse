@@ -546,17 +546,6 @@ fun App(
             it.hasRoute(FullscreenDestination::class) || it.hasRoute(WrappedDestination::class)
         } == true
     }
-    // Developer switch: start on the Videos tab with -Dopenpulse.start=videos (used to check that tab in builds).
-    var devStartDone by remember { mutableStateOf(false) }
-    LaunchedEffect(navBackStackEntry) {
-        // Waits for the first destination: navigating before the graph is set throws.
-        if (!devStartDone && navBackStackEntry != null &&
-            getPlatform() == Platform.Desktop && System.getProperty("openpulse.start") == "videos"
-        ) {
-            devStartDone = true
-            navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination)
-        }
-    }
     LaunchedEffect(isLocalTrackingEnabled) {
         // Analytics has nothing to show without tracking, so nobody is left standing on it.
         if (isLocalTrackingEnabled != TRUE &&

@@ -12,6 +12,7 @@
 		000000000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* Assets.xcassets */; };
 		000000000000000000000032 /* CastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000033 /* CastBridge.swift */; };
 		000000000000000000000034 /* GoogleCastStatic in Frameworks */ = {isa = PBXBuildFile; productRef = 000000000000000000000035 /* GoogleCastStatic */; };
+		000000000000000000000040 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000041 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -20,6 +21,7 @@
 		000000000000000000000009 /* ComposeApp.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ComposeApp.framework; path = "../iosFramework/build/bin/$(KOTLIN_TARGET)/$(KOTLIN_FRAMEWORK_VARIANT)/ComposeApp.framework"; sourceTree = SOURCE_ROOT; };
 		000000000000000000000016 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		000000000000000000000033 /* CastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CastBridge.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -50,6 +52,7 @@
 				000000000000000000000007 /* OpenPulseApp.swift */,
 				000000000000000000000033 /* CastBridge.swift */,
 				000000000000000000000016 /* Assets.xcassets */,
+				000000000000000000000041 /* InfoPlist.strings */,
 			);
 			path = OpenPulse;
 			sourceTree = "<group>";
@@ -103,6 +106,7 @@
 			knownRegions = (
 				en,
 				Base,
+				de,
 			);
 			mainGroup = 000000000000000000000002;
 			packageReferences = (
@@ -123,10 +127,22 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000017 /* Assets.xcassets in Resources */,
+				000000000000000000000040 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		000000000000000000000041 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				000000000000000000000042 /* de */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		00000000000000000000000E /* Build Kotlin framework */ = {

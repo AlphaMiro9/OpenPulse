@@ -1,0 +1,5 @@
+NSCameraUsageDescription = "Den Code auf deinem Computer scannen, um ihn zu verbinden.";
+NSLocalNetworkUsageDescription = "Geräte und Musikdienste in deinem WLAN finden.";
+NSMicrophoneUsageDescription = "Musik in deiner Nähe hören, um den Song zu erkennen.";
+NSPhotoLibraryAddUsageDescription = "Cover und Songtext-Bilder in deinen Fotos speichern.";
+NSPhotoLibraryUsageDescription = "Ein Bild für deine Playlists auswählen.";

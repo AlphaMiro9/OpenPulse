@@ -89,8 +89,6 @@ jobs:
           cp -R build/ios/OpenPulse.xcarchive/Products/Applications/OpenPulse.app build/ios/Payload/
           app=build/ios/Payload/OpenPulse.app
           version=$(sed -n 's/^version-name *= *"\(.*\)"/\1/p' gradle/libs.versions.toml)
-          code=$(sed -n 's/^version-code *= *"\(.*\)"/\1/p' gradle/libs.versions.toml)
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $code" "$app/Info.plist"
           echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
           for fw in "$app"/Frameworks/*.framework; do
             [ -d "$fw" ] && codesign --force --sign - "$fw"

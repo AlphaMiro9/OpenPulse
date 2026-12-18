@@ -29,11 +29,6 @@ jobs:
           path: ~/.konan
           key: konan-sim-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts') }}
           restore-keys: konan-sim-
-      # Every module is compiled even after one fails, so one run shows all errors.
-      - name: Compile
-        run: >-
-          python3 scripts/build-ios-framework.py :composeApp:compileKotlinIosSimulatorArm64 --continue
-          "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" --max-workers=2
       - name: Link framework
         run: >-
           python3 scripts/build-ios-framework.py :iosFramework:linkDebugFrameworkIosSimulatorArm64
@@ -54,8 +49,8 @@ jobs:
 
   ipa:
     name: IPA
-    needs: simulator
-    runs-on: macos-26
+    # GitHub hands out Intel Macs at once; Apple ones can be out for a long time.
+    runs-on: macos-26-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -69,12 +64,17 @@ jobs:
           path: ~/.konan
           key: konan-ipa-${{ hashFiles('gradle/libs.versions.toml', '**/*.gradle.kts') }}
           restore-keys: konan-ipa-
+      # Every module is compiled even after one fails, so one run shows all errors.
+      - name: Compile
+        run: >-
+          python3 scripts/build-ios-framework.py :composeApp:compileKotlinIosArm64 --continue
+          "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC"
       # The release cache keeps the link within this runner's memory.
       - name: Build framework
         run: >-
           python3 scripts/build-ios-framework.py :iosFramework:linkReleaseFrameworkIosArm64
           -Pkotlin.native.binary.enableReleaseBinaryCache=true
-          "-Dorg.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC" --max-workers=2
+          "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC" --max-workers=2
       - name: Archive app
         run: >-
           xcodebuild archive -quiet -project iosApp/OpenPulse.xcodeproj -scheme OpenPulse -configuration Release

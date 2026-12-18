@@ -8,6 +8,7 @@
     <string name="album_length">%1$s Songs  %2$s</string>
     <string name="view_count">%1$s Aufrufe</string>
     <string name="clear_search_history">Suchverlauf leeren</string>
+    <string name="op_recent_searches">Letzte Suchen</string>
     <string name="liked">Gefällt mir</string>
     <string name="liked_songs">Lieblingssongs</string>
     <string name="liked_songs_by">von %1$s</string>

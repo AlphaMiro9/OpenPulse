@@ -154,6 +154,9 @@ fun DesktopTopBar(
     }
 
     val inlinePage = InlinePages.firstOrNull { destination?.hasRoute(it) == true }
+    // Back on a start page the search is over: left standing, its text would open the next one on old
+    // suggestions. Albums and artists opened from the results keep it for the way back.
+    LaunchedEffect(inlinePage) { if (inlinePage != null) text = "" }
     val slot = inlinePage?.let { TopSearch.slots[it] }
     var lastSlot by remember { mutableStateOf(Rect.Zero) }
     LaunchedEffect(slot) { if (slot != null) lastSlot = slot }

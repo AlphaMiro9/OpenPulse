@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -172,6 +173,7 @@ import simpmusic.composeapp.generated.resources.everything_you_need
 import simpmusic.composeapp.generated.resources.in_search
 import simpmusic.composeapp.generated.resources.no_results_found
 import simpmusic.composeapp.generated.resources.op_back
+import simpmusic.composeapp.generated.resources.op_recent_searches
 import simpmusic.composeapp.generated.resources.playlists
 import simpmusic.composeapp.generated.resources.podcasts
 import simpmusic.composeapp.generated.resources.recognize_song
@@ -328,11 +330,13 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isExpanded, searchText, isFocused) {
+    LaunchedEffect(isExpanded, searchText, isFocused, inTopBar) {
         searchUIType =
             if (searchText.isNotEmpty() && isExpanded) {
                 SearchUIType.SEARCH_SUGGESTIONS
-            } else if (isFocused && isExpanded) {
+            } else if (isFocused && isExpanded && !inTopBar) {
+                // Clicking Desktop's top field is what opens this page, so there the moods stay and
+                // carry the recent searches above them.
                 SearchUIType.SEARCH_HISTORY
             } else if (searchText.isEmpty()) {
                 SearchUIType.EMPTY
@@ -710,6 +714,18 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
+                            if (inTopBar && searchHistory.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    RecentSearches(
+                                        searches = searchHistory.take(RECENT_SEARCHES_SHOWN),
+                                        onSearch = {
+                                            searchText = it
+                                            submitSearch(it)
+                                        },
+                                        onClear = { searchViewModel.deleteSearchHistory() },
+                                    )
+                                }
+                            }
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Column(
                                     modifier =
@@ -1393,6 +1409,39 @@ fun SuggestItemRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+/** How many recent searches Desktop shows above the moods. */
+private const val RECENT_SEARCHES_SHOWN = 8
+
+@Composable
+private fun RecentSearches(
+    searches: List<String>,
+    onSearch: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.op_recent_searches),
+                style = typo().titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onClear) {
+                Text(
+                    text = stringResource(Res.string.clear_search_history),
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            searches.forEach { search ->
+                Chip(isSelected = false, text = search) { onSearch(search) }
             }
         }
     }

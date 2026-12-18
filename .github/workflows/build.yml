@@ -211,6 +211,11 @@ jobs:
           version=$(grep -oP '^version-name = "\K[^"]+' gradle/libs.versions.toml)
           files=(dist/OpenPulse-Android/*.apk dist/OpenPulse-Desktop-Windows-*/**/*.msi dist/OpenPulse-Desktop-macOS-*/**/*.dmg dist/OpenPulse-Desktop-Linux-*/**/*.AppImage)
           printf '%s\n' "${files[@]}"
-          git log -1 --pretty='%s' > notes.txt
+          # A release's own commit only says "OpenPulse x.y.z", so its release notes are shown instead.
+          if [ "$(git log -1 --pretty='%s')" = "OpenPulse $version" ] && [ -f ".github/release-notes/v$version.md" ]; then
+            cp ".github/release-notes/v$version.md" notes.txt
+          else
+            git log -1 --pretty='%s' > notes.txt
+          fi
           gh release delete dev --cleanup-tag --yes || true
           gh release create dev "${files[@]}" --prerelease --target "$GITHUB_SHA" --title "OpenPulse Dev $version-dev.$GITHUB_RUN_NUMBER" --notes-file notes.txt

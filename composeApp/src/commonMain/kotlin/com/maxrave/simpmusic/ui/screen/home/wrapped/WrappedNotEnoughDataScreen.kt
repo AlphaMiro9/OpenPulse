@@ -33,12 +33,12 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_back
+import simpmusic.composeapp.generated.resources.op_wrapped_need_days
 import simpmusic.composeapp.generated.resources.wrapped
-import simpmusic.composeapp.generated.resources.wrapped_not_enough_body
 import simpmusic.composeapp.generated.resources.wrapped_not_enough_days
 import simpmusic.composeapp.generated.resources.wrapped_not_enough_progress
 import simpmusic.composeapp.generated.resources.wrapped_not_enough_title
-import simpmusic.composeapp.generated.resources.wrapped_open_analytics
 
 /**
  * What the reel shows when the year is too thin to say anything true.
@@ -48,8 +48,7 @@ import simpmusic.composeapp.generated.resources.wrapped_open_analytics
  * as another feature having failed. It says the number out loud and shows the distance left, so the
  * answer is "come back later" rather than "something went wrong".
  *
- * Both ways out do the same thing: [onBack] pops back to Analytics, which is where the entry
- * banner lives and the only place this screen is reachable from.
+ * Both ways out do the same thing: [onBack] goes back to wherever the user came from.
  */
 @Composable
 fun WrappedNotEnoughDataScreen(
@@ -60,7 +59,7 @@ fun WrappedNotEnoughDataScreen(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .wrappedGround(),
     ) {
         Row(
             modifier =
@@ -103,7 +102,7 @@ fun WrappedNotEnoughDataScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = notEnoughBody(state.activeDays),
+                text = notEnoughBody(state.activeDays, state.requiredDays),
                 style = MaterialTheme.typography.bodyMedium,
             )
 
@@ -129,7 +128,7 @@ fun WrappedNotEnoughDataScreen(
                     .height(48.dp),
         ) {
             Text(
-                text = stringResource(Res.string.wrapped_open_analytics),
+                text = stringResource(Res.string.op_back),
                 style = MaterialTheme.typography.titleSmall,
             )
         }
@@ -146,9 +145,12 @@ fun WrappedNotEnoughDataScreen(
  * emphasis rather than a broken sentence.
  */
 @Composable
-private fun notEnoughBody(activeDays: Int): AnnotatedString {
+private fun notEnoughBody(
+    activeDays: Int,
+    requiredDays: Int,
+): AnnotatedString {
     val days = stringResource(Res.string.wrapped_not_enough_days, formatCount(activeDays))
-    val sentence = stringResource(Res.string.wrapped_not_enough_body, days)
+    val sentence = stringResource(Res.string.op_wrapped_need_days, days, formatCount(requiredDays))
     val start = sentence.indexOf(days)
     val emphasis = MaterialTheme.colorScheme.onSurface
     return buildAnnotatedString {

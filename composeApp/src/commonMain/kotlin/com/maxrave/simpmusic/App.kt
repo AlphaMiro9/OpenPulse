@@ -204,7 +204,6 @@ fun App(
     val systemFont by viewModel.getSystemFont().collectAsStateWithLifecycle(false)
     // Analytics only makes sense with local tracking on, so its tab follows that setting.
     val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val showAnalyticsTab = isLocalTrackingEnabled == TRUE
     // Mix for you comes from the signed-in YouTube account, so its tab follows the session — the
     // same condition that used to hide the chip inside Library.
     val isYouTubeLoggedIn by viewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(DataStoreManager.FALSE)
@@ -546,10 +545,9 @@ fun App(
             navController.navigate(com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination)
         }
     }
-    LaunchedEffect(showAnalyticsTab) {
-        // Turning tracking off removes the Analytics tab, so leaving the user standing on it would
-        // strand them on a screen no tab points at anymore.
-        if (!showAnalyticsTab &&
+    LaunchedEffect(isLocalTrackingEnabled) {
+        // Analytics has nothing to show without tracking, so nobody is left standing on it.
+        if (isLocalTrackingEnabled != TRUE &&
             navBackStackEntry?.destination?.hierarchy?.any {
                 it.hasRoute(AnalyticsDestination::class)
             } == true
@@ -678,7 +676,6 @@ fun App(
                                     viewModel = viewModel,
                                     onOpenNowPlaying = { isShowNowPlaylistScreen = true },
                                     isScrolledToTop = isScrolledToTop,
-                                    showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
                                     liquidGlass = isLiquidGlassEnabled == TRUE,
                                 ) { klass ->
@@ -687,7 +684,6 @@ fun App(
                             } else {
                                 AppBottomNavigationBar(
                                     navController = navController,
-                                    showAnalyticsTab = showAnalyticsTab,
                                     showMixForYouTab = showMixForYouTab,
                                 ) { klass ->
                                     viewModel.reloadDestination(klass)
@@ -802,7 +798,6 @@ fun App(
                                                 DesktopSidebar(
                                                     navController = navController,
                                                     containerColor = desktopPanel,
-                                                    showAnalyticsTab = showAnalyticsTab,
                                                     showMixForYouTab = showMixForYouTab,
                                                     // No end padding: the content panel's own 8dp is the gap between the two.
                                                     modifier = Modifier.padding(start = 8.dp, top = desktopPanelTop, bottom = 8.dp),
@@ -814,7 +809,6 @@ fun App(
                                         } else {
                                             AppNavigationRail(
                                                 navController = navController,
-                                                showAnalyticsTab = showAnalyticsTab,
                                                 showMixForYouTab = showMixForYouTab,
                                             ) { klass ->
                                                 viewModel.reloadDestination(klass)

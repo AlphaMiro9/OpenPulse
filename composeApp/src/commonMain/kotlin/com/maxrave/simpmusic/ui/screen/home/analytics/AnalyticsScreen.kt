@@ -366,7 +366,7 @@ fun AnalyticsScreen(
                         wrappedReady?.let { ready ->
                             WrappedEntryCard(
                                 wrapped = ready.wrapped,
-                                onClick = { navController.navigate(WrappedDestination) },
+                                onClick = { navController.navigate(WrappedDestination()) },
                             )
                         }
                     }

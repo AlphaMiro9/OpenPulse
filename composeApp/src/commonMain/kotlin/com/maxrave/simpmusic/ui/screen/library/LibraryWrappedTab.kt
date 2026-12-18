@@ -66,7 +66,7 @@ fun LibraryWrappedTab(
                 {
                     WrappedEntryCard(
                         wrapped = it.wrapped,
-                        onClick = { navController.navigate(WrappedDestination) },
+                        onClick = { navController.navigate(WrappedDestination()) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = CARD_GUTTER, vertical = 8.dp),
                     )
                 }

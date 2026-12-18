@@ -623,4 +623,14 @@
     <string name="month_full_oct">Ekim</string>
     <string name="month_full_nov">Kasım</string>
     <string name="month_full_dec">Aralık</string>
+    <string name="op_wrapped_progress">Müzikli %2$s günün %1$s tanesi tamam</string>
+    <string name="op_wrapped_tracking_off">Yılının sayılması için dinleme geçmişini aç</string>
+    <string name="op_wrapped_enable_message">OpenPulse’ın sana yılını gösterebilmesi için dinlediklerini hatırlaması gerekir. Hepsi senin cihazlarında kalır.</string>
+    <string name="op_wrapped_enable">Aç</string>
+    <string name="op_wrapped_need_days">OpenPulse, müzikli %2$s günden sonra sana yılını gösterir. Şu ana kadar: %1$s.</string>
+    <string name="op_wrapped_playlist">Oynatma listesi</string>
+    <string name="op_wrapped_playlist_name">En çok dinlediklerin %1$s</string>
+    <string name="op_wrapped_playlist_done">Oynatma listesi kitaplığında</string>
+    <string name="op_analytics_description">Şarkıların, sanatçıların ve dinleme süren</string>
+    <string name="op_wrapped_decade">%1$s yılları</string>
 </resources>

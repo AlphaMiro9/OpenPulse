@@ -991,4 +991,14 @@
     <string name="comments_load_error">Impossible de charger les commentaires</string>
     <string name="comment_post_error">Impossible de publier votre commentaire</string>
     <string name="comments_need_channel">Créez une chaîne YouTube pour laisser un commentaire</string>
+    <string name="op_wrapped_progress">%1$s jours sur %2$s avec de la musique</string>
+    <string name="op_wrapped_tracking_off">Active l’historique d’écoute pour que ton année compte</string>
+    <string name="op_wrapped_enable_message">Pour te montrer ton année, OpenPulse doit retenir ce que tu écoutes. Tout reste sur tes appareils.</string>
+    <string name="op_wrapped_enable">Activer</string>
+    <string name="op_wrapped_need_days">Après %2$s jours avec de la musique, OpenPulse te montre ton année. Pour l’instant, tu en as %1$s.</string>
+    <string name="op_wrapped_playlist">Playlist</string>
+    <string name="op_wrapped_playlist_name">Tes meilleurs titres %1$s</string>
+    <string name="op_wrapped_playlist_done">La playlist est dans ta bibliothèque</string>
+    <string name="op_analytics_description">Tes titres, tes artistes et ton temps d’écoute</string>
+    <string name="op_wrapped_decade">Années %1$s</string>
 </resources>

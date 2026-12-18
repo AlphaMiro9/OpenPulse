@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -29,11 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedColors
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.bandBounds
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatPercent
 import com.maxrave.simpmusic.ui.screen.home.wrapped.hourMeridiem
 import com.maxrave.simpmusic.ui.screen.home.wrapped.hourNumber
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedGround
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedPop
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedReveal
 import com.maxrave.simpmusic.viewModel.WrappedListeningBand
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import org.jetbrains.compose.resources.stringResource
@@ -57,9 +63,9 @@ import kotlin.math.sin
  * already learned: every hour keeps a dark wedge running the full depth of the ring behind its
  * value, because without that track an hour with one play and an hour with none look nearly
  * identical — the eye reads a short spoke as a missing tick rather than as "almost nothing here".
- * Geometry, hour order, the two-tier accent AND the roles they are drawn in are taken from
+ * Geometry, hour order and the two-tier accent are taken from
  * [com.maxrave.simpmusic.ui.screen.home.analytics.ListeningClockChart] rather than re-decided —
- * `primary` for the value, `onSurfaceVariant` at a tenth for the track — so a user who has seen
+ * only its accent is the reel's sweep — so a user who has seen
  * both cannot find them disagreeing about which hour was busiest or what colour "busy" is. The
  * drawing is repeated rather than called: that chart is a `Row` with a legend column beside it,
  * which neither this composition nor an always-dark share image can use, and its wedge helper is
@@ -80,7 +86,7 @@ fun WrappedClockCard(
     val youAre = stringResource(Res.string.wrapped_clock_you_are)
     val bandLabel = stringResource(clock.band.labelRes())
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize().wrappedGround()) {
         Spacer(Modifier.height(CARD_TOP_GAP))
         WrappedEyebrow(
             text = stringResource(Res.string.wrapped_clock_title),
@@ -97,11 +103,11 @@ fun WrappedClockCard(
                 playsByHour = clock.playsByHour,
                 peakHour = clock.peakHour,
                 use24Hour = use24Hour,
-                modifier = Modifier.size(min(maxWidth * RING_BLEED, maxHeight)),
+                modifier = Modifier.size(min(maxWidth * RING_BLEED, maxHeight)).wrappedPop(1),
             )
         }
 
-        Column(Modifier.padding(horizontal = WrappedTokens.ScreenPadding)) {
+        Column(Modifier.padding(horizontal = WrappedTokens.ScreenPadding).wrappedReveal(4)) {
             Text(
                 // Two deliberate lines rather than free wrapping: the band phrase is one unit in
                 // every language, and breaking before it keeps the block the shape it is drawn as.
@@ -152,17 +158,17 @@ private fun ListeningRing(
 
     // Read once, outside the draw lambda: MaterialTheme is a CompositionLocal and a DrawScope is
     // not a composition.
-    val accent = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = TRACK_ALPHA)
 
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val ink = Brush.horizontalGradient(WrappedColors.Sweep)
             val outer = size.minDimension / 2f
             val inner = outer * RING_INNER_RATIO
             hours.forEachIndexed { hour, count ->
                 val start = hour * HOUR_SWEEP + WEDGE_GAP / 2f - 90f
                 val sweep = HOUR_SWEEP - WEDGE_GAP
-                drawWedge(center, inner, outer, start, sweep, track)
+                drawWedge(center, inner, outer, start, sweep, SolidColor(track))
                 if (count > 0) {
                     drawWedge(
                         center = center,
@@ -170,12 +176,8 @@ private fun ListeningRing(
                         outer = inner + (outer - inner) * (count.toFloat() / max),
                         startDeg = start,
                         sweepDeg = sweep,
-                        color =
-                            if (count > max * BUSY_HOUR_FRACTION) {
-                                accent
-                            } else {
-                                accent.copy(alpha = QUIET_HOUR_ALPHA)
-                            },
+                        brush = ink,
+                        alpha = if (count > max * BUSY_HOUR_FRACTION) 1f else QUIET_HOUR_ALPHA,
                     )
                 }
             }
@@ -218,7 +220,8 @@ private fun DrawScope.drawWedge(
     outer: Float,
     startDeg: Float,
     sweepDeg: Float,
-    color: Color,
+    brush: Brush,
+    alpha: Float = 1f,
 ) {
     val path =
         Path().apply {
@@ -234,7 +237,7 @@ private fun DrawScope.drawWedge(
             }
             close()
         }
-    drawPath(path, color)
+    drawPath(path, brush, alpha)
 }
 
 /**

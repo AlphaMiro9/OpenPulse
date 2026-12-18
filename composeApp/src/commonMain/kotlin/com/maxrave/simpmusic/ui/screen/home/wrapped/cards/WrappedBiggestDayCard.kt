@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
@@ -24,8 +26,11 @@ import androidx.compose.ui.unit.sp
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.simpmusic.ui.screen.home.analytics.dayOfMonth
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthShortName
+import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedColors
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedGround
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedReveal
 import com.maxrave.simpmusic.viewModel.WrappedBiggestDay
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import org.jetbrains.compose.resources.stringResource
@@ -57,7 +62,7 @@ fun WrappedBiggestDayCard(
     // assuming it away.
     val day = wrapped.biggestDay ?: return
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize().wrappedGround()) {
         Spacer(Modifier.height(CARD_TOP_GAP))
         WrappedEyebrow(
             text = stringResource(Res.string.wrapped_biggest_day_title),
@@ -70,25 +75,24 @@ fun WrappedBiggestDayCard(
             // The card's hero, and its one named size. `titleLarge` already carries Bold and the
             // scale's title colour, so blowing it up needs no other argument.
             style =
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = DATE_FIGURE_SIZE,
+                wrappedFigureStyle(DATE_FIGURE_SIZE).copy(
                     lineHeight = DATE_FIGURE_LINE_HEIGHT,
                     letterSpacing = HERO_LETTER_SPACING,
                 ),
             // Four dp tighter than every other block: at this size the numerals' own side bearing
             // is already doing the job of the margin, and matching it optically means undercutting
             // it metrically.
-            modifier = Modifier.padding(start = WrappedTokens.ScreenPadding - 4.dp),
+            modifier = Modifier.padding(start = WrappedTokens.ScreenPadding - 4.dp).wrappedReveal(1),
         )
 
         Spacer(Modifier.weight(0.70f))
-        PlayCountLine(day)
+        Box(Modifier.wrappedReveal(3)) { PlayCountLine(day) }
 
         Spacer(Modifier.weight(0.60f))
-        DayAgainstTypical(day)
+        Box(Modifier.wrappedReveal(4)) { DayAgainstTypical(day) }
 
         Spacer(Modifier.weight(1.00f))
-        day.topTrack?.let { TopTrackLine(it, day.topTrackPlays) }
+        day.topTrack?.let { Box(Modifier.wrappedReveal(6)) { TopTrackLine(it, day.topTrackPlays) } }
         Spacer(Modifier.height(CARD_BOTTOM_GAP))
     }
 }
@@ -148,21 +152,21 @@ private fun DayAgainstTypical(day: WrappedBiggestDay) {
         }
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(COMPARISON_HEIGHT),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.fillMaxWidth().height(COMPARISON_HEIGHT).padding(horizontal = WrappedTokens.ScreenPadding),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.primary),
+                .background(Brush.linearGradient(WrappedColors.Fill), RoundedCornerShape(18.dp)),
         )
         Box(
             Modifier
                 .weight(1f)
                 .fillMaxHeight(typicalFraction)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(18.dp)),
         )
     }
 }

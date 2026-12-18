@@ -1196,4 +1196,14 @@
     <string name="app_icon_minimalism_dark">Minimalism Dark</string>
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Changing the app icon will close your app. Open it again from the new icon. Are you sure?</string>
+    <string name="op_wrapped_progress">%1$s of %2$s days with music collected</string>
+    <string name="op_wrapped_tracking_off">Turn on your listening history so your year counts</string>
+    <string name="op_wrapped_enable_message">To show you your year, OpenPulse has to remember what you listen to. It stays on your devices.</string>
+    <string name="op_wrapped_enable">Turn on</string>
+    <string name="op_wrapped_need_days">After %2$s days with music, OpenPulse shows you your year. So far you have %1$s.</string>
+    <string name="op_wrapped_playlist">Playlist</string>
+    <string name="op_wrapped_playlist_name">Your top songs %1$s</string>
+    <string name="op_wrapped_playlist_done">The playlist is in your library</string>
+    <string name="op_analytics_description">Your songs, artists and listening time</string>
+    <string name="op_wrapped_decade">%1$ss</string>
 </resources>

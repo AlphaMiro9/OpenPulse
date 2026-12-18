@@ -157,8 +157,10 @@ import com.maxrave.simpmusic.ui.icon.Error
 import com.maxrave.simpmusic.ui.icon.PeopleAlt
 import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.AppLogDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.CreditDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LoginDestination
@@ -173,6 +175,7 @@ import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
 import com.maxrave.simpmusic.viewModel.SettingsViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
+import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import com.mikepenz.aboutlibraries.entity.Library
 import com.mikepenz.aboutlibraries.ui.compose.ChipColors
 import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
@@ -198,6 +201,7 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.analytics
 import simpmusic.composeapp.generated.resources.app_icon_close_warning
 import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
 import simpmusic.composeapp.generated.resources.app_icon_minimalism_dark
@@ -226,7 +230,12 @@ import simpmusic.composeapp.generated.resources.add_an_account
 import simpmusic.composeapp.generated.resources.ai
 import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
+import simpmusic.composeapp.generated.resources.op_analytics_description
 import simpmusic.composeapp.generated.resources.op_back
+import simpmusic.composeapp.generated.resources.op_wrapped_enable
+import simpmusic.composeapp.generated.resources.op_wrapped_enable_message
+import simpmusic.composeapp.generated.resources.op_wrapped_progress
+import simpmusic.composeapp.generated.resources.op_wrapped_tracking_off
 import simpmusic.composeapp.generated.resources.other_ai_model
 import simpmusic.composeapp.generated.resources.search_ai_models
 import simpmusic.composeapp.generated.resources.search_settings
@@ -526,6 +535,9 @@ import simpmusic.composeapp.generated.resources.video_quality
 import simpmusic.composeapp.generated.resources.warning
 import simpmusic.composeapp.generated.resources.weekly
 import simpmusic.composeapp.generated.resources.what_segments_will_be_skipped
+import simpmusic.composeapp.generated.resources.wrapped
+import simpmusic.composeapp.generated.resources.wrapped_opening_title
+import simpmusic.composeapp.generated.resources.wrapped_year
 import simpmusic.composeapp.generated.resources.youtube_account
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language
 import simpmusic.composeapp.generated.resources.youtube_subtitle_language_message
@@ -604,6 +616,8 @@ fun SettingScreen(
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val wrappedViewModel: WrappedViewModel = koinViewModel()
+    val wrappedOverview by wrappedViewModel.overview.collectAsStateWithLifecycle()
     val blogNotificationEnabled by viewModel.blogNotificationEnabled.collectAsStateWithLifecycle()
     val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -859,6 +873,48 @@ fun SettingScreen(
                                 },
                             onClick = { showLibrarySyncDialog = true },
                         )
+                    }
+                    SettingGroup(title = stringResource(Res.string.wrapped)) {
+                        wrappedOverview?.years?.forEach { summary ->
+                            SettingItem(
+                                title = stringResource(Res.string.wrapped_year, summary.year.toString()),
+                                subtitle =
+                                    when {
+                                        summary.isReady -> stringResource(Res.string.wrapped_opening_title)
+                                        !localTrackingEnabled -> stringResource(Res.string.op_wrapped_tracking_off)
+                                        else ->
+                                            stringResource(
+                                                Res.string.op_wrapped_progress,
+                                                summary.activeDays.toString(),
+                                                summary.requiredDays.toString(),
+                                            )
+                                    },
+                                onClick = {
+                                    if (summary.isReady || localTrackingEnabled) {
+                                        navController.navigate(WrappedDestination(summary.year))
+                                    } else {
+                                        viewModel.setBasicAlertData(
+                                            SettingBasicAlertState(
+                                                title = runBlocking { getString(Res.string.wrapped_year, summary.year.toString()) },
+                                                message = runBlocking { getString(Res.string.op_wrapped_enable_message) },
+                                                confirm =
+                                                    runBlocking { getString(Res.string.op_wrapped_enable) } to {
+                                                        viewModel.setLocalTrackingEnabled(true)
+                                                    },
+                                                dismiss = runBlocking { getString(Res.string.cancel) },
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                        if (localTrackingEnabled) {
+                            SettingItem(
+                                title = stringResource(Res.string.analytics),
+                                subtitle = stringResource(Res.string.op_analytics_description),
+                                onClick = { navController.navigate(AnalyticsDestination) },
+                            )
+                        }
                     }
                     SettingGroup(title = stringResource(Res.string.user_interface)) {
                         val themeModeLabels =

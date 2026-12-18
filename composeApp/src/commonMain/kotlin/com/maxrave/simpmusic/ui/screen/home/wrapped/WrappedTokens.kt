@@ -6,20 +6,10 @@ import androidx.compose.ui.unit.dp
  * The only things Wrapped defines for itself: geometry the shell and the cards must agree on, and
  * how long a card holds.
  *
- * **There are no colours and no text sizes here, deliberately.** An earlier version of this file
- * carried a literal palette and a bespoke type ramp, and every card was then built out of raw
- * `Box` + border rather than the app's own surfaces — which is how a feature ends up looking like
- * it came from somewhere else. Wrapped takes:
- *
- * - **Colour** from `MaterialTheme.colorScheme`, inside the `MaterialExpressiveTheme` the shell
- *   wraps the reel in, whose scheme is `rememberDynamicColorScheme(seed = artwork, isDark = true,
- *   style = PaletteStyle.Vibrant)` — the same construction the M3 Expressive player uses.
- * - **Type** from `MaterialTheme.typography`, i.e. `typo()` in `ui/theme/Typo.kt`. The reel runs
- *   under `ForceDarkContent`, so that scale already resolves to white titles over muted body copy
- *   without any card asking for a colour.
- * - **Surfaces** from the app's own components — `LiquidGlassIconButton`, `LiquidGlassContainer`
- *   and `liquidGlass` over a `rememberBackdrop(...)` for anything floating over a card, and real
- *   Material 3 buttons for anything the user presses.
+ * Colours are not here: the logo's are in [WrappedColors], handed to the cards as the theme's roles
+ * by [WrappedCardTheme]. Cards name roles, never colours, and take their type from
+ * `MaterialTheme.typography`, i.e. `typo()` in `ui/theme/Typo.kt`. Anything floating over a card is
+ * the app's own glass, anything the user presses a real Material 3 button.
  *
  * A card that needs a size outside the type scale (the one enormous figure a card is built around)
  * takes `MaterialTheme.typography.displayLarge` and copies a font size onto it, so the family, the
@@ -44,8 +34,8 @@ object WrappedTokens {
     val GlassRimWidth = 1.dp
 
     /** How long each card holds before the reel advances on its own. */
-    const val CARD_DURATION_MS = 6_000L
+    const val CARD_DURATION_MS = 7_500L
 
-    /** The share card holds longer — it is the one the user is meant to act on. */
+    /** The share card holds longer — its bar fills slowly, and then it stays. */
     const val SHARE_CARD_DURATION_MS = 30_000L
 }

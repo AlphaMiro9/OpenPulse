@@ -146,14 +146,14 @@ fun AppNavigationGraph(
                 )
             }
         }
-        // Reached only from the Analytics screen's entry banner, so it inherits that screen's
-        // gate on local tracking. ForceDarkContent for a different reason than Analytics: the reel
-        // is drawn on its own near-black ground whatever the user's theme is, because it is an
+        // ForceDarkContent for a different reason than Analytics: the reel
+        // is drawn on its own grounds whatever the user's theme is, because it is an
         // event and because every card is also a share image that has to survive leaving the app.
-        screen<WrappedDestination> {
+        screen<WrappedDestination> { entry ->
             ForceDarkContent {
                 WrappedScreen(
                     navController = navController,
+                    year = entry.toRoute<WrappedDestination>().year,
                     hideNavBar = hideNavBar,
                     // Deliberately not the fullscreen player's `showNavBar(true)` + open sheet:
                     // leaving the reel goes back to Analytics, and raising the Now Playing sheet

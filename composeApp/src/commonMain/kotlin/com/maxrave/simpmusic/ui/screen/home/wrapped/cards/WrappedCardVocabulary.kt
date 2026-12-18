@@ -1,16 +1,23 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import coil3.compose.AsyncImage
@@ -18,46 +25,104 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedColors
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedFloat
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedPop
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedReveal
+import com.maxrave.simpmusic.viewModel.WrappedYear
 
 /**
- * The vocabulary every Wrapped card is built from — one artwork treatment, one texture, one
- * eyebrow, one type ramp.
+ * The vocabulary every Wrapped card is built from — one artwork treatment, one
+ * eyebrow, one way to print a huge figure.
  *
  * It lives in a file of its own rather than inside the card that first needed it, because all ten
  * cards use it and two different authors extend it. A shared helper hidden in card 01 reads as
- * card 01's private business, which is how a second scanline pass at a slightly different alpha
- * gets written for card 10 and the reel quietly stops looking like one object.
+ * card 01's private business, which is how a second version of it gets written for card 10 and the reel quietly stops looking like one object.
  *
  * Everything here is `internal`: shared across the package, invisible outside it.
  */
 
 /**
- * One artwork, always under the reel's scanlines.
+ * One artwork, as it is.
  *
- * Every card that shows a photograph shows it through this, so a cover behind the opening mosaic
- * and a 30dp thumbnail in a list are visibly the same material. No placeholder and no error slot,
- * matching the app's other artwork call sites: a cover that has not arrived leaves the ground
- * colour showing, which under these scrims is indistinguishable from a very dark cover.
+ * No placeholder and no error slot, matching the app's other artwork call sites: a cover that has
+ * not arrived leaves the ground showing.
  */
 @Composable
 internal fun WrappedArtwork(
     url: String?,
     modifier: Modifier = Modifier,
 ) {
-    AsyncImage(
-        model =
-            ImageRequest
-                .Builder(LocalPlatformContext.current)
-                .data(url)
-                .diskCachePolicy(CachePolicy.ENABLED)
-                .diskCacheKey(url ?: "")
-                .crossfade(550)
-                .build(),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier.wrappedScanlines(MaterialTheme.colorScheme.onSurface.copy(alpha = SCANLINE_ALPHA)),
-    )
+    // YouTube's 4:3 stills carry black bars above and below the picture; a square cut would show them.
+    val bars = url != null && LETTERBOXED_STILL.containsMatchIn(url)
+    Box(modifier.clipToBounds()) {
+        AsyncImage(
+            model =
+                ImageRequest
+                    .Builder(LocalPlatformContext.current)
+                    .data(url)
+                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCacheKey(url ?: "")
+                    .crossfade(550)
+                    .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().scale(if (bars) LETTERBOX_ZOOM else 1f),
+        )
+    }
 }
+
+/**
+ * A card's star: a sleeve or a portrait in the logo's light, springing in as the [step]th piece and
+ * then hanging in the air.
+ */
+@Composable
+internal fun WrappedCover(
+    url: String?,
+    modifier: Modifier = Modifier,
+    step: Int = 1,
+    tilt: Float = 0f,
+    shape: Shape = RoundedCornerShape(24.dp),
+) {
+    Box(
+        modifier =
+            modifier
+                .wrappedPop(step)
+                .wrappedFloat(tilt)
+                .drawBehind {
+                    val reach = size.maxDimension * 0.85f
+                    drawCircle(
+                        Brush.radialGradient(
+                            0.45f to WrappedColors.Pink.copy(alpha = 0.55f),
+                            0.75f to WrappedColors.Violet.copy(alpha = 0.18f),
+                            1f to WrappedColors.Violet.copy(alpha = 0f),
+                            radius = reach,
+                        ),
+                        reach,
+                    )
+                }.clip(shape)
+                .border(2.dp, Brush.linearGradient(WrappedColors.Sweep), shape),
+    ) {
+        WrappedArtwork(url = url, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** Everything the year has a picture for, most-played first, each used once. */
+internal fun WrappedYear.covers(): List<String> {
+    val all = topTracks.map { it.song.thumbnails } + topAlbums.map { it.album.thumbnails } + topArtists.map { it.artist.thumbnails }
+    return all.mapNotNull { url -> url?.takeIf { it.isNotBlank() } }.distinctByArtwork()
+}
+
+/** The style of a card's one huge figure: the logo's sweep as ink. */
+@Composable
+internal fun wrappedFigureStyle(size: TextUnit): TextStyle =
+    MaterialTheme.typography.titleLarge.copy(
+        brush = Brush.linearGradient(WrappedColors.Sweep),
+        fontSize = size,
+        fontWeight = FontWeight.ExtraBold,
+        lineHeight = 1.em,
+        letterSpacing = (-0.045).em,
+    )
 
 /**
  * Distinct by the *image*, not by the URL string.
@@ -85,33 +150,6 @@ private fun String.artworkKey(): String =
         ?: ARTWORK_SIZE_SEGMENT.replace(this, "")
 
 /**
- * A 1dp white hairline every 3dp, at 2.8% — the reel's one texture.
- *
- * It is what stops the cards reading as photographs with text on them: at this alpha nobody sees
- * lines, they see the artwork sitting *behind* something, which is the difference between a screen
- * and a printed object. Drawn as a single repeating-tile shader rather than a loop of drawLine, so
- * a full-bleed mosaic costs one rect per tile however tall the window gets.
- */
-internal fun Modifier.wrappedScanlines(hairline: Color): Modifier =
-    this.drawWithCache {
-        val period = SCANLINE_PERIOD.toPx()
-        val brush =
-            Brush.linearGradient(
-                0f to hairline,
-                SCANLINE_DUTY to hairline,
-                SCANLINE_DUTY to Color.Transparent,
-                1f to Color.Transparent,
-                start = Offset.Zero,
-                end = Offset(0f, period),
-                tileMode = TileMode.Repeated,
-            )
-        onDrawWithContent {
-            drawContent()
-            drawRect(brush)
-        }
-    }
-
-/**
  * The small uppercase line that tells the card what it is about.
  *
  * `bodySmall` — 11sp, the smallest step in the app's own scale and the nearest one to the
@@ -135,13 +173,9 @@ internal fun WrappedEyebrow(
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.22.em,
             ),
-        modifier = modifier,
+        modifier = modifier.wrappedReveal(0),
     )
 }
 
-private val SCANLINE_PERIOD = 3.dp
-
-/** One dp of the three-dp period is lit. */
-private const val SCANLINE_DUTY = 1f / 3f
-
-private const val SCANLINE_ALPHA = 0.028f
+private val LETTERBOXED_STILL = Regex("/(hq|sd)?default\\.jpg")
+private const val LETTERBOX_ZOOM = 1.36f

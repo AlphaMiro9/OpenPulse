@@ -10,24 +10,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedColors
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatPercent
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedGround
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedReveal
 import com.maxrave.simpmusic.viewModel.WrappedDecadeShare
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.analytics_decade_pre
+import simpmusic.composeapp.generated.resources.op_wrapped_decade
 import simpmusic.composeapp.generated.resources.wrapped_decades_caption
 import simpmusic.composeapp.generated.resources.wrapped_decades_title
 
@@ -47,7 +55,7 @@ fun WrappedDecadesCard(
     wrapped: WrappedYear,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize().wrappedGround()) {
         Spacer(Modifier.height(CARD_TOP_GAP))
         WrappedEyebrow(
             text = stringResource(Res.string.wrapped_decades_title),
@@ -55,7 +63,10 @@ fun WrappedDecadesCard(
         )
 
         Spacer(Modifier.height(30.dp))
-        Column(Modifier.fillMaxWidth().weight(1f)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = WrappedTokens.ScreenPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             wrapped.decades.forEachIndexed { index, decade ->
                 DecadeBar(decade = decade, rank = index)
             }
@@ -98,13 +109,15 @@ private fun ColumnScope.DecadeBar(
     val isWinner = rank == 0
     // Only the accent bar overrides the ink. Every other row is a dark container, which is exactly
     // what the scale's title colour is already correct against, so it passes nothing.
-    val onBar = if (isWinner) MaterialTheme.colorScheme.onPrimary else Color.Unspecified
+    val onBar = if (isWinner) Color.White else Color.Unspecified
 
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .weight(share + BAR_WEIGHT_FLOOR)
+                .wrappedReveal(rank + 1)
+                .clip(RoundedCornerShape(22.dp))
                 .background(barFill(rank))
                 .padding(horizontal = WrappedTokens.ScreenPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -132,7 +145,7 @@ private fun decadeLabel(decade: Int): String =
     if (decade < EARLIEST_NAMED_DECADE) {
         stringResource(Res.string.analytics_decade_pre, EARLIEST_NAMED_DECADE)
     } else {
-        "${decade}s"
+        stringResource(Res.string.op_wrapped_decade, decade.toString())
     }
 
 /**
@@ -145,14 +158,14 @@ private fun decadeLabel(decade: Int): String =
  * a hand-picked alpha would have to be re-tuned per cover; these do not.
  */
 @Composable
-private fun barFill(rank: Int): Color {
+private fun barFill(rank: Int): Brush {
     val scheme = MaterialTheme.colorScheme
     return when (rank) {
-        0 -> scheme.primary
-        1 -> scheme.surfaceContainerHighest
-        2 -> scheme.surfaceContainerHigh
-        3 -> scheme.surfaceContainer
-        else -> scheme.surfaceContainerLow
+        0 -> Brush.horizontalGradient(WrappedColors.Fill)
+        1 -> SolidColor(scheme.surfaceContainerHighest)
+        2 -> SolidColor(scheme.surfaceContainerHigh)
+        3 -> SolidColor(scheme.surfaceContainer)
+        else -> SolidColor(scheme.surfaceContainerLow)
     }
 }
 

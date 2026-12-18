@@ -39,6 +39,9 @@ import com.maxrave.domain.data.model.analytics.ListeningFingerprint
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatPercent
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedGround
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedPop
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedReveal
 import com.maxrave.simpmusic.viewModel.WrappedArchetype
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import org.jetbrains.compose.resources.StringResource
@@ -49,7 +52,6 @@ import simpmusic.composeapp.generated.resources.analytics_axis_consistency
 import simpmusic.composeapp.generated.resources.analytics_axis_discovery
 import simpmusic.composeapp.generated.resources.analytics_axis_diversity
 import simpmusic.composeapp.generated.resources.analytics_axis_replay
-import simpmusic.composeapp.generated.resources.analytics_no_previous
 import simpmusic.composeapp.generated.resources.wrapped_archetype_deep_diver
 import simpmusic.composeapp.generated.resources.wrapped_archetype_deep_diver_desc
 import simpmusic.composeapp.generated.resources.wrapped_archetype_devotee
@@ -91,7 +93,7 @@ fun WrappedTypeCard(
     val theWord = stringResource(Res.string.wrapped_type_the)
     val archetypeName = stringResource(wrapped.archetype.nameRes())
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(modifier.fillMaxSize().wrappedGround()) {
         Spacer(Modifier.height(CARD_TOP_GAP))
         WrappedEyebrow(
             text = stringResource(Res.string.wrapped_type_title),
@@ -107,21 +109,23 @@ fun WrappedTypeCard(
                 current = wrapped.stats.fingerprint,
                 previous = previous,
                 diameter = diameter,
-                modifier = Modifier.size(diameter),
+                modifier = Modifier.size(diameter).wrappedPop(1),
             )
         }
 
-        Column(Modifier.padding(horizontal = WrappedTokens.ScreenPadding)) {
-            RadarLegend(year = wrapped.year, hasPrevious = previous != null)
-            Spacer(Modifier.height(12.dp))
+        Column(Modifier.padding(horizontal = WrappedTokens.ScreenPadding).wrappedReveal(5)) {
+            // With one year on the chart there is nothing to tell apart.
+            if (previous != null) {
+                RadarLegend(year = wrapped.year)
+                Spacer(Modifier.height(12.dp))
+            }
             Text(
                 text = "$theWord\n$archetypeName",
                 // The card's hero, and its one named size: there is no big number here, so the name
                 // itself is the figure. `titleLarge` is already Bold in the scale's title colour,
                 // so enlarging it takes no weight and no colour argument.
                 style =
-                    MaterialTheme.typography.titleLarge.copy(
-                        fontSize = ARCHETYPE_SIZE,
+                    wrappedFigureStyle(ARCHETYPE_SIZE).copy(
                         lineHeight = ARCHETYPE_LINE_HEIGHT,
                         letterSpacing = (-0.03).em,
                     ),
@@ -225,10 +229,7 @@ private fun FingerprintRadar(
  * reader to work out for themselves that the comparison is missing rather than absent by choice.
  */
 @Composable
-private fun RadarLegend(
-    year: Int,
-    hasPrevious: Boolean,
-) {
+private fun RadarLegend(year: Int) {
     val legendStyle = MaterialTheme.typography.bodySmall
     val previousInk = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PREVIOUS_STROKE_ALPHA)
 
@@ -245,27 +246,23 @@ private fun RadarLegend(
             )
             Text(text = "$year", style = legendStyle)
         }
-        if (hasPrevious) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Canvas(Modifier.width(SWATCH_WIDTH).height(2.dp)) {
-                    drawLine(
-                        color = previousInk,
-                        start = Offset(0f, size.height / 2f),
-                        end = Offset(size.width, size.height / 2f),
-                        strokeWidth = size.height,
-                        pathEffect =
-                            PathEffect.dashPathEffect(
-                                floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
-                            ),
-                    )
-                }
-                Text(text = "${year - 1}", style = legendStyle)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Canvas(Modifier.width(SWATCH_WIDTH).height(2.dp)) {
+                drawLine(
+                    color = previousInk,
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = size.height,
+                    pathEffect =
+                        PathEffect.dashPathEffect(
+                            floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
+                        ),
+                )
             }
-        } else {
-            Text(text = stringResource(Res.string.analytics_no_previous), style = legendStyle)
+            Text(text = "${year - 1}", style = legendStyle)
         }
     }
 }

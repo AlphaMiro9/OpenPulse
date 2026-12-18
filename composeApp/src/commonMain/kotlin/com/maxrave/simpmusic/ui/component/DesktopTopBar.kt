@@ -40,6 +40,7 @@ import com.maxrave.simpmusic.expect.ui.PlatformBackdrop
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.HomeDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.MusicDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
@@ -74,8 +75,8 @@ object TopSearch {
 /** Pages whose own top row takes back and search in. On every other page they get a row above it. */
 private val InlinePages = listOf(HomeDestination::class, MusicDestination::class, LibraryDestination::class)
 
-/** Pages with a back button and a search of their own, which a second search above would only repeat. */
-private val OwnSearchPages = listOf(SettingsDestination::class, VideosDestination::class)
+/** Pages with a back button of their own, most with a search too, which a second row above would only repeat. */
+private val OwnSearchPages = listOf(SettingsDestination::class, AnalyticsDestination::class, VideosDestination::class)
 
 private val TopBarHeight = 56.dp
 private val ControlSize = GlassControlSize

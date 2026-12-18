@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.home.wrapped.cards
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -37,11 +40,14 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.maxrave.simpmusic.ui.icon.Download
+import com.maxrave.simpmusic.ui.icon.PlaylistAdd
 import com.maxrave.simpmusic.ui.icon.Share
 import com.maxrave.simpmusic.ui.icon.SimpIcons
+import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedColors
 import com.maxrave.simpmusic.ui.screen.home.wrapped.WrappedTokens
 import com.maxrave.simpmusic.ui.screen.home.wrapped.formatCount
 import com.maxrave.simpmusic.ui.screen.home.wrapped.wholeMinutes
+import com.maxrave.simpmusic.ui.screen.home.wrapped.wrappedGround
 import com.maxrave.simpmusic.viewModel.WrappedArchetype
 import com.maxrave.simpmusic.viewModel.WrappedYear
 import org.jetbrains.compose.resources.StringResource
@@ -49,6 +55,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.mono
+import simpmusic.composeapp.generated.resources.op_wrapped_playlist
 import simpmusic.composeapp.generated.resources.wrapped_archetype_deep_diver
 import simpmusic.composeapp.generated.resources.wrapped_archetype_devotee
 import simpmusic.composeapp.generated.resources.wrapped_archetype_explorer
@@ -65,7 +72,6 @@ import simpmusic.composeapp.generated.resources.wrapped_share_top_album
 import simpmusic.composeapp.generated.resources.wrapped_share_top_artists
 import simpmusic.composeapp.generated.resources.wrapped_share_top_tracks
 import simpmusic.composeapp.generated.resources.wrapped_type_the
-import kotlin.math.ceil
 
 /**
  * Card 10 — the poster, and the only thing in the reel a stranger will ever see.
@@ -91,11 +97,12 @@ fun WrappedShareCard(
     wrapped: WrappedYear,
     onSave: () -> Unit,
     onShare: () -> Unit,
+    onSavePlaylist: () -> Unit,
     modifier: Modifier = Modifier,
     posterModifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = modifier.fillMaxSize().wrappedGround(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(CARD_TOP_GAP))
@@ -113,17 +120,21 @@ fun WrappedShareCard(
         ) {
             // Sized from whichever axis runs out first, so the panel keeps its 9:16 on a short
             // window instead of being cropped by the button band underneath it.
-            val posterHeight = min(maxHeight, maxWidth / POSTER_ASPECT)
+            val posterHeight = min(maxHeight - 20.dp, maxWidth / POSTER_ASPECT)
             SharePoster(
                 wrapped = wrapped,
                 modifier =
-                    posterModifier
+                    Modifier
+                        // Around the image, not in it: what is sent has square corners.
+                        .border(1.5.dp, Brush.horizontalGradient(WrappedColors.Sweep), POSTER_SHAPE)
+                        .clip(POSTER_SHAPE)
+                        .then(posterModifier)
                         .height(posterHeight)
                         .aspectRatio(POSTER_ASPECT),
             )
         }
 
-        ShareActions(onSave = onSave, onShare = onShare)
+        ShareActions(onSave = onSave, onShare = onShare, onSavePlaylist = onSavePlaylist)
     }
 }
 
@@ -132,31 +143,13 @@ private fun SharePoster(
     wrapped: WrappedYear,
     modifier: Modifier = Modifier,
 ) {
-    val ground = MaterialTheme.colorScheme.background
-
-    Box(modifier.clipToBounds().background(ground)) {
-        PosterMosaic(
-            urls = wrapped.posterArtwork(),
-            modifier = Modifier.matchParentSize(),
-        )
-        // Heavier than the reel's other scrims and deliberately so: this panel carries eighteen
-        // lines of small type, and it has to hold them over any cover the year happens to produce.
-        // It is the card's own ground at three alphas rather than a colour of its own, so the
-        // artwork the scheme was seeded from and the veil over it can never disagree.
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(
-                    0.00f to ground.copy(alpha = 0.58f),
-                    0.38f to ground.copy(alpha = 0.88f),
-                    1.00f to ground.copy(alpha = 0.96f),
-                ),
-            ),
-        )
+    Box(modifier.clipToBounds().wrappedGround()) {
         Column(
             modifier = Modifier.matchParentSize().padding(horizontal = 20.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             PosterHeader(wrapped.year)
+            PosterCovers(wrapped.covers(), Modifier.fillMaxWidth().weight(1f))
             PosterRankings(wrapped)
             Box(
                 Modifier
@@ -173,7 +166,6 @@ private fun SharePoster(
                     value = album.album.title,
                 )
             }
-            Spacer(Modifier.weight(1f))
             PosterSignature(wrapped)
         }
     }
@@ -192,8 +184,7 @@ private fun PosterHeader(year: Int) {
             // The poster's own hero, and the one size named on it. `titleLarge` arrives Bold in the
             // scale's title colour, so the size is the only thing that has to change.
             style =
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = POSTER_YEAR_SIZE,
+                wrappedFigureStyle(POSTER_YEAR_SIZE).copy(
                     lineHeight = 1.em,
                     letterSpacing = (-0.03).em,
                 ),
@@ -213,7 +204,7 @@ private fun PosterRankings(wrapped: WrappedYear) {
         RankedColumn(
             title = stringResource(Res.string.wrapped_share_top_artists),
             entries = wrapped.topArtists.map { it.artist.name },
-            modifier = Modifier.width(ARTIST_COLUMN_WIDTH),
+            modifier = Modifier.weight(1f),
         )
     }
 }
@@ -407,10 +398,11 @@ private fun PosterSignature(wrapped: WrappedYear) {
 private fun ShareActions(
     onSave: () -> Unit,
     onShare: () -> Unit,
+    onSavePlaylist: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(WrappedTokens.FooterHeight),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     ) {
         Button(
             onClick = onSave,
@@ -425,6 +417,13 @@ private fun ShareActions(
             contentPadding = ACTION_CONTENT_PADDING,
         ) {
             ActionContent(SimpIcons.Share, stringResource(Res.string.wrapped_share))
+        }
+        FilledTonalButton(
+            onClick = onSavePlaylist,
+            shape = CircleShape,
+            contentPadding = ACTION_CONTENT_PADDING,
+        ) {
+            ActionContent(SimpIcons.PlaylistAdd, stringResource(Res.string.op_wrapped_playlist))
         }
     }
 }
@@ -456,55 +455,26 @@ private fun ActionContent(
     )
 }
 
-/**
- * Three columns of square covers across the top of the panel, each cover used exactly once.
- *
- * It stops when the covers run out rather than cycling back to the first. Cycling is right for
- * card 01's wall, where repetition under a heavy scrim reads as wallpaper, but a poster is a
- * sparser surface and it degenerates badly here: whenever the number of covers is a multiple of
- * the column count the rows all land on the same three, striping the whole panel vertically. A
- * thin year producing exactly three covers — one album heard on repeat — is the worst case and
- * not a rare one.
- *
- * Stopping early is also closer to the artboard, which tiles nine covers across the top of a
- * panel two-thirds taller than they reach and leaves the rest to the scrim.
- */
+/** The favourite's sleeve, large, with the next two leaning out behind it. */
 @Composable
-private fun PosterMosaic(
+private fun PosterCovers(
     urls: List<String>,
     modifier: Modifier = Modifier,
 ) {
-    if (urls.isEmpty()) return
-    BoxWithConstraints(modifier) {
-        val tile = maxWidth / POSTER_MOSAIC_COLUMNS
-        val fittingRows = ceil(maxHeight / tile).toInt()
-        val coverRows = ceil(urls.size.toFloat() / POSTER_MOSAIC_COLUMNS).toInt()
-        Column {
-            repeat(minOf(fittingRows, coverRows).coerceAtLeast(1)) { row ->
-                Row {
-                    repeat(POSTER_MOSAIC_COLUMNS) { column ->
-                        val cover = urls.getOrNull(row * POSTER_MOSAIC_COLUMNS + column)
-                        // A short last row leaves ground rather than reaching back for a cover
-                        // already on the panel; under this scrim the gap does not read as one.
-                        if (cover == null) {
-                            Spacer(Modifier.size(tile))
-                        } else {
-                            WrappedArtwork(url = cover, modifier = Modifier.size(tile))
-                        }
-                    }
-                }
-            }
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = min(maxWidth * 0.6f, maxHeight * 0.92f)
+        urls.drop(1).take(2).forEachIndexed { index, url ->
+            val direction = if (index == 0) -1 else 1
+            WrappedCover(
+                url = url,
+                step = 2 + index,
+                tilt = 9f * direction,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.offset(x = side * 0.46f * direction).size(side * 0.76f),
+            )
         }
+        urls.firstOrNull()?.let { WrappedCover(url = it, shape = RoundedCornerShape(18.dp), modifier = Modifier.size(side)) }
     }
-}
-
-/** Everything the year has a cover for, most-played first, each cover used once. */
-private fun WrappedYear.posterArtwork(): List<String> {
-    val covers =
-        topTracks.map { it.song.thumbnails } +
-            topAlbums.map { it.album.thumbnails } +
-            topArtists.map { it.artist.thumbnails }
-    return covers.mapNotNull { url -> url?.takeIf { it.isNotBlank() } }.distinctByArtwork()
 }
 
 /** "THE DEEP DIVER" — the same two pieces card 08 stacks, set on one line here. */
@@ -528,13 +498,10 @@ private fun WrappedArchetype.posterNameRes(): StringResource =
         WrappedArchetype.THE_DEEP_DIVER -> Res.string.wrapped_archetype_deep_diver
     }
 
+private val POSTER_SHAPE = RoundedCornerShape(20.dp)
 private const val POSTER_ASPECT = 268f / 477f
 
-private const val POSTER_MOSAIC_COLUMNS = 3
-
 private const val POSTER_RANK_LIMIT = 5
-
-private val ARTIST_COLUMN_WIDTH = 88.dp
 
 /** Tall enough for `titleSmall`'s own line box; the artboard's 18px was drawn around 10.5px type. */
 private val RANK_ROW_HEIGHT = 20.dp
@@ -548,7 +515,7 @@ private val RANK_NUMBER_WIDTH = 14.dp
  * Named in sp because it is a font size, and fed to `titleLarge.copy(fontSize = …)` rather than
  * built into a `TextStyle` — the family, the weight and the colour still arrive from the theme.
  */
-private val POSTER_YEAR_SIZE = 34.sp
+private val POSTER_YEAR_SIZE = 46.sp
 
 private val HEADER_TRACKING = 0.22.em
 
@@ -557,7 +524,7 @@ private val LABEL_TRACKING = 0.16.em
 private val FIGURE_LABEL_TRACKING = 0.10.em
 
 /** ~44dp tall with Material's own icon metrics inside it — the artboard's pill, to the dp. */
-private val ACTION_CONTENT_PADDING = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+private val ACTION_CONTENT_PADDING = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
 
 /** Gap between the shell's header and this card's eyebrow. */
 private val CARD_TOP_GAP = 14.dp

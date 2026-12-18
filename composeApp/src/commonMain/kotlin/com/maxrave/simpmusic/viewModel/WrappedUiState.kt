@@ -5,6 +5,7 @@ import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.Month
 
 /**
  * Everything the Wrapped reel shows, resolved once, before the first card is drawn.
@@ -25,8 +26,8 @@ sealed interface WrappedUiState {
     /**
      * Local tracking is on, but the year does not hold enough to say anything true.
      *
-     * Distinct from an error and from tracking being off: with tracking off the entry point never
-     * appears at all, exactly as the Analytics tab already behaves.
+     * Distinct from an error and from tracking being off: with tracking off there is no way in here,
+     * Settings offers to turn it on instead.
      */
     data class NotEnoughData(
         val year: Int,
@@ -87,8 +88,45 @@ data class WrappedYear(
 
         /** Days of listening before Wrapped says anything at all. */
         const val REQUIRED_ACTIVE_DAYS = 30
+
+        /** The first Wrapped. OpenPulse only exists since that December, so a handful of days is enough. */
+        const val FIRST_YEAR = 2026
+        private const val FIRST_YEAR_ACTIVE_DAYS = 5
+
+        fun requiredActiveDays(year: Int): Int = if (year <= FIRST_YEAR) FIRST_YEAR_ACTIVE_DAYS else REQUIRED_ACTIVE_DAYS
     }
 }
+
+/**
+ * The days around New Year on which the start page points at Wrapped. Settings opens it all year.
+ */
+object WrappedSeason {
+    private const val FIRST_DAY_OF_DECEMBER = 25
+    private const val LAST_DAY_OF_JANUARY = 6
+
+    /** Still last year's in the first days of January: the new year has nothing to tell yet. */
+    fun yearOn(date: LocalDate): Int = if (date.month == Month.JANUARY && date.day <= LAST_DAY_OF_JANUARY) date.year - 1 else date.year
+
+    fun isOn(date: LocalDate): Boolean =
+        (date.month == Month.DECEMBER && date.day >= FIRST_DAY_OF_DECEMBER) ||
+            (date.month == Month.JANUARY && date.day <= LAST_DAY_OF_JANUARY)
+}
+
+/** One year as Settings lists it. */
+data class WrappedYearSummary(
+    val year: Int,
+    val activeDays: Int,
+    val requiredDays: Int,
+) {
+    val isReady: Boolean get() = activeDays >= requiredDays
+}
+
+/** What the ways into Wrapped need to know. [years] is newest first and always holds the current one. */
+data class WrappedOverview(
+    val years: List<WrappedYearSummary>,
+    /** The year the start page points at, or null outside the season and once it was opened or closed. */
+    val yearForStart: Int?,
+)
 
 /** The reel, in order. Declaration order IS the running order. */
 enum class WrappedCard {

@@ -2,20 +2,28 @@ package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
 import com.maxrave.domain.data.entities.ArtistEntity
+import com.maxrave.domain.data.entities.LocalPlaylistEntity
 import com.maxrave.domain.data.model.analytics.AnalyticsPeriodStats
 import com.maxrave.domain.data.model.analytics.ListeningFingerprint
 import com.maxrave.domain.extension.now
+import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
+import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.atTime
@@ -29,12 +37,22 @@ import kotlinx.datetime.atTime
  * deliberately does not do — pairing ids with the entities that carry names and artwork, and
  * naming things (the archetype, the band of the day) that only mean something on a card.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WrappedViewModel(
     private val analyticsRepository: AnalyticsRepository,
     private val songRepository: SongRepository,
     private val artistRepository: ArtistRepository,
     private val albumRepository: AlbumRepository,
+    private val localPlaylistRepository: LocalPlaylistRepository,
+    private val dataStoreManager: DataStoreManager,
 ) : BaseViewModel() {
+    private val requestedYear = MutableStateFlow<Int?>(null)
+
+    /** Which year the reel tells. Without a call it is the one [WrappedSeason] names for today. */
+    fun open(year: Int?) {
+        requestedYear.value = year
+    }
+
     /**
      * Composed on the first collector, then held.
      *
@@ -45,17 +63,78 @@ class WrappedViewModel(
      * once per instance however often the screen comes and goes.
      */
     val uiState: StateFlow<WrappedUiState> =
-        flow { emit(composeYear(now().date.year)) }
+        requestedYear
+            .mapLatest { composeYear(it ?: WrappedSeason.yearOn(now().date)) }
             .stateIn(viewModelScope, SharingStarted.Lazily, WrappedUiState.Loading)
+
+    /** Recounted whenever somebody looks again, so a day added since shows up. */
+    val overview: StateFlow<WrappedOverview?> =
+        dataStoreManager.getString(SEEN_YEAR_KEY).map { seen ->
+            val today = now().date
+            val years =
+                (today.year downTo WrappedYear.FIRST_YEAR)
+                    .map { year ->
+                        val (start, end) = yearRange(year)
+                        WrappedYearSummary(
+                            year = year,
+                            activeDays = analyticsRepository.getPeriodStats(start, end).activeDays,
+                            requiredDays = WrappedYear.requiredActiveDays(year),
+                        )
+                    }.filter { it.year == today.year || it.isReady }
+            val seasonYear = WrappedSeason.yearOn(today)
+            WrappedOverview(
+                years = years,
+                yearForStart =
+                    seasonYear.takeIf { year ->
+                        WrappedSeason.isOn(today) && seen != year.toString() && years.any { it.year == year && it.isReady }
+                    },
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Takes the hint for [year] off the start page. */
+    fun markSeen(year: Int) {
+        viewModelScope.launch { dataStoreManager.putString(SEEN_YEAR_KEY, year.toString()) }
+    }
+
+    /** The year's most played songs, best first, as a playlist of the user's own. */
+    fun saveTopSongs(
+        year: Int,
+        title: String,
+        savedMessage: String,
+    ) {
+        viewModelScope.launch {
+            if (localPlaylistRepository.getAllLocalPlaylists().first().none { it.title == title }) {
+                val (start, end) = yearRange(year)
+                val songs =
+                    analyticsRepository
+                        .queryTopPlayedSongsInRange(startTimestamp = start, endTimestamp = end)
+                        .lastOrNull()
+                        .orEmpty()
+                        .mapNotNull { songRepository.getSongById(it.videoId).lastOrNull() }
+                localPlaylistRepository
+                    .insertLocalPlaylist(LocalPlaylistEntity(title = title, thumbnail = songs.firstOrNull()?.thumbnails), savedMessage)
+                    .collect {}
+                val id =
+                    localPlaylistRepository
+                        .getAllLocalPlaylists()
+                        .first()
+                        .firstOrNull { it.title == title }
+                        ?.id ?: return@launch
+                songs.forEach { localPlaylistRepository.addTrackToLocalPlaylist(id, it, "", "", "").collect {} }
+            }
+            makeToast(savedMessage)
+        }
+    }
 
     private suspend fun composeYear(year: Int): WrappedUiState {
         val (start, end) = yearRange(year)
         val stats = analyticsRepository.getPeriodStats(start, end)
-        if (stats.activeDays < WrappedYear.REQUIRED_ACTIVE_DAYS) {
+        val requiredDays = WrappedYear.requiredActiveDays(year)
+        if (stats.activeDays < requiredDays) {
             return WrappedUiState.NotEnoughData(
                 year = year,
                 activeDays = stats.activeDays,
-                requiredDays = WrappedYear.REQUIRED_ACTIVE_DAYS,
+                requiredDays = requiredDays,
             )
         }
 
@@ -296,5 +375,7 @@ class WrappedViewModel(
     companion object {
         /** Entries per top list. The reel prints five and the cards are laid out for five. */
         private const val TOP_COUNT = 5
+
+        private const val SEEN_YEAR_KEY = "wrapped_seen_year"
     }
 }

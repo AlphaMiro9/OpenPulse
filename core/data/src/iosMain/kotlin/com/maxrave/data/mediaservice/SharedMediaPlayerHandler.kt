@@ -363,6 +363,7 @@ class SharedMediaPlayerHandler(
         val progressMs: Long,
         val durationMs: Long,
         val speed: Float,
+        val watching: Boolean,
         val seq: Long,
     )
 
@@ -641,7 +642,7 @@ class SharedMediaPlayerHandler(
                                                 // read from Dispatchers.IO, unlike player.isPlaying.
                                                 if (!controlState.value.isPlaying) return@collectLatest
                                                 discordRPC
-                                                    ?.updateSong(snap.progressMs, snap.durationMs, snap.speed, snap.song)
+                                                    ?.updateSong(snap.progressMs, snap.durationMs, snap.speed, snap.song, snap.watching)
                                                     ?.onFailure {
                                                         if (it !is CancellationException) {
                                                             Logger.e(
@@ -2925,6 +2926,7 @@ class SharedMediaPlayerHandler(
                     progressMs = getProgress(),
                     durationMs = getPlayerDuration(),
                     speed = dataStoreManager.playbackSpeed.first(),
+                    watching = dataStoreManager.watchVideoInsteadOfPlayingAudio.first() == DataStoreManager.Values.TRUE,
                     seq = seq,
                 )
             // Compare-and-keep-newest: the playbackSpeed.first() suspend above means two calls to

@@ -54,6 +54,7 @@ import com.maxrave.domain.mediaservice.handler.addToQueueBlock
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.DiscordRepository
+import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.LyricsCanvasRepository
 import com.maxrave.domain.repository.PlaylistRepository
@@ -72,6 +73,7 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.getDownloadFolderPath
 import com.maxrave.simpmusic.expect.isOnUnmeteredNetwork
 import com.maxrave.simpmusic.expect.ui.toByteArray
@@ -90,6 +92,7 @@ import com.maxrave.simpmusic.utils.withShownPromo
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +118,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
@@ -132,11 +136,13 @@ import simpmusic.composeapp.generated.resources.removed_from_youtube_liked
 import simpmusic.composeapp.generated.resources.shared
 import simpmusic.composeapp.generated.resources.updated
 import simpmusic.composeapp.generated.resources.vote_submitted
-import java.io.FileOutputStream
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlin.time.Clock
+import com.maxrave.domain.utils.Telemetry
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
@@ -154,6 +160,7 @@ class SharedViewModel(
     private val lyricsCanvasRepository: LyricsCanvasRepository,
     private val cacheRepository: CacheRepository,
     private val discordRepository: DiscordRepository,
+    private val librarySyncRepository: LibrarySyncRepository,
 ) : BaseViewModel() {
     var isFirstLiked: Boolean = false
     var isFirstMiniplayer: Boolean = false
@@ -1343,10 +1350,10 @@ class SharedViewModel(
      * the only moment Android lets it start the download service. Not from init: the Glance widgets
      * create this ViewModel with the app in the background. Opening the app many times a day stays
      * cheap: three settings are read, the pass itself runs at most once a day (the run is stamped
-     * before it starts), and never twice at once.
+     * before it starts), and never twice at once. iOS asks from IosBackgroundWork.onForeground.
      */
     fun runSmartDownloadsIfDue() {
-        if (getPlatform() != Platform.Android) return
+        if (getPlatform() != Platform.Android && getPlatform() != Platform.iOS) return
         if (smartDownloadsJob?.isActive == true) return
         smartDownloadsJob =
             viewModelScope.launch {
@@ -1416,7 +1423,7 @@ class SharedViewModel(
             val updateChannel = DataStoreManager.GITHUB
             dataStoreManager.putString(
                 "CheckForUpdateAt",
-                System.currentTimeMillis().toString(),
+                com.maxrave.simpmusic.extension.currentTimeMillisNow().toString(),
             )
             if (updateChannel == DataStoreManager.GITHUB) {
                 updateRepository.checkForGithubReleaseUpdate(dev = VersionManager.isDevBuild).collectLatest { response ->
@@ -2053,7 +2060,11 @@ class SharedViewModel(
     ) {
         Logger.d(tag, "Get AI Translation Lyrics for $videoId")
         if (dataStoreManager.useAITranslation.first() == TRUE &&
-            dataStoreManager.aiApiKey.first().isNotEmpty() &&
+            // Kilo is the one provider that translates without a key.
+            (
+                dataStoreManager.aiApiKey.first().isNotEmpty() ||
+                    dataStoreManager.aiProvider.first() == DataStoreManager.AI_PROVIDER_KILO
+            ) &&
             dataStoreManager.enableTranslateLyric.first() == FALSE
         ) {
             val savedTranslatedLyrics =
@@ -2377,9 +2388,7 @@ class SharedViewModel(
             nowPlayingState.value?.track?.let { track ->
                 val bytesArray = bitmap.toByteArray()
                 try {
-                    val fileOutputStream = FileOutputStream("$path.jpg")
-                    fileOutputStream.write(bytesArray)
-                    fileOutputStream.close()
+                    com.maxrave.simpmusic.extension.writeBytesToFile("$path.jpg", bytesArray)
                     Logger.d(tag, "Thumbnail saved to $path.jpg")
                 } catch (e: Exception) {
                     throw RuntimeException(e)
@@ -2399,6 +2408,11 @@ class SharedViewModel(
 
     fun downloadFileDone() {
         _downloadFileProgress.value = DownloadProgress.INIT
+    }
+
+    /** An app open for an activity created after the first in this process; init counts the first. */
+    fun countAppOpen() {
+        viewModelScope.launch { dataStoreManager.openApp() }
     }
 
     fun onDoneReview(isDismissOnly: Boolean = true) {

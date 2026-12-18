@@ -55,6 +55,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.isLastfmAvailable
+import org.simpmusic.listenbrainz.ListenBrainzTokenCheck
+import org.simpmusic.listenbrainz.validateToken as validateListenBrainzToken
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
 import simpmusic.composeapp.generated.resources.Res
@@ -70,7 +72,10 @@ import simpmusic.composeapp.generated.resources.clear_player_cache
 import simpmusic.composeapp.generated.resources.clear_thumbnail_cache
 import simpmusic.composeapp.generated.resources.downloading_liked_songs
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.listenbrainz_token_check_failed
+import simpmusic.composeapp.generated.resources.listenbrainz_token_invalid
 import simpmusic.composeapp.generated.resources.log_out_confirm_message
+import simpmusic.composeapp.generated.resources.logged_in_as
 import simpmusic.composeapp.generated.resources.restore_failed
 import simpmusic.composeapp.generated.resources.restore_in_progress
 import simpmusic.composeapp.generated.resources.romanization_japanese_dict_failed
@@ -160,6 +165,8 @@ class SettingsViewModel(
 
     private var _radioAudioOnly: MutableStateFlow<String?> = MutableStateFlow(null)
     val radioAudioOnly: StateFlow<String?> = _radioAudioOnly
+    private var _skipAiArtists: MutableStateFlow<String?> = MutableStateFlow(null)
+    val skipAiArtists: StateFlow<String?> = _skipAiArtists
     private var _videoQuality: MutableStateFlow<String?> = MutableStateFlow(null)
     val videoQuality: StateFlow<String?> = _videoQuality
     private var _thumbCacheSize = MutableStateFlow<Long?>(null)
@@ -274,6 +281,15 @@ class SettingsViewModel(
     private val _lastfmScrobbleEnabled = MutableStateFlow(false)
     val lastfmScrobbleEnabled: StateFlow<Boolean> = _lastfmScrobbleEnabled
 
+    private val _listenBrainzUsername = MutableStateFlow("")
+    val listenBrainzUsername: StateFlow<String> = _listenBrainzUsername
+
+    private val _listenBrainzLoggedIn = MutableStateFlow(false)
+    val listenBrainzLoggedIn: StateFlow<Boolean> = _listenBrainzLoggedIn
+
+    private val _listenBrainzScrobbleEnabled = MutableStateFlow(false)
+    val listenBrainzScrobbleEnabled: StateFlow<Boolean> = _listenBrainzScrobbleEnabled
+
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
@@ -352,6 +368,7 @@ class SettingsViewModel(
         getUseTranslation()
         getPlayVideoInsteadOfAudio()
         getRadioAudioOnly()
+        getSkipAiArtists()
         getVideoQuality()
         getSpotifyLogIn()
         getSpotifyLyrics()
@@ -400,6 +417,7 @@ class SettingsViewModel(
         getDiscordRichPresenceEnabled()
         getLastfmSession()
         getLastfmScrobbleEnabled()
+        getListenBrainzSession()
         getKeepYouTubePlaylistOffline()
         getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
@@ -696,6 +714,57 @@ class SettingsViewModel(
         viewModelScope.launch { discordRepository.removeAccount(accountId) }
     }
 
+    private fun getListenBrainzSession() {
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzToken.collect { token ->
+                _listenBrainzLoggedIn.value = token.isNotEmpty()
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzUsername.collect { username ->
+                _listenBrainzUsername.value = username
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenBrainzScrobbleEnabled.collect { enabled ->
+                _listenBrainzScrobbleEnabled.value = enabled == DataStoreManager.TRUE
+            }
+        }
+    }
+
+    /** Saves a pasted token only after ListenBrainz confirms it, so settings never shows a dead login. */
+    fun saveListenBrainzToken(token: String) {
+        viewModelScope.launch {
+            val trimmed = token.trim()
+            when (val check = validateListenBrainzToken(trimmed)) {
+                is ListenBrainzTokenCheck.Valid -> {
+                    dataStoreManager.setListenBrainzSession(token = trimmed, username = check.username)
+                    dataStoreManager.setListenBrainzScrobbleEnabled(true)
+                    makeToast(formatString(Res.string.logged_in_as, check.username))
+                }
+                ListenBrainzTokenCheck.Invalid -> makeToast(getString(Res.string.listenbrainz_token_invalid))
+                is ListenBrainzTokenCheck.Failed -> {
+                    Logger.w("Auth", "ListenBrainz: token check failed: ${check.message}")
+                    makeToast(getString(Res.string.listenbrainz_token_check_failed))
+                }
+            }
+        }
+    }
+
+    fun logOutListenBrainz() {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzSession(token = "", username = "")
+            // Same teardown as logOutLastfm: scrobbling is gated on the token.
+            dataStoreManager.setListenBrainzScrobbleEnabled(false)
+        }
+    }
+
+    fun setListenBrainzScrobbleEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setListenBrainzScrobbleEnabled(enabled)
+        }
+    }
+
     fun logOutDiscord() {
         viewModelScope.launch {
             discordRepository.logout()
@@ -959,6 +1028,18 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.aiProvider.collect { aiProvider ->
                 _aiProvider.value = aiProvider
+                // Kilo is keyless with its own model, and one key and model ID are shared by every
+                // provider: whatever is stored while Kilo is the provider gets overwritten, whether
+                // it was just picked or already was (its Settings rows are greyed out). Writing only
+                // what differs keeps the re-emission these writes cause from writing again.
+                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
+                    if (dataStoreManager.aiApiKey.first().isNotEmpty()) {
+                        dataStoreManager.setAIApiKey("")
+                    }
+                    if (dataStoreManager.customModelId.first() != DataStoreManager.AI_KILO_MODEL) {
+                        dataStoreManager.setCustomModelId(DataStoreManager.AI_KILO_MODEL)
+                    }
+                }
             }
         }
     }
@@ -1001,8 +1082,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             dataStoreManager.setAIApiKey(apiKey)
             // An empty key IS the sign-out here — isHasApiKey is derived from aiApiKey.isNotEmpty()
-            // — so AI translation, which is gated on it, has to come off with it.
-            if (apiKey.isEmpty()) {
+            // — so AI translation, which is gated on it, has to come off with it. Kilo translates
+            // without a key, so it keeps the switch.
+            if (apiKey.isEmpty() && dataStoreManager.aiProvider.first() != DataStoreManager.AI_PROVIDER_KILO) {
                 dataStoreManager.setUseAITranslation(false)
             }
             getAIApiKey()
@@ -1343,6 +1425,18 @@ class SettingsViewModel(
     fun setRadioAudioOnly(audioOnly: Boolean) {
         viewModelScope.launch {
             dataStoreManager.setRadioAudioOnly(audioOnly)
+        }
+    }
+
+    private fun getSkipAiArtists() {
+        viewModelScope.launch {
+            dataStoreManager.skipAiArtists.collect { _skipAiArtists.emit(it) }
+        }
+    }
+
+    fun setSkipAiArtists(skip: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.setSkipAiArtists(skip)
         }
     }
 

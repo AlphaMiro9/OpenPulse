@@ -134,6 +134,9 @@ import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.LISTEN_TOGETHER_APP_PATH
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.utils.usageScreenName
+import com.maxrave.domain.utils.Telemetry
+import androidx.navigation.toRoute
 import com.maxrave.simpmusic.utils.isAppLinkAvailable
 import com.maxrave.simpmusic.utils.libraryTabOf
 import com.maxrave.simpmusic.utils.normalizedRoomCode
@@ -524,6 +527,15 @@ fun App(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     LaunchedEffect(navBackStackEntry) {
         Logger.d("MainActivity", "Current destination: ${navBackStackEntry?.destination?.route}")
+        navBackStackEntry?.let { entry ->
+            val libraryList =
+                if (entry.destination.hasRoute(LibraryDynamicPlaylistDestination::class)) {
+                    entry.toRoute<LibraryDynamicPlaylistDestination>().type
+                } else {
+                    null
+                }
+            usageScreenName(entry.destination.route, libraryList)?.let { Telemetry.event("screen", "screen" to it) }
+        }
         if (navBackStackEntry?.destination?.route?.contains("FullscreenDestination") == true) {
             isShowNowPlaylistScreen = false
         }
@@ -640,7 +652,7 @@ fun App(
                         // player itself. Desktop keeps the always-open flat bar under its own one.
                         // It is not drawn there at all, so glass must not choose the folding one: a narrow window
                         // was left without any navigation.
-                        val useFoldingBar = getPlatform() == Platform.Android || (isLiquidGlassEnabled == TRUE && !isDesktopShell)
+                        val useFoldingBar = getPlatform() == Platform.Android || getPlatform() == Platform.iOS || (isLiquidGlassEnabled == TRUE && !isDesktopShell)
                         Column {
                             AnimatedVisibility(
                                 isShowMiniPlayer && !useFoldingBar,
@@ -717,7 +729,7 @@ fun App(
                                 exit = fadeOut(),
                             ) {
                                 MiniPlayer(
-                                    if (getPlatform() == Platform.Android) {
+                                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                                         Modifier
                                             // Glass keeps its 52dp card; the flat one is 56dp.
                                             .height(if (isLiquidGlassEnabled == TRUE) 56.dp else 60.dp)

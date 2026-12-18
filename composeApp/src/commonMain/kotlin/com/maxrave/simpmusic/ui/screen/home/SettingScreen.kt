@@ -47,6 +47,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -127,6 +128,7 @@ import com.maxrave.simpmusic.expect.ui.isLyricsBlurSupported
 import com.maxrave.simpmusic.expect.ui.isWallpaperDynamicColorSupported
 import com.maxrave.simpmusic.expect.ui.openEqResult
 import com.maxrave.simpmusic.expect.ui.rememberLocalNetworkPermission
+import com.maxrave.simpmusic.extension.formatLocalTimestamp
 import com.maxrave.simpmusic.extension.barBlurStyle
 import com.maxrave.simpmusic.extension.bytesToMB
 import com.maxrave.simpmusic.extension.displayString
@@ -150,6 +152,7 @@ import com.maxrave.simpmusic.ui.component.SettingGroup
 import com.maxrave.simpmusic.ui.component.SettingItem
 import com.maxrave.simpmusic.ui.component.searchKey
 import com.maxrave.simpmusic.ui.component.LiquidGlassLook
+import kotlin.math.abs
 import com.maxrave.simpmusic.ui.component.settingShown
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
@@ -221,9 +224,18 @@ import simpmusic.composeapp.generated.resources.custom_base_url_message
 import simpmusic.composeapp.generated.resources.custom_headers
 import simpmusic.composeapp.generated.resources.custom_headers_json
 import simpmusic.composeapp.generated.resources.custom_headers_message
+import simpmusic.composeapp.generated.resources.default_model_kilo
 import simpmusic.composeapp.generated.resources.headers_json
+import simpmusic.composeapp.generated.resources.intro_login_to_listenbrainz
 import simpmusic.composeapp.generated.resources.invalid_json_format
 import simpmusic.composeapp.generated.resources.invalid_url_format
+import simpmusic.composeapp.generated.resources.listenbrainz
+import simpmusic.composeapp.generated.resources.listenbrainz_scrobbling_info
+import simpmusic.composeapp.generated.resources.listenbrainz_token_empty
+import simpmusic.composeapp.generated.resources.listenbrainz_token_message
+import simpmusic.composeapp.generated.resources.listenbrainz_user_token
+import simpmusic.composeapp.generated.resources.log_in_to_listenbrainz
+import simpmusic.composeapp.generated.resources.log_out_from_listenbrainz
 import simpmusic.composeapp.generated.resources.not_set
 import simpmusic.composeapp.generated.resources.about_us
 import simpmusic.composeapp.generated.resources.add_an_account
@@ -347,9 +359,11 @@ import simpmusic.composeapp.generated.resources.import_data
 import simpmusic.composeapp.generated.resources.import_data_intro
 import simpmusic.composeapp.generated.resources.import_failed
 import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
+import simpmusic.composeapp.generated.resources.import_progress_matching
 import simpmusic.composeapp.generated.resources.import_progress_songs
 import simpmusic.composeapp.generated.resources.import_reading_file
 import simpmusic.composeapp.generated.resources.import_result
+import simpmusic.composeapp.generated.resources.import_result_not_found
 import simpmusic.composeapp.generated.resources.import_result_skipped
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
@@ -474,6 +488,8 @@ import simpmusic.composeapp.generated.resources.proxy_username_message
 import simpmusic.composeapp.generated.resources.quality
 import simpmusic.composeapp.generated.resources.radio_audio_only
 import simpmusic.composeapp.generated.resources.radio_audio_only_description
+import simpmusic.composeapp.generated.resources.skip_ai_artists
+import simpmusic.composeapp.generated.resources.skip_ai_artists_description
 import simpmusic.composeapp.generated.resources.requires_android_12
 import simpmusic.composeapp.generated.resources.restore_your_data
 import simpmusic.composeapp.generated.resources.restore_your_saved_data
@@ -528,6 +544,7 @@ import simpmusic.composeapp.generated.resources.use_system_font
 import simpmusic.composeapp.generated.resources.use_system_font_description
 import simpmusic.composeapp.generated.resources.use_your_system_equalizer
 import simpmusic.composeapp.generated.resources.user_interface
+import simpmusic.composeapp.generated.resources.user_token
 import simpmusic.composeapp.generated.resources.version
 import simpmusic.composeapp.generated.resources.version_format
 import simpmusic.composeapp.generated.resources.video_download_quality
@@ -622,6 +639,7 @@ fun SettingScreen(
     val combineLocalAndYouTubeLiked by viewModel.combineLocalAndYouTubeLiked.collectAsStateWithLifecycle()
     val playVideo by remember { viewModel.playVideoInsteadOfAudio.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val radioAudioOnly by remember { viewModel.radioAudioOnly.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
+    val skipAiArtists by remember { viewModel.skipAiArtists.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
     val sendData by remember { viewModel.sendBackToGoogle.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
     val normalizeVolume by remember { viewModel.normalizeVolume.map { it == TRUE } }.collectAsStateWithLifecycle(initialValue = false)
@@ -705,6 +723,9 @@ fun SettingScreen(
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val lastfmScrobbleEnabled by viewModel.lastfmScrobbleEnabled.collectAsStateWithLifecycle()
+    val listenBrainzLoggedIn by viewModel.listenBrainzLoggedIn.collectAsStateWithLifecycle()
+    val listenBrainzUsername by viewModel.listenBrainzUsername.collectAsStateWithLifecycle()
+    val listenBrainzScrobbleEnabled by viewModel.listenBrainzScrobbleEnabled.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
 
     val crossfadeEnabled by viewModel.crossfadeEnabled.collectAsStateWithLifecycle()
@@ -837,11 +858,11 @@ fun SettingScreen(
                         SettingItem(
                             title =
                                 stringResource(
-                                    if (getPlatform() == Platform.Android) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
+                                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) Res.string.login_sync_android_title else Res.string.login_sync_desktop_title,
                                 ),
                             subtitle =
                                 when {
-                                    getPlatform() != Platform.Android -> stringResource(Res.string.login_sync_desktop_description)
+                                    getPlatform() != Platform.Android && getPlatform() != Platform.iOS -> stringResource(Res.string.login_sync_desktop_description)
                                     syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
                                     else -> stringResource(Res.string.login_sync_android_description)
                                 },
@@ -857,7 +878,7 @@ fun SettingScreen(
 
                                     syncPeer == null -> {
                                         stringResource(
-                                            if (getPlatform() == Platform.Android) {
+                                            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                                                 Res.string.library_sync_not_paired_android
                                             } else {
                                                 Res.string.library_sync_not_paired_desktop
@@ -1013,6 +1034,8 @@ fun SettingScreen(
                                                     val selected = state.selectOne?.getSelected()
                                                     appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
                                                         if (style != current) {
+                                                            // iOS switches the icon in place and shows its own notice: nothing closes.
+                                                            if (getPlatform() == Platform.iOS) setAppIcon(style) else
                                                             // The switch closes the app, so ask first, as a language change does.
                                                             viewModel.setBasicAlertData(
                                                                 SettingBasicAlertState(
@@ -1432,8 +1455,8 @@ fun SettingScreen(
                         smallSubtitle = true,
                         switch = (autoDownloadLikedSongs to { viewModel.setAutoDownloadLikedSongs(it) }),
                     )
-                    // Smart downloads are Android only.
-                    if (getPlatform() == Platform.Android) {
+                    // Smart downloads are Android and iOS only.
+                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                         SettingItem(
                             title = stringResource(Res.string.smart_downloads),
                             subtitle =
@@ -1488,6 +1511,12 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.radio_audio_only_description),
                         smallSubtitle = true,
                         switch = (radioAudioOnly to { viewModel.setRadioAudioOnly(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.skip_ai_artists),
+                        subtitle = stringResource(Res.string.skip_ai_artists_description),
+                        smallSubtitle = true,
+                        switch = (skipAiArtists to { viewModel.setSkipAiArtists(it) }),
                     )
                     SettingItem(
                         title = stringResource(Res.string.sync_follow_to_youtube),
@@ -1692,6 +1721,23 @@ fun SettingScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            if (getPlatform() == Platform.iOS) {
+                // iOS has no system equalizer to choose, so its Audio group carries only the two switches.
+                item(key = "audio") {
+                    SettingGroup(title = stringResource(Res.string.audio)) {
+                        SettingItem(
+                            title = stringResource(Res.string.normalize_volume),
+                            subtitle = stringResource(Res.string.balance_media_loudness),
+                            switch = (normalizeVolume to { viewModel.setNormalizeVolume(it) }),
+                        )
+                        SettingItem(
+                            title = stringResource(Res.string.skip_silent),
+                            subtitle = stringResource(Res.string.skip_no_music_part),
+                            switch = (skipSilent to { viewModel.setSkipSilent(it) }),
+                        )
                     }
                 }
             }
@@ -2215,6 +2261,7 @@ fun SettingScreen(
                     SettingItem(
                         title = stringResource(Res.string.ai_api_key),
                         subtitle = if (isHasApiKey) "XXXXXXXXXX" else "N/A",
+                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
                         onClick = {
                             viewModel.setAlertData(
                                 SettingAlertState(
@@ -2241,13 +2288,16 @@ fun SettingScreen(
                         title = stringResource(Res.string.custom_ai_model_id),
                         subtitle =
                             customModelId.ifEmpty {
-                                // Presets have no default model.
-                                if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
+                                // Presets have no default model, except Kilo.
+                                if (aiProvider == DataStoreManager.AI_PROVIDER_KILO) {
+                                    stringResource(Res.string.default_model_kilo)
+                                } else if (aiProvider in DataStoreManager.AI_PROVIDER_PRESETS) {
                                     stringResource(Res.string.ai_model_id_required)
                                 } else {
                                     stringResource(Res.string.default_models)
                                 }
                             },
+                        isEnable = aiProvider != DataStoreManager.AI_PROVIDER_KILO,
                         onClick = {
                             viewModel.loadAiModels()
                             showAiModelPicker = true
@@ -2333,7 +2383,8 @@ fun SettingScreen(
                         title = stringResource(Res.string.use_ai_translation),
                         subtitle = stringResource(Res.string.use_ai_translation_description),
                         switch = (useAITranslation to { viewModel.setAITranslation(it) }),
-                        isEnable = isHasApiKey,
+                        // Kilo translates with no key.
+                        isEnable = isHasApiKey || aiProvider == DataStoreManager.AI_PROVIDER_KILO,
                     )
                 }
             }
@@ -2476,6 +2527,58 @@ fun SettingScreen(
                     }
                 }
             }
+            // ListenBrainz needs no app credentials, so unlike Last.fm it shows in every build.
+            item(key = "listenbrainz") {
+                SettingGroup(title = stringResource(Res.string.listenbrainz)) {
+                    SettingItem(
+                        title =
+                            if (listenBrainzLoggedIn) {
+                                stringResource(Res.string.log_out_from_listenbrainz)
+                            } else {
+                                stringResource(Res.string.log_in_to_listenbrainz)
+                            },
+                        subtitle =
+                            if (listenBrainzLoggedIn) {
+                                stringResource(Res.string.logged_in_as, listenBrainzUsername)
+                            } else {
+                                stringResource(Res.string.intro_login_to_listenbrainz)
+                            },
+                        onClick = {
+                            if (listenBrainzLoggedIn) {
+                                viewModel.confirmLogOut(
+                                    confirmLabel = runBlocking { getString(Res.string.log_out_from_listenbrainz) },
+                                ) { viewModel.logOutListenBrainz() }
+                            } else {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.listenbrainz_user_token) },
+                                        message = runBlocking { getString(Res.string.listenbrainz_token_message) },
+                                        textField =
+                                            SettingAlertState.TextFieldData(
+                                                label = runBlocking { getString(Res.string.user_token) },
+                                                value = "",
+                                                verifyCodeBlock = {
+                                                    it.isNotBlank() to runBlocking { getString(Res.string.listenbrainz_token_empty) }
+                                                },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.save) } to { state ->
+                                                viewModel.saveListenBrainzToken(state.textField?.value.orEmpty())
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.enable_scrobbling),
+                        subtitle = stringResource(Res.string.listenbrainz_scrobbling_info),
+                        switch = (listenBrainzScrobbleEnabled to { viewModel.setListenBrainzScrobbleEnabled(it) }),
+                        isEnable = listenBrainzLoggedIn,
+                    )
+                }
+            }
             item(key = "sponsor_block") {
                 SettingGroup(
                     title = stringResource(Res.string.sponsorBlock),
@@ -2551,7 +2654,7 @@ fun SettingScreen(
                     )
                 }
             }
-            if (getPlatform() == Platform.Android) {
+            if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                 item(key = "storage") {
                     SettingGroup(title = stringResource(Res.string.storage)) {
                         SettingItem(
@@ -2889,8 +2992,8 @@ fun SettingScreen(
                         subtitle = stringResource(Res.string.backup_downloaded_description),
                         switch = (backupDownloaded to { viewModel.setBackupDownloaded(it) }),
                     )
-                    // Auto Backup (Android only)
-                    if (getPlatform() == Platform.Android) {
+                    // Auto Backup (Android and iOS)
+                    if (getPlatform() == Platform.Android || getPlatform() == Platform.iOS) {
                         SettingItem(
                             title = stringResource(Res.string.auto_backup),
                             subtitle = stringResource(Res.string.auto_backup_description),
@@ -3813,6 +3916,20 @@ private fun ImportProgressDialog(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
 
+                    is ImportProgress.Matching -> {
+                        Text(
+                            text = stringResource(Res.string.import_progress_matching, progress.processed, progress.total),
+                            style = typo().bodyMedium,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     is ImportProgress.Importing -> {
                         Text(
                             text = stringResource(Res.string.import_progress_songs, progress.processed, progress.total),
@@ -3837,6 +3954,13 @@ private fun ImportProgressDialog(
                                 ),
                             style = typo().bodyMedium,
                         )
+                        if (progress.result.notFound > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(Res.string.import_result_not_found, progress.result.notFound),
+                                style = typo().bodySmall,
+                            )
+                        }
                         if (progress.result.skippedEntries > 0) {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -3859,6 +3983,12 @@ private fun ImportProgressDialog(
             if (finished) {
                 TextButton(onClick = onDismiss) {
                     Text(text = stringResource(Res.string.ok))
+                }
+            } else if (progress is ImportProgress.Matching) {
+                // Searching a long playlist can take minutes and writes nothing until it ends, so it
+                // is safe to stop; the write that follows is not offered a Cancel.
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(Res.string.cancel))
                 }
             }
         },

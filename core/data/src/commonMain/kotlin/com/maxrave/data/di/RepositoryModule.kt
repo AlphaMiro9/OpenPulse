@@ -22,6 +22,7 @@ import com.maxrave.data.repository.SongRepositoryImpl
 import com.maxrave.data.repository.StreamRepositoryImpl
 import com.maxrave.data.repository.TasteRepositoryImpl
 import com.maxrave.data.repository.UpdateRepositoryImpl
+import com.maxrave.data.dataStore.createLocalDataStore
 import com.maxrave.domain.repository.AccountRepository
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
@@ -92,7 +93,7 @@ val repositoryModule =
         }
 
         single<ImportRepository>(createdAtStart = true) {
-            ImportRepositoryImpl(get())
+            ImportRepositoryImpl(get(), get())
         }
 
         single<LocalPlaylistRepository>(createdAtStart = true) {
@@ -104,7 +105,7 @@ val repositoryModule =
         }
 
         single<PlaylistRepository>(createdAtStart = true) {
-            PlaylistRepositoryImpl(get(), get(), get())
+            PlaylistRepositoryImpl(get(), get(), get(), get())
         }
 
         single<PodcastRepository>(createdAtStart = true) {
@@ -120,7 +121,7 @@ val repositoryModule =
         }
 
         single<SongRepository>(createdAtStart = true) {
-            SongRepositoryImpl(get(), get(), get())
+            SongRepositoryImpl(get(), get(), get(), get())
         }
 
         single<StreamRepository>(createdAtStart = true) {
@@ -139,4 +140,5 @@ val repositoryModule =
         single<TasteRepository> {
             TasteRepositoryImpl(get(), get())
         }
+
     }

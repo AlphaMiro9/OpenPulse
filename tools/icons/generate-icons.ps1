@@ -379,19 +379,22 @@ if (Test-Path $original) {
 
     $c = New-Canvas $S $S; $bgDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 2, 0, 1)); $c[1].Dispose()
 
-    $glass = [LiquidGlass]::Plate([LiquidGlass]::Scene($symLight, $S, 0.7, $false), 0.02, $false)
-    $glassDark = [LiquidGlass]::Plate([LiquidGlass]::Scene($sym, $S, 0.7, $true), 0.02, $true)
+    $glass = [LiquidGlass]::Plate([LiquidGlass]::Scene($symLight, $S, 0.7, $false, $false), 0.02, $false, $false)
+    $glassDark = [LiquidGlass]::Plate([LiquidGlass]::Scene($sym, $S, 0.7, $true, $false), 0.02, $true, $false)
     $symPixel = [PulseImg]::PixelSymbol(32)
     function New-Layer($symbol) {
         $c = New-Canvas $S $S; $lh = $w * $symbol.Height / $symbol.Width
         $c[1].DrawImage($symbol, [Drawing.RectangleF]::new(($S - $w) / 2, ($S - $lh) / 2, $w, $lh)); $c[1].Dispose()
         return $c[0]
     }
-    # Die Platte füllt am Handy genau den sichtbaren Teil des Icons (72 von 108 dp).
+    # Handys schneiden das Icon selbst zu, viele rund: dort ist es eine runde Linse, die genau den
+    # sichtbaren Teil füllt (72 von 108 dp). Eckig zugeschnitten liegt sie auf der Hintergrundfarbe.
+    $lens = [LiquidGlass]::Plate([LiquidGlass]::Scene($symLight, $S, 0.68, $false, $true), 0.02, $false, $true)
+    $lensDark = [LiquidGlass]::Plate([LiquidGlass]::Scene($sym, $S, 0.68, $true, $true), 0.02, $true, $true)
     $c = New-Canvas $S $S; $fgGlass = $c[0]; $gw = $S * 72 / 108 * 1.04
-    $c[1].DrawImage($glass, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
+    $c[1].DrawImage($lens, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
     $c = New-Canvas $S $S; $fgGlassDark = $c[0]
-    $c[1].DrawImage($glassDark, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
+    $c[1].DrawImage($lensDark, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
     $c = New-Canvas $S $S; $bgGlassDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 24, 21, 32)); $c[1].Dispose()
     $c = New-Canvas $S $S; $bgGlass = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 238, 236, 244)); $c[1].Dispose()
     $fgPixel = New-Layer $symPixel

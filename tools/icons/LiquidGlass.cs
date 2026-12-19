@@ -19,14 +19,15 @@ public static class LiquidGlass {
     }
 
     // Was unter dem Glas liegt: heller oder schwarzer Grund, an zwei Ecken die Logofarben, damit der Rand sie einfangen kann.
-    public static Bitmap Scene(Bitmap symbol, int n, double symbolWidth, bool dark) {
+    public static Bitmap Scene(Bitmap symbol, int n, double symbolWidth, bool dark, bool round) {
         var b = new Bitmap(n, n, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(b)) {
             g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             g.Clear(dark ? Color.FromArgb(255, 9, 7, 14) : Color.FromArgb(255, 250, 249, 252));
             double w = n * symbolWidth, h = w * symbol.Height / symbol.Width;
-            Drop(g, n, 0.915, 0.085, 0.30, Color.FromArgb(255, 96, 30, 255), Color.FromArgb(255, 20, 120, 255));
-            Drop(g, n, 0.085, 0.915, 0.30, Color.FromArgb(255, 255, 24, 70), Color.FromArgb(255, 255, 120, 40));
+            double near = round ? 0.165 : 0.085, far = 1 - near;           // die Ecken, beim Kreis seine Diagonale
+            Drop(g, n, far, near, 0.30, Color.FromArgb(255, 96, 30, 255), Color.FromArgb(255, 20, 120, 255));
+            Drop(g, n, near, far, 0.30, Color.FromArgb(255, 255, 24, 70), Color.FromArgb(255, 255, 120, 40));
             g.DrawImage(symbol, (float)((n - w) / 2), (float)((n - h) / 2), (float)w, (float)h);
         }
         return b;
@@ -50,9 +51,9 @@ public static class LiquidGlass {
     }
 
     // [inset]: freier Rand um die Platte, als Anteil der Bildbreite.
-    public static Bitmap Plate(Bitmap scene, double inset, bool dark) {
+    public static Bitmap Plate(Bitmap scene, double inset, bool dark, bool round) {
         int n = scene.Width, stride; var src = Read(scene, out stride); var dst = new byte[stride * n];
-        double m = n * inset, w = n - 2 * m, r = w * 0.27, bevel = w * 0.115, c = n / 2.0, half = w / 2 - r;
+        double m = n * inset, w = n - 2 * m, r = w * (round ? 0.5 : 0.27), bevel = w * 0.115, c = n / 2.0, half = w / 2 - r;
         double lx = -0.64, ly = -0.77; // Licht von links oben
         for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
             double px = x + 0.5 - c, py = y + 0.5 - c, qx = Math.Abs(px) - half, qy = Math.Abs(py) - half;

@@ -193,7 +193,8 @@ async function devBuild() {
   if (!apk) { log('Dev: Release noch ohne APK'); return; }
   const version = (rel.name.match(/\d[\d.]*-dev\.\d+/) || [rel.target_commitish.slice(0, 7)])[0];
   let changes = (rel.body || '').trim();
-  const base = stable[0];
+  // Its own version once that is out, so a later release does not rewrite what this build was.
+  const base = stable.find((s) => version.startsWith(s.tag_name.slice(1) + '-')) || stable[0];
   if (base) {
     try {
       const cmp = await gh(`/compare/${base.tag_name}...${rel.target_commitish}`);
@@ -201,7 +202,7 @@ async function devBuild() {
       if (titles.length) changes = `**Neu seit ${base.tag_name}:**\n` + titles.slice(0, 10).map((t) => '• ' + t).join('\n')
         + (titles.length > 10 ? `\n… und ${titles.length - 10} weitere` : '');
       // Built together with a release: nothing is newer, so say what that release brought.
-      else changes = `**Gleicher Stand wie ${base.tag_name}:**\n\n` + await notes(base, stable[1]);
+      else changes = `**Gleicher Stand wie ${base.tag_name}:**\n\n` + await notes(base, stable[stable.indexOf(base) + 1]);
     } catch { /* keep the release text */ }
   }
   const ch = await devChannel();
@@ -216,13 +217,15 @@ async function devBuild() {
     }],
     components: linkButtons([['Dev-APK herunterladen', apk.browser_download_url], ['Auf GitHub', rel.html_url]]),
   }, true);
-  // Older dev posts that only say "OpenPulse x.y.z" get that version's release notes.
+  // Older dev posts that only say "OpenPulse x.y.z", or carry another version's notes, get their own.
   for (const m of TOKEN ? await api('GET', `/channels/${ch.id}/messages?limit=50`) : []) {
     const embed = (m.embeds || [])[0];
-    const only = mine(m) && embed && (embed.description || '').match(/^OpenPulse (\d+\.\d+\.\d+)\s*(?=\n|$)/);
-    const of = only && stable.find((s) => s.tag_name === 'v' + only[1]);
-    if (!of) continue;
-    const description = `**Gleicher Stand wie ${of.tag_name}:**\n\n` + await notes(of, stable[stable.indexOf(of) + 1]) + embed.description.slice(only[0].length);
+    const own = mine(m) && embed && (embed.title || '').match(/(\d+\.\d+\.\d+)-dev/);
+    const of = own && stable.find((s) => s.tag_name === 'v' + own[1]);
+    const said = of && (embed.description || '').match(/^(?:OpenPulse |\*\*Gleicher Stand wie v)(\d+\.\d+\.\d+)/);
+    if (!said || (said[0].startsWith('**') && said[1] === own[1])) continue;
+    const tail = embed.description.lastIndexOf('\n\nInstalliert sich');
+    const description = `**Gleicher Stand wie ${of.tag_name}:**\n\n` + await notes(of, stable[stable.indexOf(of) + 1]) + (tail < 0 ? '' : embed.description.slice(tail));
     const { title, url, color, timestamp, footer } = embed;
     if (!DRY) await api('PATCH', `/channels/${ch.id}/messages/${m.id}`, { embeds: [{ title, url, color, timestamp, footer: { text: footer.text, icon_url: ICON }, description }], allowed_mentions: { parse: [] } });
     log(`✎ #${ch.name}: Beschreibung nachgetragen (${title})`);

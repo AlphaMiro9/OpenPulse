@@ -4,15 +4,29 @@ appId: app.openpulse
 - tapOn: { text: "Don.t Allow|Nicht erlauben", optional: true }
 - tapOn: { text: "Abbrechen|Cancel", optional: true }
 - takeScreenshot: 1-start
-- tapOn: { point: "41%,94%" }
-- extendedWaitUntil: { visible: "never shown", timeout: 8000, optional: true }
-- takeScreenshot: 2-videos
-- tapOn: { point: "50%,35%" }
-- extendedWaitUntil: { visible: "never shown", timeout: 20000, optional: true }
-- takeScreenshot: 3-watch
 - tapOn: { point: "65%,94%" }
 - extendedWaitUntil: { visible: "never shown", timeout: 4000, optional: true }
-- takeScreenshot: 4-library
+- takeScreenshot: 2-library
 - tapOn: { point: "89%,94%" }
 - extendedWaitUntil: { visible: "never shown", timeout: 5000, optional: true }
-- takeScreenshot: 5-search
+- takeScreenshot: 3-search
+# A playlist from the start page and its first songs.
+- tapOn: { point: "7%,95%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 3000, optional: true }
+- tapOn: { point: "17%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 3000, optional: true }
+- tapOn: { point: "72%,62%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 8000, optional: true }
+- takeScreenshot: 4-playlist
+- tapOn: { point: "45%,75%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 25000, optional: true }
+- takeScreenshot: 5-song
+# Videos: a category, then its first video.
+- tapOn: { point: "41%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 4000, optional: true }
+- tapOn: { text: "Gaming", optional: true }
+- extendedWaitUntil: { visible: "never shown", timeout: 10000, optional: true }
+- takeScreenshot: 6-videos
+- tapOn: { point: "50%,35%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 30000, optional: true }
+- takeScreenshot: 7-watch

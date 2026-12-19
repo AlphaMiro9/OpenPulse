@@ -309,6 +309,7 @@ compose.desktop {
 
 afterEvaluate {
     tasks.withType<JavaExec> {
+        systemProperty("openpulse.debug", "true")
         jvmArgs("--add-opens", "java.desktop/sun.awt=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.desktop/java.awt.peer=ALL-UNNAMED")
         jvmArgs("--add-opens", "java.base/java.nio=ALL-UNNAMED")

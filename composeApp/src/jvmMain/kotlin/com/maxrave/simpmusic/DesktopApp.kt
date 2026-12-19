@@ -243,6 +243,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     changeLanguageNative(language)
 
     VersionManager.initialize()
+    VersionManager.isDebugRun = System.getProperty("openpulse.debug") == "true"
     configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
     if (BuildKonfig.sentryDsn.isNotEmpty()) {
         val installationId = machineId()

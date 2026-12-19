@@ -194,6 +194,9 @@ fun DesktopSidebar(
                 navController.navigate(screen.destination)
             }
         } else {
+            // The top bar opens the search on top of the current tab. Saved with that tab, it would
+            // come back instead of the tab's own page.
+            if (currentBackStackEntry?.destination?.hasRoute(SearchDestination::class) == true) navController.popBackStack()
             selectedIndex = screen.ordinal
             navController.navigate(screen.destination) {
                 popUpTo(navController.graph.startDestinationId) {

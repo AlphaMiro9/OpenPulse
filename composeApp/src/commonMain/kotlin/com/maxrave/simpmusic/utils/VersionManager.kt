@@ -28,7 +28,16 @@ object VersionManager {
             }
 
     /** What the app calls itself: OpenPulse Dev stands apart from the normal app in titles and the tray. */
-    val appName: String get() = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
+    /** Started from the source code on a PC: named like the Android debug build, so it is not mistaken for the installed app. */
+    var isDebugRun: Boolean = false
+
+    val appName: String
+        get() =
+            when {
+                isDebugRun -> "OpenPulse Debug"
+                isDevBuild -> "OpenPulse Dev"
+                else -> "OpenPulse"
+            }
 
     /**
      * True when [tag] names a newer build than this one: a newer release, or for OpenPulse Dev a

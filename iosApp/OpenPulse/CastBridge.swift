@@ -8,38 +8,51 @@ final class GoogleCastBridge: NSObject, CastBridge, GCKDiscoveryManagerListener,
     GCKRemoteMediaClientListener {
     static let shared = GoogleCastBridge()
 
-    /// From the app delegate's didFinishLaunching: GoogleCast must be set up before anything uses it.
-    static func setUp() {
-        let criteria = GCKDiscoveryCriteria(applicationID: kGCKDefaultMediaReceiverApplicationID)
-        let options = GCKCastOptions(discoveryCriteria: criteria)
-        options.physicalVolumeButtonsWillControlDeviceVolume = true
-        GCKCastContext.setSharedInstanceWith(options)
-        let context = GCKCastContext.sharedInstance()
-        context.discoveryManager.add(shared)
-        context.sessionManager.add(shared)
+    static func install() {
         IosAppHooksKt.iosSetCastBridge(bridge: shared)
     }
 
+    private var isReady = false
+
+    /// GoogleCast contacts Google as soon as it is set up, so that waits until the user looks for devices.
+    private func setUpOnce() {
+        guard !isReady else { return }
+        isReady = true
+        let criteria = GCKDiscoveryCriteria(applicationID: kGCKDefaultMediaReceiverApplicationID)
+        let options = GCKCastOptions(discoveryCriteria: criteria)
+        options.physicalVolumeButtonsWillControlDeviceVolume = true
+        options.disableAnalyticsLogging = true
+        options.disableDiscoveryAutostart = true
+        GCKCastContext.setSharedInstanceWith(options)
+        context.discoveryManager.add(self)
+        context.sessionManager.add(self)
+    }
+
     private var context: GCKCastContext { GCKCastContext.sharedInstance() }
-    private var client: GCKRemoteMediaClient? { context.sessionManager.currentCastSession?.remoteMediaClient }
+    private var client: GCKRemoteMediaClient? {
+        isReady ? context.sessionManager.currentCastSession?.remoteMediaClient : nil
+    }
 
     // MARK: CastBridge
 
     func startDiscovery() {
+        setUpOnce()
         context.discoveryManager.startDiscovery()
         publishDevices()
     }
 
     func stopDiscovery() {
+        guard isReady else { return }
         context.discoveryManager.stopDiscovery()
     }
 
     func connect(id: String) {
-        guard let device = context.discoveryManager.device(withUniqueID: id) else { return }
+        guard isReady, let device = context.discoveryManager.device(withUniqueID: id) else { return }
         context.sessionManager.startSession(with: device)
     }
 
     func disconnect() {
+        guard isReady else { return }
         context.sessionManager.endSessionAndStopCasting(true)
     }
 

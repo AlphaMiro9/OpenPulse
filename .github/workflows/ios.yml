@@ -38,6 +38,16 @@ jobs:
           xcodebuild build -quiet -project iosApp/OpenPulse.xcodeproj -scheme OpenPulse -configuration Debug
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios/dd ARCHS=arm64
           CODE_SIGNING_ALLOWED=NO SKIP_KOTLIN_BUILD=YES
+      - name: Get Maestro
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base=https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0
+          curl -fsSLO "$base/maestro.zip"
+          curl -fsSL "$base/checksums_sha256.txt" | grep 'maestro.zip' | shasum -a 256 -c -
+          unzip -q maestro.zip
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Start in the simulator
         run: bash scripts/ios-start-test.sh build/ios/dd/Build/Products/Debug-iphonesimulator/OpenPulse.app shots
       - uses: actions/upload-artifact@v4
@@ -89,6 +99,8 @@ jobs:
           cp -R build/ios/OpenPulse.xcarchive/Products/Applications/OpenPulse.app build/ios/Payload/
           app=build/ios/Payload/OpenPulse.app
           version=$(sed -n 's/^version-name *= *"\(.*\)"/\1/p' gradle/libs.versions.toml)
+          build=$(sed -n 's/^version-code *= *"\(.*\)"/\1/p' gradle/libs.versions.toml)
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" -c "Set :CFBundleVersion $build" "$app/Info.plist"
           echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict/></plist>' > build/ios/empty.entitlements
           for fw in "$app"/Frameworks/*.framework; do
             [ -d "$fw" ] && codesign --force --sign - "$fw"

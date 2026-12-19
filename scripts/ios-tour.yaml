@@ -1,0 +1,18 @@
+# Walks through the app in the simulator and takes a picture of every page (ios-start-test.sh).
+appId: app.openpulse
+---
+- tapOn: { text: "Don.t Allow|Nicht erlauben", optional: true }
+- tapOn: { text: "Abbrechen|Cancel", optional: true }
+- takeScreenshot: 1-start
+- tapOn: { point: "41%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 8000, optional: true }
+- takeScreenshot: 2-videos
+- tapOn: { point: "50%,35%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 20000, optional: true }
+- takeScreenshot: 3-watch
+- tapOn: { point: "65%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 4000, optional: true }
+- takeScreenshot: 4-library
+- tapOn: { point: "89%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 5000, optional: true }
+- takeScreenshot: 5-search

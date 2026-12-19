@@ -67,6 +67,7 @@ import com.maxrave.media3.waveform.WaveformReader
 import com.maxrave.media3.cast.CastStreamResolver
 import com.maxrave.media3.exoplayer.CrossfadeExoPlayerAdapter
 import com.maxrave.media3.extension.isFullyCached
+import com.maxrave.media3.repository.CACHED_VIDEO_QUALITY_SEPARATOR
 import com.maxrave.media3.repository.CacheRepositoryImpl
 import com.maxrave.media3.service.SimpleMediaService
 import com.maxrave.media3.service.callback.SimpleMediaSessionCallback
@@ -267,7 +268,8 @@ private fun provideResolvingDataSourceFactory(
     coroutineScope: CoroutineScope,
 ): DataSource.Factory {
     val chunkLength = 10 * 512 * 1024L
-    return ResolvingDataSource.Factory(cacheDataSourceFactory) { dataSpec ->
+    return ResolvingDataSource.Factory(cacheDataSourceFactory) { requested ->
+        var dataSpec = requested
         val mediaId = dataSpec.key ?: error("No media id")
         val videoId = mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
         // A live broadcast reached a progressive source that was built before it was known to be
@@ -293,7 +295,13 @@ private fun provideResolvingDataSourceFactory(
             Logger.d("Stream", "Downloaded $mediaId")
             return@Factory dataSpec.subrange(dataSpec.uriPositionOffset, chunkLength)
         }
-        if (playerCache.isFullyCached(mediaId, dataSpec.position)) {
+        // Each video quality is a different file. Cached under one key, a change of quality would
+        // continue the old file with bytes of the new one.
+        if (mediaId.startsWith(MERGING_DATA_TYPE.VIDEO)) {
+            val quality = runBlocking { dataStoreManager.videoQuality.first() }
+            dataSpec = dataSpec.buildUpon().setKey("$mediaId$CACHED_VIDEO_QUALITY_SEPARATOR$quality").build()
+        }
+        if (playerCache.isFullyCached(dataSpec.key ?: mediaId, dataSpec.position)) {
             // See the note above: once per track, not once per chunk.
             if (dataSpec.position == 0L) {
                 coroutineScope.launch(Dispatchers.IO) {

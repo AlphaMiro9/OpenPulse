@@ -423,6 +423,21 @@ internal class CrossfadeExoPlayerAdapter(
 
     override fun refreshAudioOutputs() = outputRouter.refresh()
 
+    override fun reloadCurrentItem() {
+        coroutineScope.launch {
+            val index = localCurrentMediaItemIndex
+            val videoId = playlist.getOrNull(index)?.mediaId ?: return@launch
+            val position = cachedPosition.coerceAtLeast(0L)
+            val play = internalState == InternalState.PLAYING
+            streamRepository.invalidateFormat(videoId)
+            streamRepository.invalidateFormat("${com.maxrave.common.MERGING_DATA_TYPE.VIDEO}$videoId")
+            // The next videos were prepared with the old setting too.
+            precachedPlayers.remove(videoId)?.player?.release()
+            clearPrecacheExceptCurrentInternal()
+            loadAndPlayTrackInternal(index, position, shouldPlay = play)
+        }
+    }
+
     private fun applyPreferredAudioDevice(device: AudioDeviceInfo?) {
         coroutineScope.launch {
             currentPlayer?.setPreferredAudioDevice(device)

@@ -9,6 +9,9 @@ import com.maxrave.media3.extension.isFullyCached
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Between a video's cache key and its quality, as in `Video<id>@1080p`; never part of a video id. */
+internal const val CACHED_VIDEO_QUALITY_SEPARATOR = "@"
+
 @UnstableApi
 internal class CacheRepositoryImpl(
     private val playerCache: SimpleCache,
@@ -76,6 +79,9 @@ internal class CacheRepositoryImpl(
     override suspend fun removeCachedSong(videoId: String) =
         withContext(Dispatchers.IO) {
             playerCache.removeResource(videoId)
-            playerCache.removeResource(MERGING_DATA_TYPE.VIDEO + videoId)
+            val video = MERGING_DATA_TYPE.VIDEO + videoId
+            playerCache.keys
+                .filter { it == video || it.startsWith(video + CACHED_VIDEO_QUALITY_SEPARATOR) }
+                .forEach(playerCache::removeResource)
         }
 }

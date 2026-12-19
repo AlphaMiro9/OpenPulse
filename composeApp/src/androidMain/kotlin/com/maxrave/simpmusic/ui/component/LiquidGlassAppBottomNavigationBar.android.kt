@@ -141,6 +141,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
             selectedIndex = BottomNavScreen.Home.ordinal
         }
     }
+    FollowOpenTab(currentBackStackEntry, bottomNavScreens) { selectedIndex = it.ordinal }
     var isExpanded by rememberSaveable {
         mutableStateOf(true)
     }

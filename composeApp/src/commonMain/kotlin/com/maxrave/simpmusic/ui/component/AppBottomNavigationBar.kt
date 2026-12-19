@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -96,6 +97,7 @@ fun AppBottomNavigationBar(
             selectedIndex = BottomNavScreen.Home.ordinal
         }
     }
+    FollowOpenTab(currentBackStackEntry, bottomNavScreens) { selectedIndex = it.ordinal }
     val selectTab: (BottomNavScreen) -> Unit = { screen ->
         if (selectedIndex == screen.ordinal) {
             if (currentBackStackEntry?.destination?.hierarchy?.any {
@@ -422,6 +424,7 @@ fun AppNavigationRail(
             selectedIndex = BottomNavScreen.Home.ordinal
         }
     }
+    FollowOpenTab(currentBackStackEntry, bottomNavScreens) { selectedIndex = it.ordinal }
     // Transparent, not the default `surface`: the rail sits on the Desktop window (pure black/white)
     // and on the page background on tablets, and must read as part of whatever is behind it.
     NavigationRail(containerColor = Color.Transparent) {
@@ -478,5 +481,21 @@ fun AppNavigationRail(
             )
         }
         Spacer(Modifier.height(32.dp))
+    }
+}
+
+/**
+ * Moves the highlight along when a tab's own page opens without a tap on it, such as going back from
+ * the search to the start page. A page opened from a tab, the search included, keeps that tab lit.
+ */
+@Composable
+internal fun FollowOpenTab(
+    entry: NavBackStackEntry?,
+    tabs: List<BottomNavScreen>,
+    onOpened: (BottomNavScreen) -> Unit,
+) {
+    LaunchedEffect(entry) {
+        val destination = entry?.destination ?: return@LaunchedEffect
+        tabs.find { it != BottomNavScreen.Search && destination.hasRoute(it.destination::class) }?.let(onOpened)
     }
 }

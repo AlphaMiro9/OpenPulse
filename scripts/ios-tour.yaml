@@ -21,6 +21,19 @@ appId: app.openpulse
 - tapOn: { point: "45%,75%" }
 - extendedWaitUntil: { visible: "never shown", timeout: 25000, optional: true }
 - takeScreenshot: 5-song
+# Settings, top and further down.
+- tapOn: { point: "17%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 3000, optional: true }
+- tapOn: { point: "17%,94%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 3000, optional: true }
+- tapOn: { point: "91%,10%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 5000, optional: true }
+- takeScreenshot: 8-settings
+- swipe: { start: "50%,75%", end: "50%,20%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 2000, optional: true }
+- takeScreenshot: 9-settings-more
+- tapOn: { point: "9%,10%" }
+- extendedWaitUntil: { visible: "never shown", timeout: 3000, optional: true }
 # Videos: a category, then its first video.
 - tapOn: { point: "41%,94%" }
 - extendedWaitUntil: { visible: "never shown", timeout: 4000, optional: true }

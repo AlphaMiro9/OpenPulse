@@ -96,10 +96,6 @@
     <string name="op_up_next">À suivre</string>
     <string name="op_saved">Enregistré</string>
     <string name="op_fullscreen">Plein écran</string>
-    <string name="liquid_glass_look">Aspect du verre</string>
-    <string name="liquid_glass_look_description">Rendre le verre plus clair ou plus teinté</string>
-    <string name="liquid_glass_clear">Clair</string>
-    <string name="liquid_glass_tinted">Teinté</string>
     <string name="op_update_downloading">Téléchargement de la mise à jour…</string>
     <string name="op_learn_more">En savoir plus</string>
     <string name="op_end_of_song">Fin du titre</string>

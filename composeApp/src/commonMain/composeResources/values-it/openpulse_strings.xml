@@ -96,10 +96,6 @@
     <string name="op_up_next">Prossimi</string>
     <string name="op_saved">Salvato</string>
     <string name="op_fullscreen">Schermo intero</string>
-    <string name="liquid_glass_look">Aspetto del vetro</string>
-    <string name="liquid_glass_look_description">Rendi il vetro più chiaro o più colorato</string>
-    <string name="liquid_glass_clear">Chiaro</string>
-    <string name="liquid_glass_tinted">Colorato</string>
     <string name="op_update_downloading">Download dell’aggiornamento…</string>
     <string name="op_learn_more">Scopri di più</string>
     <string name="op_end_of_song">Fine del brano</string>

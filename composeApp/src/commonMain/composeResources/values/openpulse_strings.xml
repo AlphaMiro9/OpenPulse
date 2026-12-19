@@ -100,10 +100,6 @@
     <string name="op_subscribed">Subscribed</string>
     <string name="op_saved">Saved</string>
     <string name="op_fullscreen">Fullscreen</string>
-    <string name="liquid_glass_look">Liquid Glass look</string>
-    <string name="liquid_glass_look_description">Make the glass clearer or more tinted</string>
-    <string name="liquid_glass_clear">Clear</string>
-    <string name="liquid_glass_tinted">Tinted</string>
     <string name="op_update_downloading">Downloading update…</string>
     <string name="op_learn_more">Learn more</string>
     <string name="op_end_of_song">End of song</string>

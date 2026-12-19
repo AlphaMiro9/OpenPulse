@@ -100,10 +100,6 @@
     <string name="op_subscribed">Abonniert</string>
     <string name="op_saved">Gespeichert</string>
     <string name="op_fullscreen">Vollbild</string>
-    <string name="liquid_glass_look">Aussehen des Glases</string>
-    <string name="liquid_glass_look_description">Mach das Glas klarer oder stärker getönt</string>
-    <string name="liquid_glass_clear">Klar</string>
-    <string name="liquid_glass_tinted">Getönt</string>
     <string name="op_update_downloading">Update wird geladen …</string>
     <string name="op_learn_more">Mehr erfahren</string>
     <string name="op_end_of_song">Songende</string>

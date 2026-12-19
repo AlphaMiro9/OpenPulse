@@ -638,7 +638,7 @@
     <string name="update_channel">Update-Kanal</string>
     <string name="enable_liquid_glass_effect">Liquid Glass aktivieren (BETA)</string>
     <string name="enable_liquid_glass_effect_description">Glas-Effekt im iOS-Stil für einige Bedienelemente (ab Android 13)</string>
-    <string name="liquid_glass_look">Liquid-Glass-Look</string>
+    <string name="liquid_glass_look">Aussehen des Glases</string>
     <string name="liquid_glass_look_description">Mach das Glas klarer oder stärker getönt</string>
     <string name="liquid_glass_clear">Klar</string>
     <string name="liquid_glass_tinted">Getönt</string>

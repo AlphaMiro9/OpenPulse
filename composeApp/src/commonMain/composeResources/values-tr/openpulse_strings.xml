@@ -96,10 +96,6 @@
     <string name="op_up_next">Sıradaki</string>
     <string name="op_saved">Kaydedildi</string>
     <string name="op_fullscreen">Tam ekran</string>
-    <string name="liquid_glass_look">Cam görünümü</string>
-    <string name="liquid_glass_look_description">Camı daha saydam veya daha renkli yap</string>
-    <string name="liquid_glass_clear">Saydam</string>
-    <string name="liquid_glass_tinted">Renkli</string>
     <string name="op_update_downloading">Güncelleme indiriliyor…</string>
     <string name="op_learn_more">Daha fazla bilgi</string>
     <string name="op_end_of_song">Şarkı sonu</string>

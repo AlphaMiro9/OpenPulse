@@ -7,3 +7,7 @@ gradlew text eol=lf
 *.icns binary
 *.webp binary
 *.jar binary
+
+# Build and drawing helpers, not part of the app: left out of the language statistics.
+tools/** linguist-vendored
+scripts/** linguist-vendored

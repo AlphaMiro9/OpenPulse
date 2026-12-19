@@ -17,6 +17,7 @@ import com.maxrave.common.SPONSOR_BLOCK_MIN_SEGMENT_SECONDS
 import com.maxrave.common.SPONSOR_BLOCK_SKIP_MARGIN_MS
 import com.maxrave.common.SponsorBlockType
 import com.maxrave.common.TITLE
+import com.maxrave.common.VIDEO_QUEUE_ID
 import com.maxrave.data.db.Converters
 import com.maxrave.data.scrobble.Scrobbler
 import com.maxrave.domain.data.entities.NewFormatEntity
@@ -132,6 +133,9 @@ private const val SMOOTH_SNAP_MS = 1_000L
 // it. A second still serves what reads the ticks off screen: SponsorBlock (a skip can now land up to
 // a second late), the watch-time pings, the 5 s position save and the scrobbler.
 private const val OFF_SCREEN_TICK_MS = 1_000L
+
+/** How many unplayable tracks in a row are skipped before playback pauses. */
+private const val MAX_FAILED_TRACKS_SKIPPED = 3
 
 class SharedMediaPlayerHandler(
     private val dataStoreManager: DataStoreManager,
@@ -327,6 +331,14 @@ class SharedMediaPlayerHandler(
     private val sleepFadeTailMs = 800L
 
     private var getSkipSegmentsJob: Job? = null
+
+    // The player reports one failure twice (its own error, then a generic one): the second report
+    // must not skip or pause again. Cleared on every track change.
+    private var failedTrackHandled: String? = null
+
+    // Tracks skipped in a row because they could not be played; 0 again once one is heard. "Playing"
+    // is no proof of that: the player reports it before the track has loaded.
+    private var failedTracksSkipped = 0
 
     private var getFormatJob: Job? = null
 
@@ -1040,6 +1052,7 @@ class SharedMediaPlayerHandler(
                 // twice as many even steps reads better than half as many.
                 val tickIntervalMs = 50L
                 var sinceLastPositionSaveMs = 0L
+                val startPositionMs = player.currentPosition
                 while (true) {
                     val intervalMs = if (AppOnScreen.onScreen.value) tickIntervalMs else OFF_SCREEN_TICK_MS
                     delay(intervalMs.milliseconds)
@@ -1049,6 +1062,7 @@ class SharedMediaPlayerHandler(
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
                         sinceLastPositionSaveMs = 0
                         mayBeSaveRecentPosition()
+                        if (player.currentPosition > startPositionMs) failedTracksSkipped = 0
                         // Riding the existing 5s tick instead of adding one: the scrobble point is
                         // half the track or four minutes, so five seconds of granularity is plenty
                         // and the 100ms loop stays as cheap as it was.
@@ -2832,6 +2846,7 @@ class SharedMediaPlayerHandler(
         mediaItem: GenericMediaItem?,
         reason: Int,
     ) {
+        failedTrackHandled = null
         resetPositionSmoothing()
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
@@ -2949,6 +2964,7 @@ class SharedMediaPlayerHandler(
 //                } else {
 //                    Logger.w("Player Error", "App is not in foreground, skipping toast")
 //                }
+                failedTrackHandled = player.currentMediaItem?.mediaId
                 player.pause()
             }
 
@@ -2962,8 +2978,29 @@ class SharedMediaPlayerHandler(
 //                } else {
 //                    Logger.w("Player Error", "App is not in foreground, skipping toast")
 //                }
-                player.pause()
+                skipFailedTrackOrPause()
             }
+        }
+    }
+
+    /**
+     * Moves on from a track that cannot be played instead of stopping the queue. Gives up after
+     * [MAX_FAILED_TRACKS_SKIPPED] in a row, so a lost connection does not run through the whole
+     * queue, and pauses when nothing follows. Nothing moves while paused, so opening the app offline
+     * keeps the song it was left on. A video the user opened to watch is never swapped for another one.
+     */
+    private fun skipFailedTrackOrPause() {
+        val failed = player.currentMediaItem?.mediaId
+        if (failed != null && failed == failedTrackHandled) return
+        failedTrackHandled = failed
+        val isWatchQueue = queueData.value.data.playlistId?.startsWith(VIDEO_QUEUE_ID) == true
+        val canSkip = player.playWhenReady && !isWatchQueue && player.hasNextMediaItem()
+        if (failed != null && canSkip && failedTracksSkipped < MAX_FAILED_TRACKS_SKIPPED) {
+            failedTracksSkipped++
+            Logger.w("Player Error", "Skipping $failed, it cannot be played ($failedTracksSkipped in a row)")
+            player.seekToNext()
+        } else {
+            player.pause()
         }
     }
 

@@ -50,6 +50,13 @@ jobs:
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Start in the simulator
         run: bash scripts/ios-start-test.sh build/ios/dd/Build/Products/Debug-iphonesimulator/OpenPulse.app shots
+      - name: Pack the app
+        run: ditto -c -k --keepParent build/ios/dd/Build/Products/Debug-iphonesimulator/OpenPulse.app OpenPulse-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: OpenPulse-simulator.zip
+          retention-days: 5
       - uses: actions/upload-artifact@v4
         if: always()
         with:

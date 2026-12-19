@@ -22,6 +22,7 @@
     <string name="op_load_more">Mehr laden</string>
     <string name="op_retry">Erneut versuchen</string>
     <string name="op_error">Etwas ist schiefgelaufen: %1$s</string>
+    <string name="op_no_connection">YouTube ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.</string>
     <string name="op_listen_audio">Nur Audio hören</string>
     <string name="op_search_results">Suchergebnisse</string>
     <string name="op_explore">Entdecken</string>

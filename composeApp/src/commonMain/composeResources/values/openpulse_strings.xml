@@ -22,6 +22,7 @@
     <string name="op_load_more">Load more</string>
     <string name="op_retry">Retry</string>
     <string name="op_error">Something went wrong: %1$s</string>
+    <string name="op_no_connection">Could not reach YouTube. Check your internet connection and try again.</string>
     <string name="op_listen_audio">Listen as audio</string>
     <string name="op_search_results">Search results</string>
     <string name="op_explore">Explore</string>

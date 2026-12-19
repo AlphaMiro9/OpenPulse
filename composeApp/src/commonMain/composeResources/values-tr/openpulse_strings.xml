@@ -21,6 +21,7 @@
     <string name="op_clear_history">Geçmişi temizle</string>
     <string name="op_retry">Tekrar dene</string>
     <string name="op_error">Bir şeyler ters gitti: %1$s</string>
+    <string name="op_no_connection">YouTube’a ulaşılamıyor. İnternet bağlantını kontrol edip tekrar dene.</string>
     <string name="op_listen_audio">Yalnızca ses olarak dinle</string>
     <string name="op_watch_later">Daha sonra izle</string>
     <string name="op_add_watch_later">Daha sonra izle listesine ekle</string>

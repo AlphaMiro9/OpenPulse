@@ -8,6 +8,9 @@ mkdir -p "$out"
 device=$(xcrun simctl list devices available | grep -m1 -E '^ +iPhone' | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')
 xcrun simctl boot "$device" || true
 xcrun simctl bootstatus "$device" -b
+# Minutes after its first start a simulator updates its trust data, and every new TLS connection fails
+# until that is done (-1200). The test waits it out.
+sleep "${SETTLE_SECONDS:-480}"
 xcrun simctl install "$device" "$app"
 xcrun simctl launch --stdout="$PWD/$out/stdout.txt" --stderr="$PWD/$out/stderr.txt" "$device" app.openpulse \
   -AppleLanguages "(de)" -AppleLocale de_DE
@@ -18,6 +21,9 @@ done
 running=$(xcrun simctl spawn "$device" launchctl list | grep -c app.openpulse || true)
 cp ~/Library/Logs/DiagnosticReports/OpenPulse*.ips "$out/" 2>/dev/null || true
 [ "$running" -gt 0 ] || { echo "The app closed itself" >&2; tail -50 "$out/stderr.txt" >&2; exit 1; }
+
+xcrun simctl spawn "$device" log show --last 20m --style compact --predicate 'process == "trustd"' \
+  | grep -iE "pinning|supplemental|asset" | tail -100 > "$out/trustd.txt" || true
 
 # The tour only takes pictures: a missed tap must not fail the build.
 if command -v maestro >/dev/null; then

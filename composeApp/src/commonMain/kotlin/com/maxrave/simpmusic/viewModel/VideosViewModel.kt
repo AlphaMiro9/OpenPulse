@@ -31,11 +31,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.io.IOException
 import org.jetbrains.compose.resources.getString
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.op_exported
 import simpmusic.composeapp.generated.resources.op_import_failed
 import simpmusic.composeapp.generated.resources.op_imported_channels
+import simpmusic.composeapp.generated.resources.op_no_connection
 
 enum class VideosTab { FEED, EXPLORE, SEARCH, CHANNELS, WATCH_LATER, HISTORY }
 
@@ -163,6 +165,10 @@ class VideosViewModel(
         loadExplore()
     }
 
+    /** A lost connection in plain words; its exception text is technical and, on iOS, a page long. */
+    private suspend fun errorText(e: Throwable): String =
+        if (e is IOException) getString(Res.string.op_no_connection) else e.message ?: e.toString()
+
     private var exploreJob: Job? = null
 
     fun loadExplore() {
@@ -173,7 +179,7 @@ class VideosViewModel(
                 videoRepository
                     .explore(_exploreKind.value)
                     .onSuccess { _explore.value = VideoListState(items = it) }
-                    .onFailure { e -> _explore.value = VideoListState(error = e.message ?: e.toString()) }
+                    .onFailure { e -> _explore.value = VideoListState(error = errorText(e)) }
             }
     }
 
@@ -194,7 +200,7 @@ class VideosViewModel(
             videoRepository
                 .subscriptionFeed()
                 .onSuccess { list -> _feed.value = VideoListState(items = list) }
-                .onFailure { e -> _feed.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
+                .onFailure { e -> _feed.update { it.copy(loading = false, error = errorText(e)) } }
         }
     }
 
@@ -214,7 +220,7 @@ class VideosViewModel(
                 videoRepository
                     .search(q, null, _filter.value)
                     .onSuccess { page -> _search.value = VideoListState(items = page.items, nextPage = page.nextPage) }
-                    .onFailure { e -> _search.value = VideoListState(error = e.message ?: e.toString()) }
+                    .onFailure { e -> _search.value = VideoListState(error = errorText(e)) }
             }
     }
 
@@ -231,7 +237,7 @@ class VideosViewModel(
                         _search.update {
                             it.copy(items = (it.items + page.items).distinctBy { v -> v.id }, nextPage = page.nextPage, loading = false)
                         }
-                    }.onFailure { e -> _search.update { it.copy(loading = false, error = e.message) } }
+                    }.onFailure { e -> _search.update { it.copy(loading = false, error = errorText(e)) } }
             }
     }
 
@@ -241,7 +247,7 @@ class VideosViewModel(
             videoRepository
                 .channel(channelId)
                 .onSuccess { _channel.value = ChannelState(channel = it) }
-                .onFailure { e -> _channel.value = ChannelState(error = e.message ?: e.toString()) }
+                .onFailure { e -> _channel.value = ChannelState(error = errorText(e)) }
         }
     }
 

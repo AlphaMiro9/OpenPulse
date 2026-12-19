@@ -21,6 +21,7 @@
     <string name="op_clear_history">Effacer l’historique</string>
     <string name="op_retry">Réessayer</string>
     <string name="op_error">Une erreur est survenue : %1$s</string>
+    <string name="op_no_connection">YouTube est injoignable. Vérifiez votre connexion Internet et réessayez.</string>
     <string name="op_listen_audio">Écouter en audio</string>
     <string name="op_watch_later">À regarder plus tard</string>
     <string name="op_add_watch_later">Ajouter à « À regarder plus tard »</string>

@@ -21,6 +21,7 @@
     <string name="op_clear_history">Cancella cronologia</string>
     <string name="op_retry">Riprova</string>
     <string name="op_error">Qualcosa è andato storto: %1$s</string>
+    <string name="op_no_connection">YouTube non è raggiungibile. Controlla la connessione a Internet e riprova.</string>
     <string name="op_listen_audio">Ascolta solo l’audio</string>
     <string name="op_watch_later">Guarda più tardi</string>
     <string name="op_add_watch_later">Aggiungi a “Guarda più tardi”</string>

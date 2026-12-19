@@ -21,6 +21,7 @@
     <string name="op_clear_history">Borrar historial</string>
     <string name="op_retry">Reintentar</string>
     <string name="op_error">Algo ha salido mal: %1$s</string>
+    <string name="op_no_connection">No se puede acceder a YouTube. Comprueba tu conexión a Internet e inténtalo de nuevo.</string>
     <string name="op_listen_audio">Escuchar solo audio</string>
     <string name="op_watch_later">Ver más tarde</string>
     <string name="op_add_watch_later">Guardar en «Ver más tarde»</string>

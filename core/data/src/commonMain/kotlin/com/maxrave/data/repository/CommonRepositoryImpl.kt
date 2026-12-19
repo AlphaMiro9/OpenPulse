@@ -202,14 +202,9 @@ internal class CommonRepositoryImpl(
                             config.tidalClientSecret
                                 ?.takeIf { it.isNotBlank() }
                                 ?.let { dataStoreManager.setTidalClientSecret(it) }
-                            // Home decides the banner from whatever block is saved when its turn
-                            // comes: a fetch that lands first serves this launch, a slower one the
-                            // next. No block means no campaign, so "[]" clears it; an unchanged block
-                            // costs nothing, DataStore skips equal writes.
-                            dataStoreManager.putString(
-                                Promo.cacheKey(isDevBuild),
-                                config.promos?.toString() ?: "[]",
-                            )
+                            // OpenPulse: no banners or lines from SimpMusic's promos block; "[]" also
+                            // clears one an earlier version saved.
+                            dataStoreManager.putString(Promo.cacheKey(isDevBuild), "[]")
                         }.onFailure {
                             Logger.e("RemoteConfig", "TIDAL remote config fetch failed: ${it.message}")
                         }

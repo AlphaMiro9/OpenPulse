@@ -86,7 +86,7 @@ class MpvVideoFrameSource {
     @Volatile
     private var surface: Surface? = null
 
-    /** Latest size reported via [setTargetSize]; the render thread reallocates to match. */
+    /** Size of the largest view, see [setViewSize]; the render thread reallocates to match. */
     @Volatile
     private var requestedWidth = 0
 
@@ -97,7 +97,7 @@ class MpvVideoFrameSource {
 
     /**
      * Latest finished video frame, already scaled and letterboxed by mpv to the size last given
-     * via [setTargetSize]. Every emission is a fresh snapshot that is never written to again, so
+     * of the largest view ([setViewSize]). Every emission is a fresh snapshot that is never written to again, so
      * consumers may convert or draw it on any thread without locking. Null until the first frame
      * arrives, and null again after [detach] so the UI can fall back to the artwork.
      */
@@ -108,7 +108,7 @@ class MpvVideoFrameSource {
     /**
      * Display aspect ratio of the video (mpv's `video-params/aspect`, non-square pixels already
      * accounted for), or null while mpv has no video params. The frames cannot tell you this: mpv
-     * letterboxes them to whatever [setTargetSize] last asked for, so the UI reads the shape here
+     * letterboxes them to the largest view's size, so the UI reads the shape here
      * to size the box around the video instead of assuming 16:9.
      */
     val aspectRatio: StateFlow<Float?> = _aspectRatio.asStateFlow()
@@ -186,16 +186,44 @@ class MpvVideoFrameSource {
         val renderParams: Memory,
     )
 
+    /** The size of every view showing this source, in physical pixels. Guarded by itself. */
+    private val views = HashMap<Any, Pair<Int, Int>>()
+
     /**
-     * Report the size the video should be rendered at, in physical pixels. Replaces the Swing
-     * `componentResized` listener — Compose calls this from `onSizeChanged`. The render thread
-     * reallocates its target and repaints at the new size on the next wake-up.
+     * Report the size [view] shows the video at, in physical pixels. Several views can show one
+     * source (the side panel, the watch page, the full screen on its way out), and the frames are
+     * rendered for the largest: whichever reported last used to win, which left the watch page with
+     * the closing full screen's black bars, or with the side panel's few pixels.
      */
-    fun setTargetSize(
+    fun setViewSize(
+        view: Any,
         width: Int,
         height: Int,
     ) {
         if (width <= 0 || height <= 0) return
+        synchronized(views) {
+            views[view] = width to height
+            renderForLargestView()
+        }
+    }
+
+    /** [view] is gone; the frames follow the largest one left. */
+    fun removeView(view: Any) =
+        synchronized(views) {
+            views.remove(view)
+            renderForLargestView()
+        }
+
+    private fun renderForLargestView() {
+        val (width, height) = views.values.maxByOrNull { (w, h) -> w.toLong() * h } ?: return
+        setTargetSize(width, height)
+    }
+
+    /** The render thread reallocates its target and repaints at the new size on the next wake-up. */
+    private fun setTargetSize(
+        width: Int,
+        height: Int,
+    ) {
         if (width == requestedWidth && height == requestedHeight) return
         requestedWidth = width
         requestedHeight = height

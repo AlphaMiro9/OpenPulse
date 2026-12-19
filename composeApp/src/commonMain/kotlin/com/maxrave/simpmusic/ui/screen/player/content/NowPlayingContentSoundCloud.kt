@@ -1191,7 +1191,7 @@ private fun YouTubeComment.toTimedComment(): TimedComment? {
 }
 
 /** 48000 → "48K", 1234 → "1.2K", 1500000 → "1.5M". */
-private fun Int.toCompactCount(): String =
+private fun Long.toCompactCount(): String =
     when {
         this >= 1_000_000 -> compact(this / 1_000_000.0, "M")
         this >= 1_000 -> compact(this / 1_000.0, "K")

@@ -1,14 +1,23 @@
 package com.maxrave.simpmusic.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,6 +42,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -42,6 +52,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -55,11 +66,13 @@ import com.maxrave.simpmusic.ui.icon.VolumeDown
 import com.maxrave.simpmusic.ui.icon.VolumeOff
 import com.maxrave.simpmusic.ui.icon.VolumeUp
 import com.maxrave.simpmusic.ui.theme.typo
+import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val VOLUME_STEP = 0.05f
+private const val SLIDER_LINGER = 1200L
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 /** The volume as the video controls use it: one place for the slider, the wheel, the keys and mute. */
@@ -97,7 +110,10 @@ fun rememberVideoVolume(
     }
 }
 
-/** Speaker button with a slider beside it. Only on desktop: a phone has its volume buttons. */
+/**
+ * YouTube's volume: a speaker button, and a slider that slides out while the mouse is on it or the
+ * level has just changed. Only on desktop: a phone has its volume buttons.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoVolumeControl(
@@ -106,7 +122,21 @@ fun VideoVolumeControl(
     onActive: () -> Unit = {},
 ) {
     if (getPlatform() != Platform.Desktop) return
-    Row(modifier.volumeWheel(volume, onActive), verticalAlignment = Alignment.CenterVertically) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    var sliding by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    val opened = remember { volume.level }
+    LaunchedEffect(hovered, sliding, volume.level) {
+        if (hovered || sliding) {
+            shown = true
+        } else {
+            if (volume.level != opened) shown = true
+            delay(SLIDER_LINGER)
+            shown = false
+        }
+    }
+    Row(modifier.hoverable(hover).volumeWheel(volume, onActive), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { volume.toggleMute(); onActive() }, modifier = Modifier.size(40.dp)) {
             Icon(
                 when {
@@ -118,39 +148,40 @@ fun VideoVolumeControl(
                 tint = Color.White,
             )
         }
-        CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            ValueSlider(
-                value = volume.level,
-                onValueChange = {
-                    // Heard while dragging; tiny moves are skipped, every change is also saved.
-                    if (abs(it - volume.level) >= 0.01f || it <= 0f || it >= 1f) volume.set(it)
-                    onActive()
-                },
-                modifier = Modifier.width(90.dp).height(24.dp),
-                track = { state ->
-                    SliderDefaults.Track(
-                        modifier = Modifier.height(4.dp),
-                        sliderState = state,
-                        colors =
-                            SliderDefaults.colors().copy(
-                                activeTrackColor = Color.White,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.3f),
-                            ),
-                        thumbTrackGapSize = 0.dp,
-                        drawTick = { _, _ -> },
-                        drawStopIndicator = null,
-                    )
-                },
-                thumb = { Spacer(Modifier.size(0.dp)) },
-            )
+        AnimatedVisibility(
+            shown,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                ValueSlider(
+                    value = volume.level,
+                    onValueChange = {
+                        sliding = true
+                        // Heard while dragging; tiny moves are skipped, every change is also saved.
+                        if (abs(it - volume.level) >= 0.01f || it <= 0f || it >= 1f) volume.set(it)
+                        onActive()
+                    },
+                    onValueChangeFinished = { sliding = false },
+                    modifier = Modifier.padding(end = 12.dp).width(72.dp).height(24.dp),
+                    track = { state ->
+                        SliderDefaults.Track(
+                            modifier = Modifier.height(4.dp),
+                            sliderState = state,
+                            colors =
+                                SliderDefaults.colors().copy(
+                                    activeTrackColor = Color.White,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.3f),
+                                ),
+                            thumbTrackGapSize = 0.dp,
+                            drawTick = { _, _ -> },
+                            drawStopIndicator = null,
+                        )
+                    },
+                    thumb = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color.White)) },
+                )
+            }
         }
-        Text(
-            (volume.level * 100).roundToInt().toString() + " %",
-            style = typo().labelMedium,
-            color = Color.White,
-            maxLines = 1,
-            modifier = Modifier.padding(start = 8.dp).width(44.dp),
-        )
     }
 }
 
@@ -254,8 +285,17 @@ fun Modifier.videoKeys(
     composed {
         if (getPlatform() != Platform.Desktop) return@composed this
         val focus = remember { FocusRequester() }
+        var focused by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { focus.requestFocus() }
-        onPreviewKeyEvent { event ->
+        // A closed menu or sheet leaves the focus nowhere; the next move of the mouse brings it back.
+        pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                    if (!focused) focus.requestFocus()
+                }
+            }
+        }.onFocusChanged { focused = it.hasFocus }.onPreviewKeyEvent { event ->
             if (event.isCtrlPressed || event.isAltPressed || event.isMetaPressed) return@onPreviewKeyEvent false
             val action: () -> Unit =
                 when (event.key) {

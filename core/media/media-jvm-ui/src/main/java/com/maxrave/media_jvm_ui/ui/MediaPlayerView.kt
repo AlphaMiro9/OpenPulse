@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -129,7 +130,7 @@ fun MediaPlayerViewWithUrl(
  * participates in normal Compose rendering, and any number of screens can collect the same
  * source at once.
  *
- * The box reports its size to the source, so mpv scales frames to exactly this box — letterboxing
+ * The box reports its size to the source, so mpv scales frames to the largest box showing them — letterboxing
  * them by default, or cropping them to cover it when the caller asked for that (see
  * `MpvPlayer.setPanscan`). Either way the fit is decided before Compose sees the pixels, so
  * [ContentScale.Fit] only matters in the moment after a resize while the next correctly-sized
@@ -151,6 +152,10 @@ private fun MpvVideoFrames(
             }
         }
     }
+    val view = remember { Any() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(source, size) { source.setViewSize(view, size.width, size.height) }
+    DisposableEffect(source) { onDispose { source.removeView(view) } }
     // Until a frame arrives this box is plain black, so tell the caller when it stops being.
     val hasFrame = frame != null
     val currentOnFirstFrame by rememberUpdatedState(onFirstFrame)
@@ -160,7 +165,7 @@ private fun MpvVideoFrames(
     Box(
         modifier
             .background(Color.Black)
-            .onSizeChanged { source.setTargetSize(it.width, it.height) },
+            .onSizeChanged { size = it },
         contentAlignment = Alignment.Center,
     ) {
         frame?.let {

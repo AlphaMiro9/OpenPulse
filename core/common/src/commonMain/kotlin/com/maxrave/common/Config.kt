@@ -311,8 +311,24 @@ object ITAG {
     /** Every adaptive audio itag the app knows how to play. */
     val AUDIO: Set<Int> = setOf(AUDIO_OPUS_LOW, AUDIO_OPUS_MEDIUM, AUDIO_OPUS_HIGH, AUDIO_AAC_HIGH)
 
+    /**
+     * The adaptive video itags of each resolution, best first. One resolution has several: a video with
+     * 60 frames per second carries 299 and 298 INSTEAD of 137 and 136, and some videos come in VP9 or
+     * AV1 only. H.264 goes first because every device decodes it.
+     */
+    private val VIDEO_BY_RESOLUTION: List<List<Int>> =
+        listOf(
+            listOf(VIDEO_1080P, 299, 248, 303, 399),
+            listOf(VIDEO_720P, 298, 247, 302, 398),
+            listOf(135, 244, 397),
+            listOf(VIDEO_360P, 243, 396),
+        )
+
     /** Every adaptive video itag the app knows how to play. */
-    val VIDEO: Set<Int> = setOf(VIDEO_1080P, VIDEO_720P, VIDEO_360P)
+    val VIDEO: Set<Int> = VIDEO_BY_RESOLUTION.flatten().toSet()
+
+    /** What to look for, in order, when [itag]'s resolution is wanted: all of its kinds, then the next lower one. */
+    fun videoChoices(itag: Int): List<Int> = VIDEO_BY_RESOLUTION.dropWhile { itag !in it }.flatten()
 
     /**
      * The other 256 kbps rendition of the same audio, or null for an itag that has no twin.

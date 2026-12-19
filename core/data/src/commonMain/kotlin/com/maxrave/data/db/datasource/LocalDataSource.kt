@@ -548,6 +548,8 @@ internal class LocalDataSource(
 
     suspend fun getNewFormat(videoId: String) = databaseDao.getNewFormat(videoId)
 
+    suspend fun forgetVideoUrls() = databaseDao.forgetVideoUrls()
+
     suspend fun updateNewFormat(newFormatEntity: NewFormatEntity) = databaseDao.updateNewFormat(newFormatEntity)
 
     suspend fun getNewFormatAsFlow(videoId: String) = databaseDao.getNewFormatAsFlow(videoId)

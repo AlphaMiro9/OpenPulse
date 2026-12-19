@@ -51,6 +51,9 @@ interface StreamRepository {
 
     fun is403Url(url: String): Flow<Boolean>
 
+    /** Drops every stored video link, which belongs to the resolution it was looked up for. */
+    suspend fun forgetVideoUrls()
+
     suspend fun invalidateFormat(videoId: String)
 
     /**

@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,12 +67,20 @@ import com.maxrave.domain.data.model.pulse.PulseVideo
 import com.maxrave.domain.data.model.streams.TimeLine
 import com.maxrave.simpmusic.expect.ui.MediaPlayerViewWithSubtitle
 import com.maxrave.simpmusic.expect.ui.PlatformBackHandler
+import com.maxrave.simpmusic.getPlatform
+import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.ui.icon.Check
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.Fullscreen
 import com.maxrave.simpmusic.ui.icon.Replay5
 import com.maxrave.simpmusic.ui.icon.Settings
 import com.maxrave.simpmusic.ui.component.VideoQualityBottomSheet
+import com.maxrave.simpmusic.ui.component.VideoSpeedButton
+import com.maxrave.simpmusic.ui.component.VideoVolume
+import com.maxrave.simpmusic.ui.component.VideoVolumeControl
+import com.maxrave.simpmusic.ui.component.onMouseMove
+import com.maxrave.simpmusic.ui.component.rememberVideoVolume
+import com.maxrave.simpmusic.ui.component.videoKeys
 import com.maxrave.simpmusic.ui.icon.Headphones
 import com.maxrave.simpmusic.ui.icon.KeyboardArrowDown
 import com.maxrave.simpmusic.ui.icon.Pause
@@ -183,7 +192,22 @@ fun VideoWatchScreen(
             } }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    val volume = rememberVideoVolume(controller.volume) { sharedViewModel.onUIEvent(UIEvent.UpdateVolume(it)) }
+    // Counts every use of a key, the wheel or the mouse: the player shows its controls again for each.
+    var activity by remember { mutableIntStateOf(0) }
+    val openFullscreen = { navController.navigate(FullscreenDestination) }
+
+    Surface(
+        Modifier.fillMaxSize().videoKeys(
+            volume = volume,
+            onPlayPause = { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
+            onBackward = { if (!timeline.isLive) sharedViewModel.onUIEvent(UIEvent.Backward) },
+            onForward = { if (!timeline.isLive) sharedViewModel.onUIEvent(UIEvent.Forward) },
+            onFullscreen = openFullscreen,
+            onActive = { activity++ },
+        ),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val player: @Composable (Modifier) -> Unit = { modifier ->
                 WatchPlayer(
@@ -192,9 +216,12 @@ fun VideoWatchScreen(
                     hasNext = controller.isNextAvailable,
                     hasPrevious = controller.isPreviousAvailable,
                     timeline = timeline,
+                    volume = volume,
+                    activity = activity,
+                    onActive = { activity++ },
                     onEvent = sharedViewModel::onUIEvent,
                     onCollapse = onClose,
-                    onFullscreen = { navController.navigate(FullscreenDestination) },
+                    onFullscreen = openFullscreen,
                     onQuality = { showQuality = true },
                 )
             }
@@ -224,7 +251,11 @@ fun VideoWatchScreen(
     }
 }
 
-/** The video with YouTube's controls: tap to show them, play/pause in the middle, a red seek bar. */
+/**
+ * The video with YouTube's controls: play/pause in the middle, a red seek bar, volume and speed below.
+ * A tap shows them; on desktop moving the mouse does, a click plays or pauses and a double click
+ * opens the full screen.
+ */
 @Composable
 private fun WatchPlayer(
     modifier: Modifier,
@@ -232,6 +263,9 @@ private fun WatchPlayer(
     hasNext: Boolean,
     hasPrevious: Boolean,
     timeline: TimeLine,
+    volume: VideoVolume,
+    activity: Int,
+    onActive: () -> Unit,
     onEvent: (UIEvent) -> Unit,
     onCollapse: () -> Unit,
     onFullscreen: () -> Unit,
@@ -240,8 +274,10 @@ private fun WatchPlayer(
     var controls by remember { mutableStateOf(true) }
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(controls, isPlaying, dragging) {
-        if (controls && isPlaying && !dragging) {
+    var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(activity) { if (activity > 0) controls = true }
+    LaunchedEffect(controls, isPlaying, dragging, menuOpen, activity) {
+        if (controls && isPlaying && !dragging && !menuOpen) {
             delay(3000)
             controls = false
         }
@@ -253,7 +289,8 @@ private fun WatchPlayer(
             else -> 0f
         }
     val white = Color.White
-    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+    val isDesktop = getPlatform() == Platform.Desktop
+    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).onMouseMove(onActive)) {
         MediaPlayerViewWithSubtitle(
             modifier = Modifier.fillMaxSize(),
             playerName = MAIN_PLAYER,
@@ -264,13 +301,27 @@ private fun WatchPlayer(
             translatedTextStyle = typo().bodyMedium,
         )
         Box(
-            Modifier.fillMaxSize().clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) { controls = !controls },
+            Modifier.fillMaxSize().then(
+                if (isDesktop) {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = { onFullscreen() },
+                            onTap = {
+                                onEvent(UIEvent.PlayPause)
+                                onActive()
+                            },
+                        )
+                    }
+                } else {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { controls = !controls }
+                },
+            ),
         )
         AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (isDesktop) 0.25f else 0.45f))) {
                 IconButton(onClick = onCollapse, modifier = Modifier.align(Alignment.TopStart)) {
                     Icon(SimpIcons.KeyboardArrowDown, null, tint = white)
                 }
@@ -313,6 +364,7 @@ private fun WatchPlayer(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 12.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    VideoVolumeControl(volume, onActive = onActive)
                     if (timeline.isLive) {
                         Box(Modifier.clip(RoundedCornerShape(4.dp)).background(YouTubeRed).padding(horizontal = 6.dp, vertical = 2.dp)) {
                             Text(stringResource(Res.string.op_live), style = typo().labelSmall, color = white, fontWeight = FontWeight.Bold)
@@ -326,6 +378,7 @@ private fun WatchPlayer(
                         )
                     }
                     Spacer(Modifier.weight(1f))
+                    if (!timeline.isLive) VideoSpeedButton(onOpenChange = { menuOpen = it })
                     IconButton(onClick = onFullscreen) { Icon(SimpIcons.Fullscreen, null, tint = white) }
                 }
             }

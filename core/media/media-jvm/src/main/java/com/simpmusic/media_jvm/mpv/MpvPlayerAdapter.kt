@@ -1457,7 +1457,9 @@ class MpvPlayerAdapter(
             val play = internalState == InternalState.PLAYING
             streamRepository.invalidateFormat(videoId)
             streamRepository.invalidateFormat("${MERGING_DATA_TYPE.VIDEO}$videoId")
+            // The next videos were prepared with the old setting too.
             precachedPlayers.remove(videoId)?.player?.release()
+            clearPrecacheExceptCurrentInternal()
             loadAndPlayTrackInternal(index, position, shouldPlay = play)
         }
     }

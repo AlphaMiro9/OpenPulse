@@ -130,6 +130,7 @@ import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.data.io.readLocalImageBytes
+import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.utils.toSongEntity
@@ -3497,6 +3498,7 @@ fun LocalPlaylistBottomSheet(
 fun VideoQualityBottomSheet(
     onDismiss: () -> Unit,
     dataStoreManager: DataStoreManager = koinInject(),
+    streamRepository: StreamRepository = koinInject(),
     mediaPlayerHandler: MediaPlayerHandler = koinInject(),
 ) {
     val modelBottomSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -3537,13 +3539,15 @@ fun VideoQualityBottomSheet(
                             Modifier
                                 .padding(vertical = 4.dp)
                                 .clickable {
-                                    if (!isSelected) {
-                                        coroutineScope.launch {
+                                    // Closed last: the sheet's scope ends with it and would take the change along.
+                                    coroutineScope.launch {
+                                        if (!isSelected) {
                                             dataStoreManager.setVideoQuality(option)
+                                            streamRepository.forgetVideoUrls()
                                             mediaPlayerHandler.player.reloadCurrentItem()
                                         }
+                                        onDismiss()
                                     }
-                                    onDismiss()
                                 }.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

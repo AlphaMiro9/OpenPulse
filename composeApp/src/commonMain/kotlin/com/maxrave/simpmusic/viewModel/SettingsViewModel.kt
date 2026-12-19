@@ -9,6 +9,8 @@ import com.maxrave.common.Config
 import com.maxrave.common.QUALITY
 import com.maxrave.common.SELECTED_LANGUAGE
 import com.maxrave.common.VIDEO_QUALITY
+import com.maxrave.domain.extension.isVideo
+import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.GoogleAccountEntity
 import com.maxrave.domain.data.model.lyrics.RomanizationDictionaryState
@@ -113,6 +115,7 @@ class SettingsViewModel(
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
+    private val streamRepository: StreamRepository by inject()
 
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
     val eightDAvailable: StateFlow<Boolean> get() = mediaPlayerHandler.player.eightDAvailable
@@ -1380,6 +1383,8 @@ class SettingsViewModel(
         viewModelScope.launch {
             if (VIDEO_QUALITY.items.contains(item)) {
                 dataStoreManager.setVideoQuality(item)
+                streamRepository.forgetVideoUrls()
+                if (mediaPlayerHandler.player.currentMediaItem?.isVideo() == true) mediaPlayerHandler.player.reloadCurrentItem()
             }
             getVideoQuality()
         }

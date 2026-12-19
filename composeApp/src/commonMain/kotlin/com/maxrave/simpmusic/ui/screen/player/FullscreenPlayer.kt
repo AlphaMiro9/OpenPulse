@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +74,12 @@ import com.maxrave.simpmusic.ui.component.AddLyricsSheet
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ValueSlider
+import com.maxrave.simpmusic.ui.component.VideoSpeedButton
+import com.maxrave.simpmusic.ui.component.VideoVolumeControl
+import com.maxrave.simpmusic.ui.component.onMouseMove
+import com.maxrave.simpmusic.ui.component.rememberVideoVolume
+import com.maxrave.simpmusic.ui.component.videoKeys
+import com.maxrave.simpmusic.ui.component.volumeWheel
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Forward5
 import com.maxrave.simpmusic.ui.icon.FullscreenExit
@@ -150,8 +157,14 @@ fun FullscreenPlayer(
         }
     }
 
-    LaunchedEffect(key1 = showHideFullscreenOverlay, key2 = isSliding) {
-        if (showHideFullscreenOverlay && !isSliding) {
+    val volume = rememberVideoVolume(controllerState.volume) { sharedViewModel.onUIEvent(UIEvent.UpdateVolume(it)) }
+    // Counts every use of a key, the wheel or the mouse: each shows the controls again.
+    var activity by remember { mutableIntStateOf(0) }
+    var speedMenuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(activity) { if (activity > 0) showHideFullscreenOverlay = true }
+
+    LaunchedEffect(showHideFullscreenOverlay, isSliding, speedMenuOpen, activity) {
+        if (showHideFullscreenOverlay && !isSliding && !speedMenuOpen) {
             delay(3000)
             showHideFullscreenOverlay = false
         }
@@ -186,7 +199,18 @@ fun FullscreenPlayer(
         mutableStateOf(true)
     }
 
-    Box {
+    Box(
+        Modifier
+            .videoKeys(
+                volume = volume,
+                onPlayPause = { sharedViewModel.onUIEvent(UIEvent.PlayPause) },
+                onBackward = { sharedViewModel.onUIEvent(UIEvent.Backward) },
+                onForward = { sharedViewModel.onUIEvent(UIEvent.Forward) },
+                onFullscreen = { navController.navigateUp() },
+                onActive = { activity++ },
+            ).volumeWheel(volume) { activity++ }
+            .onMouseMove { activity++ },
+    ) {
         MediaPlayerViewWithSubtitle(
             playerName = MAIN_PLAYER,
             modifier =
@@ -669,6 +693,7 @@ fun FullscreenPlayer(
                                                 .align(Alignment.TopStart),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
+                                        VideoVolumeControl(volume, onActive = { activity++ })
                                         Text(
                                             text = timelineState.elapsedLabel(sliderValue / 100f),
                                             style = typo().labelSmall,
@@ -685,8 +710,9 @@ fun FullscreenPlayer(
                                             .fillMaxHeight()
                                             .wrapContentWidth()
                                             .align(Alignment.CenterEnd),
-                                        verticalAlignment = Alignment.Top,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
+                                        if (!timelineState.isLive) VideoSpeedButton(onOpenChange = { speedMenuOpen = it })
                                         FilledTonalIconButton(
                                             colors =
                                                 IconButtonDefaults.iconButtonColors().copy(

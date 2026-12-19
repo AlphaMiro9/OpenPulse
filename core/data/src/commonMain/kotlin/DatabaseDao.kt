@@ -793,6 +793,9 @@ interface DatabaseDao {
     @Update
     suspend fun updateNewFormat(format: NewFormatEntity)
 
+    @Query("UPDATE new_format SET videoUrl = NULL")
+    suspend fun forgetVideoUrls()
+
     @Query("SELECT * FROM new_format WHERE videoId = :videoId")
     suspend fun getNewFormat(videoId: String): NewFormatEntity?
 

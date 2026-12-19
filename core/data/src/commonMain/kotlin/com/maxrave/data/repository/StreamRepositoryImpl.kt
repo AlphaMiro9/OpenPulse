@@ -163,9 +163,7 @@ internal class StreamRepositoryImpl(
                             ?: emptyList(),
                     )
                     val videoFormat =
-                        formatList.find { it.itag == videoItag }
-                            ?: formatList.find { it.itag == ITAG.VIDEO_720P }
-                            ?: formatList.find { it.itag == ITAG.VIDEO_360P }
+                        ITAG.videoChoices(videoItag).firstNotNullOfOrNull { wanted -> formatList.find { it.itag == wanted } }
                             ?: formatList.find { !it.isAudio && it.url.isNullOrEmpty().not() }
                     val audioTwinItag = ITAG.highQualityTwinOf(itag)
                     val audioFormat =
@@ -239,7 +237,7 @@ internal class StreamRepositoryImpl(
                     }
                     insertNewFormat(
                         NewFormatEntity(
-                            videoId = if (VIDEO_QUALITY.itags.contains(format?.itag)) "${MERGING_DATA_TYPE.VIDEO}$videoId" else videoId,
+                            videoId = if (format?.itag in ITAG.VIDEO) "${MERGING_DATA_TYPE.VIDEO}$videoId" else videoId,
                             itag = format?.itag ?: itag,
                             mimeType =
                                 Regex("""([^;]+);\s*codecs=["']([^"']+)["']""")
@@ -406,6 +404,8 @@ internal class StreamRepositoryImpl(
         }.flowOn(Dispatchers.IO)
 
     override fun is403Url(url: String) = flow { emit(youTube.is403Url(url)) }.flowOn(Dispatchers.IO)
+
+    override suspend fun forgetVideoUrls() = withContext(Dispatchers.IO) { localDataSource.forgetVideoUrls() }
 
     override suspend fun invalidateFormat(videoId: String) {
         withContext(Dispatchers.IO) {

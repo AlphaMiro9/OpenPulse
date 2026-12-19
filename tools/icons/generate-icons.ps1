@@ -387,14 +387,17 @@ if (Test-Path $original) {
         $c[1].DrawImage($symbol, [Drawing.RectangleF]::new(($S - $w) / 2, ($S - $lh) / 2, $w, $lh)); $c[1].Dispose()
         return $c[0]
     }
-    # Handys schneiden das Icon selbst zu, viele rund: dort ist es eine runde Linse, die genau den
-    # sichtbaren Teil füllt (72 von 108 dp). Eckig zugeschnitten liegt sie auf der Hintergrundfarbe.
+    # Handys schneiden das Icon selbst zu, viele rund: dort ist es eine runde Linse, sonst die Platte.
+    # Beide füllen genau den sichtbaren Teil (72 von 108 dp). Die App wählt nach der Form des Handys.
     $lens = [LiquidGlass]::Plate([LiquidGlass]::Scene($symLight, $S, 0.68, $false, $true), 0.02, $false, $true)
     $lensDark = [LiquidGlass]::Plate([LiquidGlass]::Scene($sym, $S, 0.68, $true, $true), 0.02, $true, $true)
-    $c = New-Canvas $S $S; $fgGlass = $c[0]; $gw = $S * 72 / 108 * 1.04
-    $c[1].DrawImage($lens, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
-    $c = New-Canvas $S $S; $fgGlassDark = $c[0]
-    $c[1].DrawImage($lensDark, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
+    function New-GlassLayer([Drawing.Bitmap]$plate) {
+        $c = New-Canvas $S $S; $w = $S * 72 / 108 * 1.04
+        $c[1].DrawImage($plate, [Drawing.RectangleF]::new(($S - $w) / 2, ($S - $w) / 2, $w, $w)); $c[1].Dispose()
+        return $c[0]
+    }
+    $fgGlassSquare = New-GlassLayer $glass; $fgGlassDarkSquare = New-GlassLayer $glassDark
+    $fgGlass = New-GlassLayer $lens; $fgGlassDark = New-GlassLayer $lensDark
     $c = New-Canvas $S $S; $bgGlassDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 24, 21, 32)); $c[1].Dispose()
     $c = New-Canvas $S $S; $bgGlass = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 238, 236, 244)); $c[1].Dispose()
     $fgPixel = New-Layer $symPixel
@@ -516,6 +519,8 @@ foreach ($d in $densities.Keys) {
     Save-Png (Resize $fgLight $layer) (Join-Path $dir 'ic_launcher_light_foreground.png')
     Save-Png (Resize $fgPixel $layer) (Join-Path $dir 'ic_launcher_pixel_foreground.png')
     Save-Png (Resize $fgGlass $layer) (Join-Path $dir 'ic_launcher_glass_foreground.png')
+    Save-Png (Resize $fgGlassSquare $layer) (Join-Path $dir 'ic_launcher_glass_square_foreground.png')
+    Save-Png (Resize $fgGlassDarkSquare $layer) (Join-Path $dir 'ic_launcher_glass_dark_square_foreground.png')
     Save-Png (Resize $bgGlass $layer) (Join-Path $dir 'ic_launcher_glass_background.png')
     Save-Png (Resize $fgGlassDark $layer) (Join-Path $dir 'ic_launcher_glass_dark_foreground.png')
     Save-Png (Resize $bgGlassDark $layer) (Join-Path $dir 'ic_launcher_glass_dark_background.png')

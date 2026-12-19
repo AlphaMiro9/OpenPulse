@@ -2,6 +2,7 @@
 //
 //   #updates         every new version, with download buttons (+ ping for 🔔 Update-Ping)
 //   #ankündigungen   big versions (x.y.0)
+//   #ankündigungen   the iPhone test version (pre-release "ios-test"), once
 //   #dev-builds      every OpenPulse Dev build (pre-release "dev"), only for Tester and team
 //   #fehler-melden   new posts become GitHub issues; closed issues get "✅ Behoben" and a reply
 //   #ideen           the same, with "✅ Umgesetzt"
@@ -155,6 +156,31 @@ async function releases() {
       components: downloads(rel),
     }, true);
   }
+}
+
+// The iPhone test version: one call for testers, as long as the pre-release "ios-test" exists.
+async function iosTest() {
+  const rel = await gh('/releases/tags/ios-test').catch(() => null);
+  const ipa = rel && rel.assets.find((a) => a.name.endsWith('.ipa'));
+  if (!ipa) return;
+  const mention = (name, type) => { const ch = channel(name, [type]); return ch ? `<#${ch.id}>` : '#' + name; };
+  await post(channel('ankündigungen'), 'ios-test', {
+    embeds: [{
+      title: '📱 iPhone-Tester gesucht',
+      url: rel.html_url,
+      description: [
+        'OpenPulse soll aufs iPhone kommen. Die erste Testversion ist da, lief aber noch auf keinem echten iPhone. **Hilfst du uns beim Testen?**',
+        '**Das brauchst du**\n• iPhone oder iPad mit iOS 16 oder neuer\n• Windows-PC oder Mac und ein USB-Kabel\n• Apple-Account, kostenlos reicht (am besten ein zweiter)\n• Etwa 20 Minuten Zeit',
+        '**Das machst du**\n1. Am Computer **iloader** installieren (bei Windows auch iTunes)\n2. Unten die **iPhone-Datei** herunterladen\n3. iPhone mit dem Kabel anschliessen und in iloader anmelden\n4. Auf **„IPA importieren“** klicken und die Datei auswählen\n5. Am iPhone dem Account vertrauen und den Entwicklermodus einschalten\n\nJeder Schritt steht genau in der Anleitung unten. Alles ist kostenlos. Nach 7 Tagen musst du sie auf dieselbe Art erneuern, das verlangt Apple.',
+        '**Das testest du**\n• Spielt ein Song, auch bei gesperrtem Bildschirm?\n• Spielt ein Video, auch im Vollbild?\n• Gehen Suche und Download?',
+        `**Dann melden**\nSchreib in ${mention('allgemein', 0)}, was geht, mit iPhone-Modell und iOS-Version. Fehler bitte in ${mention('fehler-melden', 15)}. Keine Passwörter schicken.`,
+      ].join('\n\n'),
+      color: COLOR,
+      thumbnail: { url: ICON },
+      timestamp: rel.published_at,
+    }],
+    components: linkButtons([['Anleitung öffnen', rel.html_url], ['iPhone-Datei', ipa.browser_download_url]]),
+  }, true);
 }
 
 // ═══ 2. OpenPulse Dev → #dev-builds ═══
@@ -519,7 +545,7 @@ stable = (await gh('/releases?per_page=30')).filter((r) => !r.draft && !r.prerel
 
 // Each part on its own: one failing part must not stop the others.
 let failed = false;
-for (const [name, run] of [['Releases', releases], ['Dev-Builds', devBuild], ['Foren', forums], ['Boosts', boosts], ...(SETUP ? [['Einrichtung', setup]] : []), ...(WEEKLY ? [['Wochenrückblick', weekly]] : [])]) {
+for (const [name, run] of [['Releases', releases], ['iPhone-Test', iosTest], ['Dev-Builds', devBuild], ['Foren', forums], ['Boosts', boosts], ...(SETUP ? [['Einrichtung', setup]] : []), ...(WEEKLY ? [['Wochenrückblick', weekly]] : [])]) {
   try { await run(); } catch (e) { failed = true; console.error(`✗ ${name}: ${e.message}`); }
 }
 if (failed) process.exit(1);

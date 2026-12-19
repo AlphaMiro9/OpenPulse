@@ -85,6 +85,7 @@ fun GlassSearchField(
     modifier: Modifier = Modifier,
     onOpen: () -> Unit = {},
     onFocusChange: (Boolean) -> Unit = {},
+    onEscape: () -> Unit = {},
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val focusManager = LocalFocusManager.current
@@ -142,6 +143,7 @@ fun GlassSearchField(
 
                                 Key.Escape -> {
                                     focusManager.clearFocus()
+                                    onEscape()
                                     true
                                 }
 

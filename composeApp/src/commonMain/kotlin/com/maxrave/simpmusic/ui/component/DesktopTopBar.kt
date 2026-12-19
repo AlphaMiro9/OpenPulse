@@ -2,6 +2,10 @@ package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +29,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -33,6 +38,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.toSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -47,8 +53,12 @@ import com.maxrave.simpmusic.ui.navigation.destination.home.SettingsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDestination
 import com.maxrave.simpmusic.ui.navigation.destination.search.SearchDestination
 import com.maxrave.simpmusic.ui.navigation.destination.videos.VideosDestination
+import com.maxrave.simpmusic.ui.screen.other.RECENT_SEARCHES_SHOWN
+import com.maxrave.simpmusic.viewModel.RecentSearchStyle
+import com.maxrave.simpmusic.viewModel.SearchViewModel
 import kotlin.reflect.KClass
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.op_top_search_hint
@@ -67,6 +77,9 @@ object TopSearch {
 
     /** Set by the search page while it is shown: runs a search for the text, as Enter does there. */
     var submit: ((String) -> Unit)? = null
+
+    /** A search asked for before the search page is there; the page runs it as soon as it is. */
+    var pending: String? = null
 
     /** Where each of [InlinePages] keeps room for the field, in pixels within the page. */
     internal val slots = mutableStateMapOf<KClass<*>, Rect>()
@@ -136,6 +149,7 @@ fun Modifier.topSearchSlot(): Modifier {
 fun DesktopTopBar(
     navController: NavController,
     backdrop: PlatformBackdrop,
+    searchViewModel: SearchViewModel = koinInject(),
 ) {
     DisposableEffect(Unit) {
         TopSearch.shown.value = true
@@ -153,6 +167,34 @@ fun DesktopTopBar(
         if (!onSearchPage) navController.navigate(SearchDestination) { launchSingleTop = true }
     }
 
+    // Recent searches as a list open under the field, over whatever page is shown. As buttons they are
+    // part of the search page, which the first click into the field then opens, as it does without any.
+    val searches by searchViewModel.searchHistory.collectAsStateWithLifecycle()
+    val recentStyle by searchViewModel.recentSearchStyle.collectAsStateWithLifecycle()
+    val asList = recentStyle == RecentSearchStyle.LIST && searches.isNotEmpty()
+    var panelOpen by remember { mutableStateOf(false) }
+    val panelHover = remember { MutableInteractionSource() }
+    val overPanel by panelHover.collectIsHoveredAsState()
+    val focused by TopSearch.focused
+    LaunchedEffect(entry?.id) { panelOpen = false }
+    // A click into the panel takes the focus from the field as well, and must still reach its row.
+    LaunchedEffect(focused) { if (!focused && !overPanel) panelOpen = false }
+    val openFromField = {
+        if (asList && text.isEmpty()) panelOpen = true else openSearchPage()
+    }
+    val searchFor: (String) -> Unit = { query ->
+        panelOpen = false
+        focusManager.clearFocus()
+        text = query
+        val submit = TopSearch.submit
+        if (onSearchPage && submit != null) {
+            submit(query)
+        } else {
+            TopSearch.pending = query
+            openSearchPage()
+        }
+    }
+
     val inlinePage = InlinePages.firstOrNull { destination?.hasRoute(it) == true }
     // Back on a start page the search is over: left standing, its text would open the next one on old
     // suggestions. Albums and artists opened from the results keep it for the way back.
@@ -167,7 +209,8 @@ fun DesktopTopBar(
     // The page brings its own search, or is not laid out yet.
     if (ownSearch || (inlinePage != null && slot == null)) return
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val showPanel = panelOpen && asList && text.isEmpty()
+    BoxWithConstraints(if (showPanel) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val room = slot ?: lastSlot
         val wideStart = EdgePadding + TopBarBackWidth
@@ -203,13 +246,42 @@ fun DesktopTopBar(
             }
             return@BoxWithConstraints
         }
+        if (showPanel) {
+            // Anywhere else on the page closes it, without also pressing what lies there.
+            Box(
+                Modifier.matchParentSize().pointerInput(Unit) {
+                    detectTapGestures {
+                        panelOpen = false
+                        focusManager.clearFocus()
+                    }
+                },
+            )
+            RecentSearchesPanel(
+                backdrop = backdrop,
+                searches = searches.take(RECENT_SEARCHES_SHOWN),
+                onSearch = searchFor,
+                onRemove = searchViewModel::deleteSearchHistory,
+                onClear = searchViewModel::deleteSearchHistory,
+                onBrowse = {
+                    panelOpen = false
+                    focusManager.clearFocus()
+                    openSearchPage()
+                },
+                modifier =
+                    Modifier
+                        .offset(x = start, y = top + ControlSize + 8.dp)
+                        .width(end - start)
+                        .hoverable(panelHover),
+            )
+        }
         GlassSearchField(
             backdrop = backdrop,
             text = text,
             onTextChange = { text = it },
             hint = stringResource(Res.string.op_top_search_hint),
             onSearch = { TopSearch.submit?.invoke(text.trim()) },
-            onOpen = openSearchPage,
+            onOpen = openFromField,
+            onEscape = { panelOpen = false },
             onFocusChange = { TopSearch.focused.value = it },
             focusRequester = TopSearch.focusRequester,
             modifier = Modifier.offset(x = start, y = top).width(end - start),

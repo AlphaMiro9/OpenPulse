@@ -15,6 +15,8 @@ private fun AppIconStyle.aliasName(): String =
         AppIconStyle.MINIMALISM_LIGHT -> "com.maxrave.simpmusic.AppIconMinimalismLight"
         AppIconStyle.MINIMALISM_DARK -> "com.maxrave.simpmusic.AppIconMinimalismDark"
         AppIconStyle.PIXEL -> "com.maxrave.simpmusic.AppIconPixel"
+        AppIconStyle.GLASS -> "com.maxrave.simpmusic.AppIconGlass"
+        AppIconStyle.GLASS_DARK -> "com.maxrave.simpmusic.AppIconGlassDark"
     }
 
 actual fun currentAppIcon(): AppIconStyle? {

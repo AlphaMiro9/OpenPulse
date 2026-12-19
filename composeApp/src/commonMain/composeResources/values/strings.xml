@@ -1191,10 +1191,10 @@
     <string name="replay_mix">Replay Mix</string>
     <string name="replay_mix_subtitle">Your most played lately · updated daily</string>
     <string name="app_icon_title">App icon</string>
-    <string name="app_icon_liquid_glass">Liquid Glass</string>
-    <string name="app_icon_old_school">Old-school</string>
-    <string name="app_icon_minimalism_light">Minimalism Light</string>
-    <string name="app_icon_minimalism_dark">Minimalism Dark</string>
+    <string name="app_icon_liquid_glass">Standard</string>
+    <string name="app_icon_old_school">Gradient</string>
+    <string name="app_icon_minimalism_light">Light</string>
+    <string name="app_icon_minimalism_dark">Dark</string>
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Changing the app icon will close your app. Open it again from the new icon. Are you sure?</string>
     <string name="op_wrapped_progress">%1$s of %2$s days with music collected</string>

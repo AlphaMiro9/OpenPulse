@@ -45,6 +45,11 @@ internal class SearchRepositoryImpl(
             localDataSource.deleteSearchHistory()
         }
 
+    override suspend fun deleteSearchHistory(query: String) =
+        withContext(Dispatchers.IO) {
+            localDataSource.deleteSearchHistory(query)
+        }
+
     override fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>> =
         flow {
             runCatching {

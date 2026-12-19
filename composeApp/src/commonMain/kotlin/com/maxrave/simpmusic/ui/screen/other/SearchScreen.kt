@@ -151,6 +151,7 @@ import com.maxrave.simpmusic.ui.theme.LocalLiquidGlassEnabled
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.SearchScreenUIState
 import com.maxrave.simpmusic.viewModel.SearchType
+import com.maxrave.simpmusic.viewModel.RecentSearchStyle
 import com.maxrave.simpmusic.viewModel.SearchViewModel
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.SongSelectionViewModel
@@ -198,6 +199,7 @@ fun SearchScreen(
     val searchScreenState by searchViewModel.searchScreenState.collectAsStateWithLifecycle()
     val uiState by searchViewModel.searchScreenUIState.collectAsStateWithLifecycle()
     val searchHistory by searchViewModel.searchHistory.collectAsStateWithLifecycle()
+    val recentSearchStyle by searchViewModel.recentSearchStyle.collectAsStateWithLifecycle()
     val moodAndGenres by searchViewModel.moodAndGenres.collectAsStateWithLifecycle()
     val moodArtwork by searchViewModel.moodArtwork.collectAsStateWithLifecycle()
 
@@ -330,13 +332,12 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(isExpanded, searchText, isFocused, inTopBar) {
+    LaunchedEffect(isExpanded, searchText, isFocused, inTopBar, recentSearchStyle) {
         searchUIType =
             if (searchText.isNotEmpty() && isExpanded) {
                 SearchUIType.SEARCH_SUGGESTIONS
-            } else if (isFocused && isExpanded && !inTopBar) {
-                // Clicking Desktop's top field is what opens this page, so there the moods stay and
-                // carry the recent searches above them.
+            } else if (isFocused && isExpanded && !inTopBar && recentSearchStyle == RecentSearchStyle.LIST) {
+                // Desktop's top field opens its list itself, over any page. Buttons sit above the moods.
                 SearchUIType.SEARCH_HISTORY
             } else if (searchText.isEmpty()) {
                 SearchUIType.EMPTY
@@ -371,6 +372,7 @@ fun SearchScreen(
             sharedViewModel.setIntent(GenericIntent(data = deepLink))
         } else if (query.isNotEmpty()) {
             isSearchSubmitted = true
+            isExpanded = false
             focusManager.clearFocus()
             searchViewModel.insertSearchHistory(query)
             when (searchScreenState.searchType) {
@@ -390,6 +392,10 @@ fun SearchScreen(
         DisposableEffect(Unit) {
             val submit: (String) -> Unit = { currentSubmit(it) }
             TopSearch.submit = submit
+            TopSearch.pending?.let {
+                TopSearch.pending = null
+                submit(it)
+            }
             onDispose { if (TopSearch.submit === submit) TopSearch.submit = null }
         }
     }
@@ -714,7 +720,7 @@ fun SearchScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            if (inTopBar && searchHistory.isNotEmpty()) {
+                            if (searchHistory.isNotEmpty() && recentSearchStyle == RecentSearchStyle.BUTTONS) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     RecentSearches(
                                         searches = searchHistory.take(RECENT_SEARCHES_SHOWN),
@@ -1415,7 +1421,7 @@ fun SuggestItemRow(
 }
 
 /** How many recent searches Desktop shows above the moods. */
-private const val RECENT_SEARCHES_SHOWN = 8
+internal const val RECENT_SEARCHES_SHOWN = 8
 
 @Composable
 private fun RecentSearches(
@@ -1423,6 +1429,9 @@ private fun RecentSearches(
     onSearch: (String) -> Unit,
     onClear: () -> Unit,
 ) {
+    // The page is the glass source of the filter row, and glass may not sit inside its own source:
+    // these take a plain one, so they carry the rim and sheen of the search field above them.
+    val glass = rememberBackdrop(MaterialTheme.colorScheme.background)
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1441,7 +1450,7 @@ private fun RecentSearches(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             searches.forEach { search ->
-                Chip(isSelected = false, text = search) { onSearch(search) }
+                Chip(isSelected = false, text = search, backdrop = glass) { onSearch(search) }
             }
         }
     }

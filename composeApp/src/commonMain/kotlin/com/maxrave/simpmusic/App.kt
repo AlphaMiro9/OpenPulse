@@ -164,7 +164,6 @@ import simpmusic.composeapp.generated.resources.settings
 import simpmusic.composeapp.generated.resources.sleep_timer_off
 import simpmusic.composeapp.generated.resources.this_app_needs_to_access_your_notification
 import simpmusic.composeapp.generated.resources.this_link_is_not_supported
-import simpmusic.composeapp.generated.resources.unknown
 import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.update_message
 import simpmusic.composeapp.generated.resources.yes
@@ -511,7 +510,8 @@ fun App(
         }
     }
 
-    LaunchedEffect(updateData) {
+    val updateChecks by viewModel.updateChecks.collectAsStateWithLifecycle()
+    LaunchedEffect(updateData, updateChecks) {
         val response = updateData ?: return@LaunchedEffect
         // Only a NEWER release is offered. This used to compare the tags for inequality, which told a
         // build ahead of the latest release (dev, beta) to "update" back down to it, and told every
@@ -1134,19 +1134,19 @@ fun App(
                                                 .parse(input)
                                                 .toLocalDateTime(TimeZone.currentSystemDefault())
                                         }.getOrNull()
-                                    }?.let { formatDateTime(it) } ?: stringResource(Res.string.unknown)
+                                    }?.let { formatDateTime(it) }
 
                             val updateMessage =
                                 runBlocking {
                                     getString(
                                         Res.string.update_message,
                                         response.tagName,
-                                        formatted,
+                                        formatted.orEmpty(),
                                         // values-iw/values-in still carry an old %3$s; Compose Resources indexes
                                         // args without a bounds check, so omitting it crashes the dialog
                                         "",
                                     )
-                                }
+                                }.let { if (formatted == null) it.lineSequence().first() else it }
                             Column(
                                 Modifier
                                     .heightIn(

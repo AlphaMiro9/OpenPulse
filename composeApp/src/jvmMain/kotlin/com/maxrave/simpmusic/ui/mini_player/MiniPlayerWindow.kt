@@ -117,7 +117,7 @@ fun MiniPlayerWindow(
             }
         },
     ) {
-        LaunchedEffect(window) { WindowIcon.applyTo(window) }
+        LaunchedEffect(window, WindowIcon.style) { WindowIcon.applyTo(window) }
         // Set minimum size at AWT level to prevent flickering
         LaunchedEffect(Unit) {
             (window as? java.awt.Window)?.minimumSize =

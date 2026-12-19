@@ -139,4 +139,11 @@
     <string name="op_update_now">Mettre à jour</string>
     <string name="op_day_of_month">%1$s</string>
     <string name="op_date_time">%1$s %2$s %3$s, %4$s</string>
+    <string name="op_recent_searches_buttons">En boutons</string>
+    <string name="op_recent_searches_list">En liste</string>
+    <string name="op_browse_moods">Ambiances et genres</string>
+    <string name="op_remove_recent_search">Retirer des recherches récentes</string>
+    <string name="op_update_check_failed">Impossible de rechercher une mise à jour. Vérifie ta connexion et réessaie.</string>
+    <string name="app_icon_glass">Verre clair</string>
+    <string name="app_icon_glass_dark">Verre sombre</string>
 </resources>

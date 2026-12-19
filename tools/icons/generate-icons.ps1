@@ -98,6 +98,31 @@ public static class PulseImg {
         }
         return b;
     }
+    // Pixel-Logo, von Hand gesetzt: Balken, Ring und Play-Dreieck auf einem Raster von 29 x 13 Kästchen.
+    static readonly string[] Art = {
+        "...........#######...........",
+        ".........##.......##.........",
+        "....#...#...........#...#....",
+        "....#..#....oo.......#..#....",
+        "..#.#..#....oooo.....#..#.#..",
+        "..#.#.#.....oooooo....#.#.#..",
+        "#.#.#.#.....oooooooo..#.#.#.#",
+        "..#.#.#.....oooooo....#.#.#..",
+        "..#.#..#....oooo.....#..#.#..",
+        "....#..#....oo.......#..#....",
+        "....#...#...........#...#....",
+        ".........##.......##.........",
+        "...........#######..........." };
+    public static Bitmap PixelSymbol(int cell) {
+        int w = Art[0].Length, h = Art.Length; var b = new Bitmap(w * cell, h * cell, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            char c = Art[y][x]; if (c == '.') continue;
+            double t = x / (double)(w - 1); Color col = Color.White;
+            if (c == '#') col = t < 0.5 ? Color.FromArgb(255, (int)Mix(255, 232, t * 2), (int)Mix(30, 18, t * 2), (int)Mix(60, 122, t * 2)) : Color.FromArgb(255, (int)Mix(232, 124, t * 2 - 1), (int)Mix(18, 58, t * 2 - 1), (int)Mix(122, 255, t * 2 - 1));
+            for (int py = 0; py < cell; py++) for (int px = 0; px < cell; px++) b.SetPixel(x * cell + px, y * cell + py, col);
+        }
+        return b;
+    }
     // Rechteck weich zu Schwarz ausblenden (Rand: feather Pixel Übergang).
     public static void Erase(Bitmap b, int x0, int y0, int w, int h, int feather) {
         for (int y = Math.Max(0, y0 - feather); y < Math.Min(b.Height, y0 + h + feather); y++)
@@ -111,6 +136,7 @@ public static class PulseImg {
     }
 }
 '@
+Add-Type -ReferencedAssemblies System.Drawing -Path (Join-Path $PSScriptRoot 'LiquidGlass.cs')
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 
 # ---------------------------------------------------------------- Farben
@@ -353,6 +379,23 @@ if (Test-Path $original) {
 
     $c = New-Canvas $S $S; $bgDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 2, 0, 1)); $c[1].Dispose()
 
+    $glass = [LiquidGlass]::Plate([LiquidGlass]::Scene($symLight, $S, 0.7, $false), 0.02, $false)
+    $glassDark = [LiquidGlass]::Plate([LiquidGlass]::Scene($sym, $S, 0.7, $true), 0.02, $true)
+    $symPixel = [PulseImg]::PixelSymbol(32)
+    function New-Layer($symbol) {
+        $c = New-Canvas $S $S; $lh = $w * $symbol.Height / $symbol.Width
+        $c[1].DrawImage($symbol, [Drawing.RectangleF]::new(($S - $w) / 2, ($S - $lh) / 2, $w, $lh)); $c[1].Dispose()
+        return $c[0]
+    }
+    # Die Platte füllt am Handy genau den sichtbaren Teil des Icons (72 von 108 dp).
+    $c = New-Canvas $S $S; $fgGlass = $c[0]; $gw = $S * 72 / 108 * 1.04
+    $c[1].DrawImage($glass, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
+    $c = New-Canvas $S $S; $fgGlassDark = $c[0]
+    $c[1].DrawImage($glassDark, [Drawing.RectangleF]::new(($S - $gw) / 2, ($S - $gw) / 2, $gw, $gw)); $c[1].Dispose()
+    $c = New-Canvas $S $S; $bgGlassDark = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 24, 21, 32)); $c[1].Dispose()
+    $c = New-Canvas $S $S; $bgGlass = $c[0]; $c[1].Clear([Drawing.Color]::FromArgb(255, 238, 236, 244)); $c[1].Dispose()
+    $fgPixel = New-Layer $symPixel
+
     # Logo mit Schriftzug = Original, außerhalb des Rahmens durchsichtig.
     $logoSrc = [PulseImg]::Copy($src)
     [PulseImg]::ClearOutside($logoSrc, 16, 150)
@@ -410,6 +453,36 @@ foreach ($px in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
     Save-Png (New-Icon $px) (Join-Path $root "composeApp\src\jvmMain\resources\window-icon\$px.png")
 }
 
+# Die übrigen Logos als Kachel: abgerundete Fläche, Symbol so groß wie im Standard-Logo.
+function New-Tile([int]$size, $bg, $symbol, [Drawing.Bitmap]$plate) {
+    if ($plate) { return Resize $plate $size }
+    $c = New-Canvas $size $size; $g = $c[1]
+    $m = [Math]::Max(0.5, $size * 0.02); $w = $size - 2 * $m; $shape = New-RoundRect $m $m $w $w ($w * 0.25)
+    if ($bg -is [Drawing.Color]) { $brush = New-Object Drawing.SolidBrush $bg }
+    else {
+        $brush = New-Object Drawing.TextureBrush $bg, ([Drawing.Drawing2D.WrapMode]::TileFlipXY)
+        $brush.ScaleTransform($size / $bg.Width, $size / $bg.Height)
+    }
+    $g.FillPath($brush, $shape)
+    $sw = $size * 0.8; $sh = $sw * $symbol.Height / $symbol.Width
+    $g.DrawImage($symbol, [Drawing.RectangleF]::new(($size - $sw) / 2, ($size - $sh) / 2, $sw, $sh))
+    $g.Dispose(); return $c[0]
+}
+$tiles = @{
+    'glass'            = @($null, $null, $glass)
+    'glass_dark'       = @($null, $null, $glassDark)
+    'old_school'       = @($bgGradient, $symWhite, $null)
+    'minimalism_light' = @([Drawing.Color]::White, $symLight, $null)
+    'minimalism_dark'  = @([Drawing.Color]::Black, $symWhite, $null)
+    'pixel'            = @($bgDark, $symPixel, $null)
+}
+foreach ($name in $tiles.Keys) {
+    $t = $tiles[$name]
+    foreach ($px in 16, 20, 24, 32, 40, 48, 64, 128, 256) {
+        Save-Png (New-Tile $px $t[0] $t[1] $t[2]) (Join-Path $root "composeApp\src\jvmMain\resources\window-icon\$name\$px.png")
+    }
+}
+
 # In-App-Bilder (Splash, Einstellungen, Icon-Auswahl)
 Save-Png $png512 (Join-Path $out.composeRes 'app_icon.png')
 Save-Png $png512 (Join-Path $out.composeRes 'circle_app_icon.png')
@@ -425,7 +498,9 @@ Save-Png (New-Icon 256) (Join-Path $out.composeRes 'app_icon_option_liquid_glass
 Save-Variant 'app_icon_option_minimalism_light.png' ([Drawing.Color]::White) $fgLight
 Save-Variant 'app_icon_option_minimalism_dark.png' ([Drawing.Color]::Black) $fgWhite
 Save-Variant 'app_icon_option_old_school.png' $bgGradient $fgWhite
-Save-Variant 'app_icon_option_pixel.png' $bgDark $fgColor
+Save-Png (New-Tile 256 $bgDark $symPixel) (Join-Path $out.composeRes 'app_icon_option_pixel.png')
+Save-Png (Resize $glass 256) (Join-Path $out.composeRes 'app_icon_option_glass.png')
+Save-Png (Resize $glassDark 256) (Join-Path $out.composeRes 'app_icon_option_glass_dark.png')
 
 # Android: adaptive Icons in allen Dichten
 $densities = @{ 'mdpi' = 1; 'hdpi' = 1.5; 'xhdpi' = 2; 'xxhdpi' = 3; 'xxxhdpi' = 4 }
@@ -436,6 +511,11 @@ foreach ($d in $densities.Keys) {
     Save-Png (Resize $fgColor $layer) (Join-Path $dir 'ic_launcher_foreground.png')
     Save-Png (Resize $fgWhite $layer) (Join-Path $dir 'ic_launcher_white_foreground.png')
     Save-Png (Resize $fgLight $layer) (Join-Path $dir 'ic_launcher_light_foreground.png')
+    Save-Png (Resize $fgPixel $layer) (Join-Path $dir 'ic_launcher_pixel_foreground.png')
+    Save-Png (Resize $fgGlass $layer) (Join-Path $dir 'ic_launcher_glass_foreground.png')
+    Save-Png (Resize $bgGlass $layer) (Join-Path $dir 'ic_launcher_glass_background.png')
+    Save-Png (Resize $fgGlassDark $layer) (Join-Path $dir 'ic_launcher_glass_dark_foreground.png')
+    Save-Png (Resize $bgGlassDark $layer) (Join-Path $dir 'ic_launcher_glass_dark_background.png')
     Save-Png (Resize $bgDark $layer) (Join-Path $dir 'ic_launcher_background.png')
     Save-Png (Resize $bgGradient $layer) (Join-Path $dir 'ic_launcher_gradient_background.png')
     Save-Png (New-Icon $legacy) (Join-Path $dir 'ic_launcher.png')

@@ -199,6 +199,8 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import com.maxrave.simpmusic.viewModel.RecentSearchStyle
+import com.maxrave.simpmusic.viewModel.SearchViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.analytics
@@ -233,6 +235,13 @@ import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.op_analytics_description
 import simpmusic.composeapp.generated.resources.op_back
 import simpmusic.composeapp.generated.resources.op_wrapped_enable
+import simpmusic.composeapp.generated.resources.op_recent_searches
+import simpmusic.composeapp.generated.resources.op_recent_searches_buttons
+import simpmusic.composeapp.generated.resources.op_recent_searches_list
+import simpmusic.composeapp.generated.resources.app_icon_glass
+import simpmusic.composeapp.generated.resources.app_icon_option_glass
+import simpmusic.composeapp.generated.resources.app_icon_option_glass_dark
+import simpmusic.composeapp.generated.resources.app_icon_glass_dark
 import simpmusic.composeapp.generated.resources.op_wrapped_enable_message
 import simpmusic.composeapp.generated.resources.op_wrapped_progress
 import simpmusic.composeapp.generated.resources.op_wrapped_tracking_off
@@ -687,6 +696,8 @@ fun SettingScreen(
     val themeMode by sharedViewModel.getThemeMode().collectAsStateWithLifecycle(DataStoreManager.THEME_MODE_DARK)
     val themeColorSource by sharedViewModel.getThemeColorSource().collectAsStateWithLifecycle(DataStoreManager.THEME_COLOR_DEFAULT)
     val customThemeColorHex by sharedViewModel.getCustomThemeColor().collectAsStateWithLifecycle(DataStoreManager.DEFAULT_THEME_COLOR_HEX)
+    val searchViewModel: SearchViewModel = koinInject()
+    val recentSearchStyle by searchViewModel.recentSearchStyle.collectAsStateWithLifecycle()
     val nowPlayingStyle by sharedViewModel.getNowPlayingStyle().collectAsStateWithLifecycle(DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
     val lyricsStyle by sharedViewModel.getLyricsStyle().collectAsStateWithLifecycle(DataStoreManager.LYRICS_STYLE_CLASSIC)
     val romanizationStored by sharedViewModel.getRomanizationLanguages().collectAsStateWithLifecycle("")
@@ -718,6 +729,8 @@ fun SettingScreen(
     val hazeState =
         rememberHazeState()
 
+    val updateCheckResult by sharedViewModel.updateCheckResult.collectAsStateWithLifecycle()
+    LaunchedEffect(isCheckingUpdate) { if (!isCheckingUpdate) viewModel.getLastCheckForUpdate() }
     val checkForUpdateSubtitle =
         if (isCheckingUpdate) {
             stringResource(Res.string.checking)
@@ -726,7 +739,7 @@ fun SettingScreen(
             stringResource(
                 Res.string.last_checked_at,
                 if (lastCheck == 0L) stringResource(Res.string.never) else formatEpochMillis(lastCheck),
-            )
+            ).let { checked -> updateCheckResult?.let { "${stringResource(it)}\n$checked" } ?: checked }
         }
     var showAiModelPicker by rememberSaveable { mutableStateOf(false) }
     var showYouTubeAccountDialog by rememberSaveable {
@@ -984,13 +997,14 @@ fun SettingScreen(
                                 )
                             },
                         )
-                        // Android only: the launcher entry is an activity-alias the app switches, and
-                        // Desktop keeps its packaged icon, so there currentAppIcon() is null and the row is gone.
-                        val appIcon = remember { currentAppIcon() }
+                        // Android switches the launcher entry, Desktop the window, taskbar and tray icon.
+                        var appIcon by remember { mutableStateOf(currentAppIcon()) }
                         appIcon?.let { current ->
                             val appIconOptions =
                                 listOf(
                                     Triple(AppIconStyle.LIQUID_GLASS, stringResource(Res.string.app_icon_liquid_glass), Res.drawable.app_icon_option_liquid_glass),
+                                    Triple(AppIconStyle.GLASS_DARK, stringResource(Res.string.app_icon_glass_dark), Res.drawable.app_icon_option_glass_dark),
+                                    Triple(AppIconStyle.GLASS, stringResource(Res.string.app_icon_glass), Res.drawable.app_icon_option_glass),
                                     Triple(AppIconStyle.OLD_SCHOOL, stringResource(Res.string.app_icon_old_school), Res.drawable.app_icon_option_old_school),
                                     Triple(AppIconStyle.MINIMALISM_LIGHT, stringResource(Res.string.app_icon_minimalism_light), Res.drawable.app_icon_option_minimalism_light),
                                     Triple(AppIconStyle.MINIMALISM_DARK, stringResource(Res.string.app_icon_minimalism_dark), Res.drawable.app_icon_option_minimalism_dark),
@@ -1012,7 +1026,10 @@ fun SettingScreen(
                                                 runBlocking { getString(Res.string.change) } to { state ->
                                                     val selected = state.selectOne?.getSelected()
                                                     appIconOptions.firstOrNull { it.second == selected }?.first?.let { style ->
-                                                        if (style != current) {
+                                                        if (style != current && getPlatform() != Platform.Android) {
+                                                            setAppIcon(style)
+                                                            appIcon = style
+                                                        } else if (style != current) {
                                                             // The switch closes the app, so ask first, as a language change does.
                                                             viewModel.setBasicAlertData(
                                                                 SettingBasicAlertState(
@@ -1035,6 +1052,34 @@ fun SettingScreen(
                                 },
                             )
                         }
+                        val recentSearchLabels =
+                            listOf(
+                                RecentSearchStyle.BUTTONS to stringResource(Res.string.op_recent_searches_buttons),
+                                RecentSearchStyle.LIST to stringResource(Res.string.op_recent_searches_list),
+                            )
+                        SettingItem(
+                            title = stringResource(Res.string.op_recent_searches),
+                            subtitle = recentSearchLabels.first { it.first == recentSearchStyle }.second,
+                            onClick = {
+                                viewModel.setAlertData(
+                                    SettingAlertState(
+                                        title = runBlocking { getString(Res.string.op_recent_searches) },
+                                        selectOne =
+                                            SettingAlertState.SelectData(
+                                                listSelect = recentSearchLabels.map { (it.first == recentSearchStyle) to it.second },
+                                            ),
+                                        confirm =
+                                            runBlocking { getString(Res.string.change) } to { state ->
+                                                val selected = state.selectOne?.getSelected()
+                                                recentSearchLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                    searchViewModel.setRecentSearchStyle(it)
+                                                }
+                                            },
+                                        dismiss = runBlocking { getString(Res.string.cancel) },
+                                    ),
+                                )
+                            },
+                        )
                         // Hidden outright below Android 12 rather than offered with one option: the Apple
                         // Music treatment IS the blur, and Modifier.blur is a documented no-op there, so
                         // the choice would be between Classic and a broken-looking Classic.

@@ -139,4 +139,11 @@
     <string name="op_update_now">Şimdi güncelle</string>
     <string name="op_day_of_month">%1$s</string>
     <string name="op_date_time">%1$s %2$s %3$s, %4$s</string>
+    <string name="op_recent_searches_buttons">Düğme olarak</string>
+    <string name="op_recent_searches_list">Liste olarak</string>
+    <string name="op_browse_moods">Ruh halleri ve türler</string>
+    <string name="op_remove_recent_search">Son aramalardan kaldır</string>
+    <string name="op_update_check_failed">Güncellemeler denetlenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="app_icon_glass">Açık cam</string>
+    <string name="app_icon_glass_dark">Koyu cam</string>
 </resources>

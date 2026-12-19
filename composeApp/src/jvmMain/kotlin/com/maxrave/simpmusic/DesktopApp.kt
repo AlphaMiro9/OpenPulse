@@ -49,6 +49,8 @@ import com.maxrave.simpmusic.ui.theme.isDarkTheme
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.expect.AppIconStyle
+import com.maxrave.simpmusic.expect.DESKTOP_APP_ICON_KEY
 import com.maxrave.simpmusic.utils.WindowIcon
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.changeLanguageNative
@@ -82,6 +84,12 @@ import org.koin.mp.KoinPlatform.getKoin
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_dark
+import simpmusic.composeapp.generated.resources.app_icon_option_minimalism_light
+import simpmusic.composeapp.generated.resources.app_icon_option_old_school
+import simpmusic.composeapp.generated.resources.app_icon_option_pixel
+import simpmusic.composeapp.generated.resources.app_icon_option_glass
+import simpmusic.composeapp.generated.resources.app_icon_option_glass_dark
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import simpmusic.composeapp.generated.resources.close_miniplayer
 import simpmusic.composeapp.generated.resources.explicit_content_blocked
@@ -288,6 +296,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<LibrarySyncHostRepository>().start() }
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
+    WindowIcon.restore(sharedViewModel.getString(DESKTOP_APP_ICON_KEY))
     if (sharedViewModel.shouldCheckForUpdate()) {
         sharedViewModel.checkForUpdate()
     }
@@ -332,7 +341,18 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
         // Tray menus are narrow, so long titles would stretch the popup.
         val trayLabel: (String) -> String = { if (it.length > 40) it.take(39).trimEnd() + "…" else it }
         Tray(
-            icon = painterResource(Res.drawable.circle_app_icon),
+            icon =
+                painterResource(
+                    when (WindowIcon.style) {
+                        AppIconStyle.LIQUID_GLASS -> Res.drawable.circle_app_icon
+                        AppIconStyle.OLD_SCHOOL -> Res.drawable.app_icon_option_old_school
+                        AppIconStyle.MINIMALISM_LIGHT -> Res.drawable.app_icon_option_minimalism_light
+                        AppIconStyle.MINIMALISM_DARK -> Res.drawable.app_icon_option_minimalism_dark
+                        AppIconStyle.PIXEL -> Res.drawable.app_icon_option_pixel
+                        AppIconStyle.GLASS -> Res.drawable.app_icon_option_glass
+                        AppIconStyle.GLASS_DARK -> Res.drawable.app_icon_option_glass_dark
+                    },
+                ),
             tooltip =
                 when {
                     hasTrack && nowPlayingArtist.isNotBlank() -> "$nowPlayingTitle — $nowPlayingArtist"
@@ -397,7 +417,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
             },
         ) {
-            LaunchedEffect(window) { WindowIcon.applyTo(window) }
+            LaunchedEffect(window, WindowIcon.style) { WindowIcon.applyTo(window) }
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }

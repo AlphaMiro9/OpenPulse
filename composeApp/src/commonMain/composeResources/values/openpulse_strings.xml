@@ -144,4 +144,11 @@
     <string name="op_start_trending">Trending videos</string>
     <string name="op_start_recently_watched">Recently watched</string>
     <string name="op_top_search_hint">What do you want to play?</string>
+    <string name="op_recent_searches_buttons">As buttons</string>
+    <string name="op_recent_searches_list">As a list</string>
+    <string name="op_browse_moods">Moods and genres</string>
+    <string name="op_remove_recent_search">Remove from recent searches</string>
+    <string name="op_update_check_failed">Could not check for updates. Check your connection and try again.</string>
+    <string name="app_icon_glass">Light glass</string>
+    <string name="app_icon_glass_dark">Dark glass</string>
 </resources>

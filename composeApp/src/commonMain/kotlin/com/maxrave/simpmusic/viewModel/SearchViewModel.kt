@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.maxrave.simpmusic.Platform
+import com.maxrave.simpmusic.getPlatform
 import com.maxrave.domain.data.entities.SearchHistory
 import com.maxrave.domain.data.model.searchResult.albums.AlbumsResult
 import com.maxrave.domain.data.model.searchResult.artists.ArtistsResult
@@ -87,6 +89,9 @@ sealed class SearchScreenUIState {
     object Error : SearchScreenUIState()
 }
 
+/** How recent searches are shown: as buttons above the moods, or as a list. */
+enum class RecentSearchStyle { BUTTONS, LIST }
+
 class SearchViewModel(
     private val dataStoreManager: DataStoreManager,
     private val searchRepository: SearchRepository,
@@ -100,6 +105,20 @@ class SearchViewModel(
 
     private val _searchHistory: MutableStateFlow<List<String>> = MutableStateFlow(emptyList())
     val searchHistory: StateFlow<List<String>> get() = _searchHistory.asStateFlow()
+
+    /** Until it is chosen in Settings: buttons on Desktop, the list on phones. */
+    private val _recentSearchStyle =
+        MutableStateFlow(
+            runBlocking { dataStoreManager.getString(RECENT_SEARCH_STYLE_KEY).first() }
+                .let { saved -> RecentSearchStyle.entries.firstOrNull { it.name == saved } }
+                ?: if (getPlatform() == Platform.Desktop) RecentSearchStyle.BUTTONS else RecentSearchStyle.LIST,
+        )
+    val recentSearchStyle: StateFlow<RecentSearchStyle> get() = _recentSearchStyle.asStateFlow()
+
+    fun setRecentSearchStyle(style: RecentSearchStyle) {
+        _recentSearchStyle.value = style
+        viewModelScope.launch { dataStoreManager.putString(RECENT_SEARCH_STYLE_KEY, style.name) }
+    }
 
     /** Browse categories shown on the empty search screen, the way YouTube Music itself does. */
     private val _moodAndGenres: MutableStateFlow<Mood?> = MutableStateFlow(null)
@@ -175,6 +194,13 @@ class SearchViewModel(
                 Logger.d(tag, "Inserted search history: $query, $it")
                 getSearchHistory()
             }
+        }
+    }
+
+    fun deleteSearchHistory(query: String) {
+        viewModelScope.launch {
+            searchRepository.deleteSearchHistory(query)
+            getSearchHistory()
         }
     }
 
@@ -552,3 +578,5 @@ private fun SearchResultType.rankingId(): String? =
         is PlaylistsResult -> browseId.removePrefix("VL")
         else -> null
     }
+
+private const val RECENT_SEARCH_STYLE_KEY = "recent_search_style"

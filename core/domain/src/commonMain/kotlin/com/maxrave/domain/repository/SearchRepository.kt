@@ -17,6 +17,8 @@ interface SearchRepository {
 
     suspend fun deleteSearchHistory()
 
+    suspend fun deleteSearchHistory(query: String)
+
     fun getSearchDataSong(query: String): Flow<Resource<ArrayList<SongsResult>>>
 
     fun getSearchDataVideo(query: String): Flow<Resource<ArrayList<VideosResult>>>

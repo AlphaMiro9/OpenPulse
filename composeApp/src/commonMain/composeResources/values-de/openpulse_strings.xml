@@ -144,4 +144,11 @@
     <string name="op_start_trending">Angesagte Videos</string>
     <string name="op_start_recently_watched">Zuletzt angesehen</string>
     <string name="op_top_search_hint">Was möchtest du hören oder sehen?</string>
+    <string name="op_recent_searches_buttons">Als Knöpfe</string>
+    <string name="op_recent_searches_list">Als Liste</string>
+    <string name="op_browse_moods">Stimmungen und Genres</string>
+    <string name="op_remove_recent_search">Aus den letzten Suchen entfernen</string>
+    <string name="op_update_check_failed">Update-Prüfung hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.</string>
+    <string name="app_icon_glass">Glas hell</string>
+    <string name="app_icon_glass_dark">Glas dunkel</string>
 </resources>

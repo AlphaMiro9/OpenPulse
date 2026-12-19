@@ -102,6 +102,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.ProxyBuilder
 import io.ktor.client.engine.http
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.URLBuilder
 import io.ktor.http.parseQueryString
 import kotlinx.coroutines.Dispatchers
@@ -978,6 +979,17 @@ class YouTube {
     suspend fun checkForGithubReleaseUpdate(dev: Boolean = false): Result<GithubResponse> =
         runCatching {
             ytMusic.checkForGithubReleaseUpdate(dev).body<GithubResponse>()
+        }
+
+    /**
+     * The latest release without GitHub's API, which answers only 60 requests an hour per connection
+     * (a whole mobile network can share one): its tag and notes. Not for OpenPulse Dev, whose tag never changes.
+     */
+    suspend fun latestGithubReleaseFromPage(): Result<Pair<String, String>> =
+        runCatching {
+            val url = ytMusic.latestGithubReleasePage().request.url.toString()
+            val tag = checkNotNull(Regex("/releases/tag/(v[0-9][^/?#]*)").find(url)) { "No release in $url" }.groupValues[1]
+            tag to runCatching { ytMusic.githubReleaseNotes(tag).bodyAsText() }.getOrDefault("")
         }
 
     suspend fun checkForFdroidUpdate(): Result<FdroidResponse> =

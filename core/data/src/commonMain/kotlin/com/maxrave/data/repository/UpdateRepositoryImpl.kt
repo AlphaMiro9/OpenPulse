@@ -33,10 +33,35 @@ internal class UpdateRepositoryImpl(
                             ),
                         ),
                     )
-                }.onFailure {
-                    emit(Resource.Error<UpdateData>(it.localizedMessage ?: "Unknown error"))
+                }.onFailure { error ->
+                    val fromPage = if (dev) null else youTube.latestGithubReleaseFromPage().getOrNull()
+                    emit(
+                        if (fromPage != null) {
+                            Resource.Success(releaseFromPage(tag = fromPage.first, notes = fromPage.second))
+                        } else {
+                            Resource.Error<UpdateData>(error.localizedMessage ?: "Unknown error")
+                        },
+                    )
                 }
         }.flowOn(Dispatchers.IO)
+
+    /** The release job always names its files the same way. The macOS file carries a date instead: there the release page opens. */
+    private fun releaseFromPage(
+        tag: String,
+        notes: String,
+    ): UpdateData {
+        val version = tag.removePrefix("v")
+        val files =
+            listOf("arm64-v8a", "armeabi-v7a", "x86_64", "universal").map { "OpenPulse-$version-android-$it.apk" } +
+                listOf("OpenPulse-$version.msi", "OpenPulse-$version-arm64.msi", "OpenPulse-$version-x86_64.AppImage")
+        return UpdateData(
+            tagName = tag,
+            releaseTime = "",
+            body = notes,
+            assets = files.associateWith { "https://github.com/AlphaMiro9/OpenPulse/releases/download/$tag/$it" },
+            htmlUrl = "https://github.com/AlphaMiro9/OpenPulse/releases/tag/$tag",
+        )
+    }
 
     override fun checkForFdroidUpdate(): Flow<Resource<UpdateData>> =
         flow {

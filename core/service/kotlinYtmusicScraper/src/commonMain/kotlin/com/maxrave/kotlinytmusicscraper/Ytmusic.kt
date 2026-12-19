@@ -726,6 +726,12 @@ class Ytmusic {
             contentType(ContentType.Application.Json)
         }
 
+    /** The releases page forwards to the latest release. Unlike the API it has no limit of 60 requests an hour. */
+    suspend fun latestGithubReleasePage() = httpClient.get("https://github.com/AlphaMiro9/OpenPulse/releases/latest")
+
+    suspend fun githubReleaseNotes(tag: String) =
+        httpClient.get("https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/$tag/.github/release-notes/$tag.md")
+
     suspend fun checkForFdroidUpdate() =
         httpClient.get("https://f-droid.org/api/v1/packages/com.maxrave.simpmusic") {
             contentType(ContentType.Application.Json)

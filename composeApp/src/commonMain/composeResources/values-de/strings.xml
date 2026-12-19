@@ -1161,10 +1161,10 @@
     <string name="replay_mix">Replay-Mix</string>
     <string name="replay_mix_subtitle">Was du zuletzt am meisten gehört hast · täglich aktualisiert</string>
     <string name="app_icon_title">App-Symbol</string>
-    <string name="app_icon_liquid_glass">Liquid Glass</string>
-    <string name="app_icon_old_school">Old School</string>
-    <string name="app_icon_minimalism_light">Minimalistisch hell</string>
-    <string name="app_icon_minimalism_dark">Minimalistisch dunkel</string>
+    <string name="app_icon_liquid_glass">Standard</string>
+    <string name="app_icon_old_school">Farbverlauf</string>
+    <string name="app_icon_minimalism_light">Hell</string>
+    <string name="app_icon_minimalism_dark">Dunkel</string>
     <string name="app_icon_pixel">Pixel</string>
     <string name="app_icon_close_warning">Beim Ändern des App-Symbols wird die App geschlossen. Öffne sie danach über das neue Symbol. Möchtest du fortfahren?</string>
     <string name="op_wrapped_progress">%1$s von %2$s Tagen mit Musik gesammelt</string>

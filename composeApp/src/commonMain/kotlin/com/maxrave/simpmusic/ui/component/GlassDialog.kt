@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,18 @@ private fun Modifier.glassPanel(
             ),
     )
 }
+
+/** [GlassDropdownMenu]'s look for a panel drawn in the app's own window, over the page [backdrop] records. */
+@Composable
+fun Modifier.glassMenu(
+    backdrop: PlatformBackdrop,
+    shape: Shape = MenuShape,
+): Modifier =
+    if (LocalLiquidGlassEnabled.current) {
+        glassPanel(backdrop, shape, if (LocalIsDarkTheme.current) MenuScrim else Color.Transparent)
+    } else {
+        background(MenuDefaults.containerColor, shape)
+    }
 
 /** Material's alert dialog on glass. With glass off it is the plain one. */
 @Composable

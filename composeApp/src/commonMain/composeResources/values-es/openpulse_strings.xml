@@ -139,4 +139,11 @@
     <string name="op_update_now">Actualizar ahora</string>
     <string name="op_day_of_month">%1$s</string>
     <string name="op_date_time">%1$s %2$s %3$s, %4$s</string>
+    <string name="op_recent_searches_buttons">Como botones</string>
+    <string name="op_recent_searches_list">Como lista</string>
+    <string name="op_browse_moods">Estados de ánimo y géneros</string>
+    <string name="op_remove_recent_search">Quitar de las búsquedas recientes</string>
+    <string name="op_update_check_failed">No se pudo buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="app_icon_glass">Cristal claro</string>
+    <string name="app_icon_glass_dark">Cristal oscuro</string>
 </resources>

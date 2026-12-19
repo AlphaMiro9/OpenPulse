@@ -115,10 +115,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.koin.core.component.inject
 import org.simpmusic.lastfm.completeLogin
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.no_update
+import simpmusic.composeapp.generated.resources.op_update_check_failed
+import simpmusic.composeapp.generated.resources.update_available
 import simpmusic.composeapp.generated.resources.added_local_playlist
 import simpmusic.composeapp.generated.resources.added_to_queue
 import simpmusic.composeapp.generated.resources.added_to_youtube_liked
@@ -1407,6 +1411,15 @@ class SharedViewModel(
     private var _updateResponse = MutableStateFlow<UpdateData?>(null)
     val updateResponse: StateFlow<UpdateData?> = _updateResponse
 
+    // Counts finished checks: the same release found twice is the same value, and must still be offered again.
+    private val _updateChecks = MutableStateFlow(0)
+    val updateChecks: StateFlow<Int> = _updateChecks
+
+    /** [manual]: asked for in Settings, so it always answers, also when there is nothing new or the check failed. */
+    /** What the last check found, for Settings to say it where the check is started. */
+    private val _updateCheckResult = MutableStateFlow<StringResource?>(null)
+    val updateCheckResult: StateFlow<StringResource?> = _updateCheckResult
+
     fun checkForUpdate() {
         // Raised before the coroutine starts, so Home's launch banner, which reads it right after
         // startup, can never miss a check that is already under way but not yet marked.
@@ -1425,10 +1438,14 @@ class SharedViewModel(
                         is Resource.Success if (data != null) -> {
                             _updateResponse.value = data
                             showedUpdateDialog = true
+                            _updateChecks.value++
+                            _updateCheckResult.value =
+                                if (VersionManager.isBehind(data.tagName)) Res.string.update_available else Res.string.no_update
                         }
 
                         else -> {
                             log("Check for update error: ${response.message}", LogLevel.WARN)
+                            _updateCheckResult.value = Res.string.op_update_check_failed
                         }
                     }
                     _isCheckingUpdate.value = false

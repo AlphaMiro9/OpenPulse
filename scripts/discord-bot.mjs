@@ -495,10 +495,13 @@ async function boosts() {
 
 async function setup() {
   if (!TOKEN) return;
-  const image = 'data:image/png;base64,' + readFileSync(new URL('../asset/openpulse-round.png', import.meta.url)).toString('base64');
-  await api('PATCH', '/users/@me', { avatar: image });
-  await api('PATCH', '/applications/@me', { icon: image });
-  await api('PATCH', `/guilds/${guild.id}`, { icon: image });
+  const png = (name) => 'data:image/png;base64,' + readFileSync(new URL(`../asset/${name}`, import.meta.url)).toString('base64');
+  // Round pictures for the round avatars, the app's own rounded square for the server, which Discord
+  // shows as a rounded square: the round logo showed black corners there.
+  const round = png('openpulse-round.png');
+  await api('PATCH', '/users/@me', { avatar: round });
+  await api('PATCH', '/applications/@me', { icon: round });
+  await api('PATCH', `/guilds/${guild.id}`, { icon: png('openpulse-icon.png') });
   log('✎ Logo von Bot, App und Server erneuert');
 
   // Posts sent before the logo changed still show the picture Discord kept for the old address.

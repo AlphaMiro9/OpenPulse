@@ -31,7 +31,10 @@ import java.awt.Toolkit
  * conveyor.conf). The value MUST match StartupWMClass in the generated .desktop
  * file, else GNOME/KDE won't bind the launcher icon to the window.
  */
-private fun forceLinuxWmClass(appName: String = "OpenPulse") {
+private fun forceLinuxWmClass(
+    // OpenPulse Dev has its own entry in the menu (desktopApp/build.gradle.kts), so its own class too.
+    appName: String = if (System.getProperty("openpulse.dataDir") == ".openpulse-dev") "OpenPulse-Dev" else "OpenPulse",
+) {
     if (!System.getProperty("os.name").orEmpty().contains("linux", ignoreCase = true)) return
     runCatching {
         val toolkit = Toolkit.getDefaultToolkit()

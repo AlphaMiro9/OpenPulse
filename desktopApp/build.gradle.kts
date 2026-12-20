@@ -438,7 +438,10 @@ fun Task.wrapAsAppImage(
         val appName = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
         // The normal app keeps the id the media widget looks for (JvmMediaPlayerHandlerImpl).
         val desktopId = "com-maxrave-simpmusic-MainKt" + if (isDevBuild) "-dev" else ""
-        val iconName = if (isDevBuild) "openpulse-dev" else "simpmusic"
+        // Our own icon name: "simpmusic" is SimpMusic's, and an installed SimpMusic would put its icon on ours.
+        val iconName = if (isDevBuild) "openpulse-dev" else "openpulse"
+        // Must match forceLinuxWmClass() in Main.kt, or the dock cannot tie the window to this entry.
+        val wmClass = if (isDevBuild) "OpenPulse-Dev" else "OpenPulse"
         if (!appFolder.resolve("bin/$launcher").exists()) {
             throw GradleException("No app in $appFolder, build it first.")
         }
@@ -473,12 +476,18 @@ fun Task.wrapAsAppImage(
         val copied = ProcessBuilder("cp", "-a", "$appFolder/.", appDir.path).inheritIO().start().waitFor()
         if (copied != 0) throw GradleException("Copying $appFolder failed")
 
-        // Ensure top-level PNG icon expected by appimagetool exists.
+        // The top-level PNG appimagetool expects, and the icon in every size AppRun installs: with only
+        // a 512 px picture in the 256x256 folder, docks that look for their own size found none and
+        // showed a blank gear instead of the logo.
         val iconSrc = rootDir.resolve("composeApp/icon/circle_app_icon.png")
-        val iconDst = appDir.resolve("$iconName.png")
-        if (!iconDst.exists() && iconSrc.exists()) {
-            FileUtils.copyFile(iconSrc, iconDst)
+        FileUtils.copyFile(iconSrc, appDir.resolve("$iconName.png"))
+        FileUtils.copyFile(iconSrc, appDir.resolve(".DirIcon"))
+        val iconSizes = listOf(16, 24, 32, 48, 64, 128, 256)
+        for (size in iconSizes) {
+            val sized = rootDir.resolve("composeApp/src/jvmMain/resources/window-icon/$size.png")
+            FileUtils.copyFile(sized, appDir.resolve("icons/hicolor/${size}x$size/apps/$iconName.png"))
         }
+        FileUtils.copyFile(iconSrc, appDir.resolve("icons/hicolor/512x512/apps/$iconName.png"))
 
         val versionName =
             libs.versions.version.name
@@ -500,7 +509,7 @@ fun Task.wrapAsAppImage(
             |Icon=$iconName
             |Terminal=false
             |Categories=Audio;AudioVideo;
-            |StartupWMClass=OpenPulse
+            |StartupWMClass=$wmClass
             |MimeType=x-scheme-handler/openpulse;x-scheme-handler/simpmusic;x-scheme-handler/wordbyword;
             |
             """.trimMargin(),
@@ -513,12 +522,22 @@ fun Task.wrapAsAppImage(
             |SELF=${'$'}(readlink -f "${'$'}0")
             |HERE=${'$'}{SELF%/*}
             |
-            |# Install icon into XDG dirs so GNOME/KDE pick it up the first time.
-            |ICON_DIR="${'$'}HOME/.local/share/icons/hicolor/256x256/apps"
-            |if [ ! -f "${'$'}ICON_DIR/$iconName.png" ] || [ "${'$'}HERE/$iconName.png" -nt "${'$'}ICON_DIR/$iconName.png" ]; then
-            |    mkdir -p "${'$'}ICON_DIR"
-            |    cp "${'$'}HERE/$iconName.png" "${'$'}ICON_DIR/$iconName.png"
-            |    gtk-update-icon-cache -f -t "${'$'}HOME/.local/share/icons/hicolor" 2>/dev/null || true
+            |# Install the icon in every size into XDG dirs, so docks and menus find one that fits.
+            |ICONS="${'$'}HOME/.local/share/icons/hicolor"
+            |CHANGED=""
+            |for SRC in "${'$'}HERE"/icons/hicolor/*/apps/$iconName.png; do
+            |    SIZE_DIR="${'$'}{SRC%/apps/*}"
+            |    SIZE="${'$'}{SIZE_DIR##*/}"
+            |    DST="${'$'}ICONS/${'$'}SIZE/apps/$iconName.png"
+            |    if [ ! -f "${'$'}DST" ] || [ "${'$'}SRC" -nt "${'$'}DST" ]; then
+            |        mkdir -p "${'$'}ICONS/${'$'}SIZE/apps"
+            |        cp "${'$'}SRC" "${'$'}DST"
+            |        CHANGED=1
+            |    fi
+            |done
+            |if [ -n "${'$'}CHANGED" ]; then
+            |    touch "${'$'}ICONS"
+            |    gtk-update-icon-cache -f -t "${'$'}ICONS" 2>/dev/null || true
             |fi
             |
             |# Install .desktop file with absolute Exec path to the AppImage.

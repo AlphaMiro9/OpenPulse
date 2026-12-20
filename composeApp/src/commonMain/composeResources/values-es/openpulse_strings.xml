@@ -146,4 +146,8 @@
     <string name="op_update_check_failed">No se pudo buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="app_icon_glass">Cristal claro</string>
     <string name="app_icon_glass_dark">Cristal oscuro</string>
+    <string name="display_size">Tamaño de la pantalla</string>
+    <string name="display_size_description">Agranda o reduce todo en la ventana. También con Ctrl + y Ctrl −.</string>
+    <string name="display_size_smaller">Más pequeño</string>
+    <string name="display_size_larger">Más grande</string>
 </resources>

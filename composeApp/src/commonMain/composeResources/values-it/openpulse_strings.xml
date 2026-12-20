@@ -146,4 +146,8 @@
     <string name="op_update_check_failed">Impossibile cercare aggiornamenti. Controlla la connessione e riprova.</string>
     <string name="app_icon_glass">Vetro chiaro</string>
     <string name="app_icon_glass_dark">Vetro scuro</string>
+    <string name="display_size">Dimensione schermo</string>
+    <string name="display_size_description">Ingrandisci o rimpicciolisci tutto nella finestra. Anche con Ctrl + e Ctrl −.</string>
+    <string name="display_size_smaller">Più piccolo</string>
+    <string name="display_size_larger">Più grande</string>
 </resources>

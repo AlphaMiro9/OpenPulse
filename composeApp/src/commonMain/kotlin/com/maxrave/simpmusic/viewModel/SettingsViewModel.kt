@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.simpmusic.ui.theme.toAppScale
+import com.maxrave.simpmusic.ui.theme.AppScale
 import androidx.lifecycle.viewModelScope
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -88,6 +90,9 @@ const val TITLE_MARQUEE_KEY = "title_marquee"
 
 /** DataStore key of the "Liquid glass look" slider (0 Clear … 1 Tinted), read by [SharedViewModel.getLiquidGlassTint] too. */
 const val LIQUID_GLASS_TINT_KEY = "liquid_glass_tint"
+
+/** DataStore key of the computer's "Display size" (1 = 100 %), read by [SharedViewModel.getAppScale] too. */
+const val APP_SCALE_KEY = "app_scale"
 
 /** DataStore key of the dragged pane widths, see [com.maxrave.simpmusic.ui.component.PaneLayout]. */
 const val PANE_LAYOUT_KEY = "pane_layout"
@@ -239,6 +244,9 @@ class SettingsViewModel(
     private val _liquidGlassTint = MutableStateFlow(LiquidGlassLook.DEFAULT)
     val liquidGlassTint: StateFlow<Float> = _liquidGlassTint
 
+    private val _appScale = MutableStateFlow(AppScale.DEFAULT)
+    val appScale: StateFlow<Float> = _appScale
+
     private val _systemFont = MutableStateFlow(false)
     val systemFont: StateFlow<Boolean> = _systemFont
 
@@ -388,6 +396,9 @@ class SettingsViewModel(
         }
         viewModelScope.launch {
             dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).collect { _liquidGlassTint.value = it.toLiquidGlassTint() }
+        }
+        viewModelScope.launch {
+            dataStoreManager.getString(APP_SCALE_KEY).collect { _appScale.value = it.toAppScale() }
         }
         viewModelScope.launch {
             dataStoreManager.getString(SYSTEM_FONT_KEY).collect { _systemFont.value = it == DataStoreManager.TRUE }
@@ -760,6 +771,12 @@ class SettingsViewModel(
     fun setLiquidGlassTint(tint: Float) {
         viewModelScope.launch {
             dataStoreManager.putString(LIQUID_GLASS_TINT_KEY, tint.coerceIn(0f, 1f).toString())
+        }
+    }
+
+    fun setAppScale(scale: Float) {
+        viewModelScope.launch {
+            dataStoreManager.putString(APP_SCALE_KEY, scale.toString())
         }
     }
 

@@ -1,5 +1,11 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import simpmusic.composeapp.generated.resources.display_size_larger
+import simpmusic.composeapp.generated.resources.display_size_smaller
+import simpmusic.composeapp.generated.resources.display_size_description
+import simpmusic.composeapp.generated.resources.display_size
+import kotlin.math.roundToInt
+import com.maxrave.simpmusic.ui.theme.AppScale
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
@@ -689,6 +695,7 @@ fun SettingScreen(
     val updateChannel by viewModel.updateChannel.collectAsStateWithLifecycle()
     val enableLiquidGlass by viewModel.enableLiquidGlass.collectAsStateWithLifecycle()
     val liquidGlassTint by viewModel.liquidGlassTint.collectAsStateWithLifecycle()
+    val appScale by viewModel.appScale.collectAsStateWithLifecycle()
     val scrollLongText by viewModel.titleMarquee.collectAsStateWithLifecycle()
     val useSystemFont by viewModel.systemFont.collectAsStateWithLifecycle()
     val animatedLyricsBackground by viewModel.animatedLyricsBackground.collectAsStateWithLifecycle()
@@ -1287,6 +1294,16 @@ fun SettingScreen(
                             smallSubtitle = true,
                             switch = (useSystemFont to { viewModel.setSystemFont(it) }),
                         )
+                        if (getPlatform() == Platform.Desktop &&
+                            settingShown(stringResource(Res.string.display_size), stringResource(Res.string.display_size_description))
+                        ) {
+                            SettingItem(
+                                title = stringResource(Res.string.display_size),
+                                subtitle = stringResource(Res.string.display_size_description),
+                                smallSubtitle = true,
+                            )
+                            AppScaleSlider(stored = appScale, onCommit = viewModel::setAppScale)
+                        }
                     }
                 }
             }
@@ -4030,6 +4047,42 @@ private fun AiModelRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * The computer's "Display size", in Windows' own steps. The window is rescaled on release only: while
+ * dragging, the slider would otherwise grow or shrink under the pointer.
+ */
+@Composable
+private fun AppScaleSlider(
+    stored: Float,
+    onCommit: (Float) -> Unit,
+) {
+    val steps = AppScale.steps
+    var draft by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(stored) { draft = null }
+    val index = draft ?: steps.indexOfFirst { abs(it - stored) < 0.001f }.coerceAtLeast(0)
+    EffectCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = index.toFloat(),
+                onValueChange = { draft = it.roundToInt().coerceIn(0, steps.lastIndex) },
+                valueRange = 0f..steps.lastIndex.toFloat(),
+                steps = steps.size - 2,
+                onValueChangeFinished = { draft?.let { onCommit(steps[it]) } },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                AppScale.percent(steps[index]),
+                style = typo().bodyMedium,
+                modifier = Modifier.padding(start = 12.dp).widthIn(min = 52.dp),
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(stringResource(Res.string.display_size_smaller), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.display_size_larger), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

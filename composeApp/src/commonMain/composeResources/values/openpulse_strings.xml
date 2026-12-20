@@ -151,4 +151,8 @@
     <string name="op_update_check_failed">Could not check for updates. Check your connection and try again.</string>
     <string name="app_icon_glass">Light glass</string>
     <string name="app_icon_glass_dark">Dark glass</string>
+    <string name="display_size">Display size</string>
+    <string name="display_size_description">Make everything in the window larger or smaller. Also with Ctrl + and Ctrl −.</string>
+    <string name="display_size_smaller">Smaller</string>
+    <string name="display_size_larger">Larger</string>
 </resources>

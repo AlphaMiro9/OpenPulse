@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic
 
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.CompositionLocalProvider
+import com.maxrave.simpmusic.ui.theme.AppScale
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -298,6 +303,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
     WindowIcon.restore(sharedViewModel.getString(DESKTOP_APP_ICON_KEY))
+    // Read before the window opens, so a chosen display size does not jump in after the first frame.
+    AppScale.value = runBlocking { sharedViewModel.getAppScale().first() }
     if (sharedViewModel.shouldCheckForUpdate()) {
         sharedViewModel.checkForUpdate()
     }
@@ -414,6 +421,19 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         DesktopFullscreen.toggle()
                         true
                     }
+                    // Display size, as in a browser: Ctrl + larger, Ctrl − smaller, Ctrl 0 back to 100 %.
+                    event.isCtrlPressed && event.key in setOf(Key.Plus, Key.Equals, Key.NumPadAdd) -> {
+                        sharedViewModel.setAppScale(AppScale.larger())
+                        true
+                    }
+                    event.isCtrlPressed && event.key in setOf(Key.Minus, Key.NumPadSubtract) -> {
+                        sharedViewModel.setAppScale(AppScale.smaller())
+                        true
+                    }
+                    event.isCtrlPressed && event.key in setOf(Key.Zero, Key.NumPad0) -> {
+                        sharedViewModel.setAppScale(AppScale.DEFAULT)
+                        true
+                    }
                     else -> false
                 }
             },
@@ -511,48 +531,55 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                     }
                 }
             }
-            Column(modifier = Modifier.fillMaxSize()) {
-                val context = LocalPlatformContext.current
-                setSingletonImageLoaderFactory {
-                    lateinit var imageLoader: ImageLoader
-                    imageLoader =
-                        ImageLoader
-                            .Builder(context)
-                            .components {
-                                add(NetworkFirstInterceptor { imageLoader })
-                                add(
-                                    OkHttpNetworkFetcherFactory(
-                                        callFactory = {
-                                            OkHttpClient()
-                                        },
-                                    ),
-                                )
-                            }.diskCachePolicy(CachePolicy.ENABLED)
-                            .networkCachePolicy(CachePolicy.ENABLED)
-                            .diskCache(
-                                DiskCache
-                                    .Builder()
-                                    .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache")
-                                    .maxSizeBytes(512L * 1024 * 1024)
-                                    .build(),
-                            ).crossfade(true)
-                            // CrossfadePainter otherwise sizes itself as max(placeholder, image) once and keeps it,
-                            // so a square holder over a wide banner leaves the banner zoomed after the fade.
-                            .preferEndFirstIntrinsicSize(true)
-                            .build()
-                    imageLoader
+            val storedScale by remember { sharedViewModel.getAppScale() }.collectAsState(AppScale.value)
+            LaunchedEffect(storedScale) { AppScale.value = storedScale }
+            val systemDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(systemDensity.density * AppScale.value, systemDensity.fontScale),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    val context = LocalPlatformContext.current
+                    setSingletonImageLoaderFactory {
+                        lateinit var imageLoader: ImageLoader
+                        imageLoader =
+                            ImageLoader
+                                .Builder(context)
+                                .components {
+                                    add(NetworkFirstInterceptor { imageLoader })
+                                    add(
+                                        OkHttpNetworkFetcherFactory(
+                                            callFactory = {
+                                                OkHttpClient()
+                                            },
+                                        ),
+                                    )
+                                }.diskCachePolicy(CachePolicy.ENABLED)
+                                .networkCachePolicy(CachePolicy.ENABLED)
+                                .diskCache(
+                                    DiskCache
+                                        .Builder()
+                                        .directory(FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "image_cache")
+                                        .maxSizeBytes(512L * 1024 * 1024)
+                                        .build(),
+                                ).crossfade(true)
+                                // CrossfadePainter otherwise sizes itself as max(placeholder, image) once and keeps it,
+                                // so a square holder over a wide banner leaves the banner zoomed after the fade.
+                                .preferEndFirstIntrinsicSize(true)
+                                .build()
+                        imageLoader
+                    }
+                    App(
+                        showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
+                        onDismissDesktopNotificationPermissionDialog =
+                            desktopNotificationManager::dismissPermissionDialog,
+                        onOpenDesktopNotificationSettings =
+                            desktopNotificationManager::openNotificationSettings,
+                        // macOS only; full screen hides the title bar, so the panels get their gap back.
+                        desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
+                    )
+                    LibrarySyncLoginPrompt(sharedViewModel)
+                    ToastHost()
                 }
-                App(
-                    showDesktopNotificationPermissionDialog = showNotificationPermissionDialog,
-                    onDismissDesktopNotificationPermissionDialog =
-                        desktopNotificationManager::dismissPermissionDialog,
-                    onOpenDesktopNotificationSettings =
-                        desktopNotificationManager::openNotificationSettings,
-                    // macOS only; full screen hides the title bar, so the panels get their gap back.
-                    desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
-                )
-                LibrarySyncLoginPrompt(sharedViewModel)
-                ToastHost()
             }
         }
 

@@ -146,4 +146,8 @@
     <string name="op_update_check_failed">Impossible de rechercher une mise à jour. Vérifie ta connexion et réessaie.</string>
     <string name="app_icon_glass">Verre clair</string>
     <string name="app_icon_glass_dark">Verre sombre</string>
+    <string name="display_size">Taille d\'affichage</string>
+    <string name="display_size_description">Agrandit ou réduit tout dans la fenêtre. Aussi avec Ctrl + et Ctrl −.</string>
+    <string name="display_size_smaller">Plus petit</string>
+    <string name="display_size_larger">Plus grand</string>
 </resources>

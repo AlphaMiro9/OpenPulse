@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.simpmusic.ui.theme.toAppScale
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.DiscordPresenceLinks
@@ -2290,6 +2291,14 @@ class SharedViewModel(
 
     /** "Scroll long text": on unless the user turned it off, so a fresh install keeps scrolling. */
     fun getTitleMarquee(): Flow<Boolean> = dataStoreManager.getString(TITLE_MARQUEE_KEY).map { it != DataStoreManager.FALSE }
+
+    /** The computer's "Display size", 100 % until the user changes it. */
+    fun getAppScale(): Flow<Float> = dataStoreManager.getString(APP_SCALE_KEY).map { it.toAppScale() }
+
+    /** Stores a "Display size" chosen with the keyboard (Ctrl + / Ctrl − / Ctrl 0). */
+    fun setAppScale(scale: Float) {
+        viewModelScope.launch { dataStoreManager.putString(APP_SCALE_KEY, scale.toString()) }
+    }
 
     /** "Liquid glass look": the middle of the slider until the user moves it. */
     fun getLiquidGlassTint(): Flow<Float> = dataStoreManager.getString(LIQUID_GLASS_TINT_KEY).map { it.toLiquidGlassTint() }

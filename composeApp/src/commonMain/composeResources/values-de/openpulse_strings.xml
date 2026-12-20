@@ -151,4 +151,8 @@
     <string name="op_update_check_failed">Update-Prüfung hat nicht geklappt. Prüfe deine Verbindung und versuche es noch einmal.</string>
     <string name="app_icon_glass">Glas hell</string>
     <string name="app_icon_glass_dark">Glas dunkel</string>
+    <string name="display_size">Anzeigegrösse</string>
+    <string name="display_size_description">Alles im Fenster grösser oder kleiner machen. Geht auch mit Strg + und Strg −.</string>
+    <string name="display_size_smaller">Kleiner</string>
+    <string name="display_size_larger">Grösser</string>
 </resources>

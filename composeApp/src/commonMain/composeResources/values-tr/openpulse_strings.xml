@@ -146,4 +146,8 @@
     <string name="op_update_check_failed">Güncellemeler denetlenemedi. Bağlantını kontrol edip tekrar dene.</string>
     <string name="app_icon_glass">Açık cam</string>
     <string name="app_icon_glass_dark">Koyu cam</string>
+    <string name="display_size">Görüntü boyutu</string>
+    <string name="display_size_description">Penceredeki her şeyi büyüt veya küçült. Ctrl + ve Ctrl − ile de olur.</string>
+    <string name="display_size_smaller">Daha küçük</string>
+    <string name="display_size_larger">Daha büyük</string>
 </resources>

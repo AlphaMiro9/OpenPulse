@@ -151,6 +151,12 @@ internal class MediaServiceHandlerImpl(
     override var onUpdateNotification: (List<GenericCommandButton>) -> Unit = {}
     override var showToast: (ToastType) -> Unit = {}
     override var pushPlayerError: (PlayerError) -> Unit = {}
+    // Where the current track got to, kept apart from simpleMediaState: at a track change that state is
+    // mostly Ready or Loading, not Progress, and a play was only counted when it happened to be Progress,
+    // so Wrapped and the statistics missed most songs (5 of 57 song changes counted on a PC).
+    @Volatile
+    private var reachedPosition: Pair<String, Long>? = null
+
     private val _simpleMediaState = MutableStateFlow<SimpleMediaState>(SimpleMediaState.Initial)
     override val simpleMediaState: StateFlow<SimpleMediaState> = _simpleMediaState.asStateFlow()
 
@@ -1032,6 +1038,7 @@ internal class MediaServiceHandlerImpl(
                 while (true) {
                     delay(tickIntervalMs)
                     _simpleMediaState.value = SimpleMediaState.Progress(player.currentPosition)
+                    nowPlayingState.value.songEntity?.videoId?.let { reachedPosition = it to player.currentPosition }
                     sinceLastPositionSaveMs += tickIntervalMs
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
                         sinceLastPositionSaveMs = 0
@@ -2864,8 +2871,11 @@ internal class MediaServiceHandlerImpl(
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
         val currentState = simpleMediaState.value
-        if (currentState is SimpleMediaState.Progress && lastPlayed != null && lastPlayed.durationSeconds > 0) {
-            mayBeTrackingListeningLocal(lastPlayed, currentState.progress)
+        val reached = reachedPosition?.takeIf { it.first == lastPlayed?.videoId }?.second ?: 0L
+        reachedPosition = null
+        val listenedMs = maxOf(reached, (currentState as? SimpleMediaState.Progress)?.progress ?: 0L)
+        if (lastPlayed != null && lastPlayed.durationSeconds > 0 && listenedMs > 0) {
+            mayBeTrackingListeningLocal(lastPlayed, listenedMs)
         }
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()

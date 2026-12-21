@@ -630,7 +630,7 @@ fun SettingScreen(
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
-    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = false)
+    val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
     val wrappedViewModel: WrappedViewModel = koinViewModel()
     val wrappedOverview by wrappedViewModel.overview.collectAsStateWithLifecycle()
     val blogNotificationEnabled by viewModel.blogNotificationEnabled.collectAsStateWithLifecycle()

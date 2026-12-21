@@ -1810,7 +1810,9 @@ internal class DataStoreManagerImpl(
 
     override val localTrackingEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
-            preferences[LOCAL_TRACKING_ENABLED] ?: FALSE
+            // On until switched off: without it Wrapped and the statistics count nothing, and most people
+            // found out only when their year was empty. It stays on the device; an explicit "off" is kept.
+            preferences[LOCAL_TRACKING_ENABLED] ?: TRUE
         }
 
     override suspend fun setLocalTrackingEnabled(enabled: Boolean) {

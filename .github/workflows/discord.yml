@@ -49,6 +49,7 @@ jobs:
       - name: Post
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_COMMANDS_URL: ${{ secrets.DISCORD_COMMANDS_URL }}
           GITHUB_TOKEN: ${{ github.token }}
           DRY: ${{ inputs.dry && '--dry' || '' }}
           WEEKLY: ${{ (inputs.weekly || github.event.schedule == '0 17 * * 0') && '--weekly' || '' }}

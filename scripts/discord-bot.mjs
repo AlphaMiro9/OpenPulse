@@ -20,8 +20,8 @@ import { readFileSync } from 'node:fs';
 
 const REPO = 'AlphaMiro9/OpenPulse';
 const COLOR = 0x7c5cff;
-// Address of the Cloudflare Worker with scripts/discord-befehle.mjs. Empty: no slash commands.
-const COMMANDS_URL = '';
+// Address of the Cloudflare Worker with scripts/discord-befehle.mjs. Empty: slash commands are left alone.
+const COMMANDS_URL = (process.env.DISCORD_COMMANDS_URL || '').trim();
 const DEV_COLOR = 0x14b8a6;
 // Discord keeps a picture for its address: raise the number when the logo changes.
 const ICON_FILE = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';

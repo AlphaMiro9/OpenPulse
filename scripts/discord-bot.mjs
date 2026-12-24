@@ -524,9 +524,11 @@ async function commands() {
   if (!COMMANDS_URL) return;
   await api('PATCH', '/applications/@me', { interactions_endpoint_url: COMMANDS_URL });
   const app = await api('GET', '/applications/@me');
-  await api('PUT', `/applications/${app.id}/guilds/${guild.id}/commands`, [
+  // Registered for the whole app, not just this server: that is what gives the bot its commands badge.
+  await api('PUT', `/applications/${app.id}/commands`, [
     { name: 'wrapped', type: 1, description: 'So teilst du deinen Jahresrückblick aus OpenPulse' },
   ]);
+  await api('PUT', `/applications/${app.id}/guilds/${guild.id}/commands`, []);
   log('✎ Befehle eingetragen');
 }
 

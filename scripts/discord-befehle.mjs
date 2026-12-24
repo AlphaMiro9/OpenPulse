@@ -3,7 +3,7 @@
 // It needs no secrets: the public key below only proves that a request comes from Discord.
 
 const PUBLIC_KEY = 'cc430e45f11055a068850a6f2d742fbe43e14c7cc48ae4daa5def64412787ad0';
-const WRAPPED_CHANNEL = '';
+const WRAPPED_CHANNEL = '1585772534127661249';
 
 const PING = 1, COMMAND = 2;
 const ONLY_FOR_YOU = 1 << 6;
@@ -16,7 +16,7 @@ const wrapped = () => ({
       '',
       '**1.** In OpenPulse **Einstellungen → Wrapped** öffnen',
       '**2.** Auf der letzten Karte **Teilen** drücken',
-      `**3.** Das Bild in ${WRAPPED_CHANNEL ? `<#${WRAPPED_CHANNEL}>` : '#wrapped'} posten`,
+      `**3.** Das Bild in <#${WRAPPED_CHANNEL}> posten`,
     ].join('\n'),
     color: 0x7c5cff,
   }],

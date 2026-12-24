@@ -91,7 +91,7 @@ internal fun parseMixedContent(
                         ?.musicThumbnailRenderer
                         ?.thumbnail
                         ?.thumbnails
-                        ?.toListThumbnail()
+                        ?.toCardThumbnails()
                 val artistChannelId =
                     results1
                         ?.header
@@ -230,7 +230,7 @@ internal fun parseMixedContent(
                                                     ?.musicThumbnailRenderer
                                                     ?.thumbnail
                                                     ?.thumbnails
-                                                    ?.toListThumbnail()
+                                                    ?.toCardThumbnails()
                                                     ?: listOf(),
                                             title = ytItem.title,
                                             videoId = ytItem.id,
@@ -287,7 +287,7 @@ internal fun parseMixedContent(
                                                     ?.musicThumbnailRenderer
                                                     ?.thumbnail
                                                     ?.thumbnails
-                                                    ?.toListThumbnail()
+                                                    ?.toCardThumbnails()
                                                     ?: listOf(),
                                             title = ytItem.title,
                                             videoId = ytItem.id,
@@ -316,7 +316,7 @@ internal fun parseMixedContent(
                                                     ?.musicThumbnailRenderer
                                                     ?.thumbnail
                                                     ?.thumbnails
-                                                    ?.toListThumbnail()
+                                                    ?.toCardThumbnails()
                                                     ?: listOf(),
                                             title = ytItem.title,
                                             videoId = null,
@@ -361,7 +361,7 @@ internal fun parseMixedContent(
                                                 ?.musicThumbnailRenderer
                                                 ?.thumbnail
                                                 ?.thumbnails
-                                                ?.toListThumbnail()
+                                                ?.toCardThumbnails()
                                                 ?: listOf(),
                                         title =
                                             musicTwoRowItemRenderer.title
@@ -406,7 +406,7 @@ internal fun parseMixedContent(
                                                     ?.musicThumbnailRenderer
                                                     ?.thumbnail
                                                     ?.thumbnails
-                                                    ?.toListThumbnail()
+                                                    ?.toCardThumbnails()
                                                     ?: listOf(),
                                             title =
                                                 musicTwoRowItemRenderer.title
@@ -443,7 +443,7 @@ internal fun parseMixedContent(
                                                         ?.musicThumbnailRenderer
                                                         ?.thumbnail
                                                         ?.thumbnails
-                                                        ?.toListThumbnail()
+                                                        ?.toCardThumbnails()
                                                         ?: listOf(),
                                                 title = ytItem.title,
                                                 videoId = null,
@@ -470,7 +470,7 @@ internal fun parseMixedContent(
                                                 ?.musicThumbnailRenderer
                                                 ?.thumbnail
                                                 ?.thumbnails
-                                                ?.toListThumbnail()
+                                                ?.toCardThumbnails()
                                                 ?: listOf(),
                                         title =
                                             musicTwoRowItemRenderer.title
@@ -520,7 +520,7 @@ internal fun parseMixedContent(
                                                 ?.musicThumbnailRenderer
                                                 ?.thumbnail
                                                 ?.thumbnails
-                                                ?.toListThumbnail()
+                                                ?.toCardThumbnails()
                                                 ?: listOf(),
                                         title = ytItem.title,
                                         videoId = ytItem.id,
@@ -544,7 +544,7 @@ internal fun parseMixedContent(
                                             ?.musicThumbnailRenderer
                                             ?.thumbnail
                                             ?.thumbnails
-                                            ?.toListThumbnail()
+                                            ?.toCardThumbnails()
                                             ?: listOf(),
                                     title =
                                         multiRow.title
@@ -612,7 +612,7 @@ internal fun parseSongFlat(
                     ?.musicThumbnailRenderer
                     ?.thumbnail
                     ?.thumbnails
-                    ?.toListThumbnail()
+                    ?.toCardThumbnails()
                     ?: listOf(),
             title =
                 column[0]
@@ -708,7 +708,7 @@ internal fun parsePlaylist(
                 ?.browseEndpoint
                 ?.browseId,
         browseId = null,
-        thumbnails = thumbnails?.toListThumbnail() ?: listOf(),
+        thumbnails = thumbnails?.toCardThumbnails() ?: listOf(),
         title =
             data.title
                 ?.runs
@@ -761,6 +761,13 @@ fun List<Thumbnail>.toListThumbnail(): List<com.maxrave.domain.data.model.search
     }
     return list
 }
+
+/** The covers of Home's cards. Long track lists keep the small ones YouTube links, which load faster. */
+private fun List<Thumbnail>.toCardThumbnails() = toListThumbnail().map { it.copy(url = it.url.sharpThumbnailUrl()) }
+
+/** Song rows link a 60 or 120 px cover, too coarse for a card. 544 px is the size the player loads anyway. */
+private fun String.sharpThumbnailUrl(): String =
+    replace(Regex("=w(\\d{1,3})-h\\1(?=-|$)")) { if (it.groupValues[1].toInt() < 544) "=w544-h544" else it.value }
 
 internal fun parseNewRelease(
     explore: ExplorePage,

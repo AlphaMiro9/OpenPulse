@@ -73,7 +73,12 @@ internal class VideoRepositoryImpl(
                             gate.withPermit {
                                 runCatching { extractor.channelFeed(ch.id) }
                                     .getOrDefault(emptyList())
-                                    .map { it.copy(channelName = it.channelName.ifBlank { ch.name }) }
+                                    .map {
+                                        it.copy(
+                                            channelName = it.channelName.ifBlank { ch.name },
+                                            channelThumbnail = it.channelThumbnail ?: ch.thumbnail,
+                                        )
+                                    }
                             }
                         }
                     }.awaitAll()

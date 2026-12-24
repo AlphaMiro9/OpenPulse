@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic
 
+import com.maxrave.simpmusic.utils.SmoothImageDecoder
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -546,6 +547,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                                 .Builder(context)
                                 .components {
                                     add(NetworkFirstInterceptor { imageLoader })
+                                    add(SmoothImageDecoder.Factory())
                                     add(
                                         OkHttpNetworkFetcherFactory(
                                             callFactory = {

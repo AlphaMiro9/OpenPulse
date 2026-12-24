@@ -162,7 +162,7 @@ fun VideoWatchScreen(
                 isSaved = video.id in laterIds,
                 onChannel = { video.channelId?.let(openChannel) },
                 onSubscribe = {
-                    video.channelId?.let { viewModel.toggleSubscription(PulseChannelRef(it, video.channelName)) }
+                    video.channelId?.let { viewModel.toggleSubscription(PulseChannelRef(it, video.channelName, video.channelThumbnail)) }
                 },
                 onAudio = {
                     viewModel.play(video, queue, playlistName, audioOnly = true)
@@ -466,7 +466,7 @@ private fun WatchDetails(
                 Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = video.channelId != null, onClick = onChannel),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ChannelInitial(video.channelName)
+                ChannelPicture(video.channelName, video.channelThumbnail)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     video.channelName,

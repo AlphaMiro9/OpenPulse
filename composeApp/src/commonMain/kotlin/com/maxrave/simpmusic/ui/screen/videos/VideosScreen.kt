@@ -823,7 +823,11 @@ fun VideoCard(
             Modifier.padding(start = if (edgeToEdge) 12.dp else 0.dp, top = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            ChannelInitial(video.channelName, Modifier.clickable(enabled = video.channelId != null) { video.channelId?.let(onChannel) })
+            ChannelPicture(
+                video.channelName,
+                video.channelThumbnail,
+                Modifier.clip(CircleShape).clickable(enabled = video.channelId != null) { video.channelId?.let(onChannel) },
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -891,11 +895,13 @@ fun VideoCard(
     }
 }
 
-/** The channel's first letter in a coloured circle, standing in for its picture (search results carry none). */
+/** The channel's round picture. Its first letter in a coloured circle shows while there is none. */
 @Composable
-internal fun ChannelInitial(
+internal fun ChannelPicture(
     name: String,
+    thumbnail: String?,
     modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
 ) {
     val palette =
         listOf(
@@ -910,7 +916,7 @@ internal fun ChannelInitial(
         )
     val color = palette[(name.hashCode() and Int.MAX_VALUE) % palette.size]
     Box(
-        modifier.size(36.dp).clip(CircleShape).background(color),
+        modifier.size(size).clip(CircleShape).background(color),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -919,6 +925,14 @@ internal fun ChannelInitial(
             fontWeight = FontWeight.Bold,
             color = Color.White,
         )
+        if (thumbnail != null) {
+            AsyncImage(
+                model = thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -932,12 +946,7 @@ private fun ChannelRow(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = channel.thumbnail,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
-        )
+        ChannelPicture(channel.name, channel.thumbnail, size = 48.dp)
         Spacer(Modifier.width(16.dp))
         Text(
             channel.name,

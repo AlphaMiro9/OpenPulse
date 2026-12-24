@@ -12,6 +12,8 @@ data class PulseVideo(
     val title: String,
     val channelName: String,
     val channelId: String? = null,
+    /** The channel's picture, when the list it came from carries one. */
+    val channelThumbnail: String? = null,
     val thumbnail: String? = null,
     val durationSeconds: Long = 0,
     val views: Long? = null,

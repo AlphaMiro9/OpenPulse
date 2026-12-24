@@ -59,15 +59,22 @@ actual class PulseVideoExtractor actual constructor() {
     actual fun channel(channelId: String): PulseChannel {
         ensureInit()
         val info = ChannelInfo.getInfo(youtube, channelUrl(channelId))
+        val avatar = info.avatars.best()
         val videosTab = info.tabs.firstOrNull { it.contentFilters.contains(ChannelTabs.VIDEOS) }
         val videos =
             videosTab
                 ?.let { ChannelTabInfo.getInfo(youtube, it).relatedItems }
                 .orEmpty()
                 .toPulseVideos()
-                .map { it.copy(channelId = it.channelId ?: channelId, channelName = it.channelName.ifBlank { info.name }) }
+                .map {
+                    it.copy(
+                        channelId = it.channelId ?: channelId,
+                        channelName = it.channelName.ifBlank { info.name },
+                        channelThumbnail = it.channelThumbnail ?: avatar,
+                    )
+                }
         return PulseChannel(
-            ref = PulseChannelRef(id = channelId, name = info.name, thumbnail = info.avatars.best()),
+            ref = PulseChannelRef(id = channelId, name = info.name, thumbnail = avatar),
             banner = info.banners.best(),
             subscribers = info.subscriberCount.takeIf { it >= 0 },
             description = info.description.orEmpty(),
@@ -92,6 +99,7 @@ actual class PulseVideoExtractor actual constructor() {
                 title = item.name,
                 channelName = item.uploaderName.orEmpty(),
                 channelId = item.uploaderUrl?.let { channelIdFromUrl(it) },
+                channelThumbnail = item.uploaderAvatars.best()?.let { avatarUrl(it) },
                 thumbnail = item.thumbnails.best() ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
                 durationSeconds = item.duration.coerceAtLeast(0),
                 views = item.viewCount.takeIf { it >= 0 },
@@ -134,6 +142,9 @@ actual class PulseVideoExtractor actual constructor() {
         fun remember(page: Page): String = UUID.randomUUID().toString().also { pages[it] = page }
 
         fun channelUrl(id: String) = "https://www.youtube.com/channel/$id"
+
+        /** Lists link a 68 px picture, too coarse for a phone; the size is part of the address. */
+        fun avatarUrl(url: String) = url.replace(Regex("=s\\d+-"), "=s176-")
 
         fun videoId(url: String): String? =
             Regex("""(?:v=|youtu\.be/|/shorts/|/live/)([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)

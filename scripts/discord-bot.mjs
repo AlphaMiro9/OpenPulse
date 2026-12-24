@@ -533,7 +533,7 @@ async function commands() {
 }
 
 // Carl-bot hands out the roles people pick themselves, and writes the log. A bot can only give out
-// roles below its own, so its role moves right above those and stays under everything else.
+// roles below its own, so its role moves above those.
 const CARL = '235148962103951360';
 async function carlBot() {
   const carl = roles.find((r) => r.tags && r.tags.bot_id === CARL);

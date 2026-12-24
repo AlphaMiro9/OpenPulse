@@ -100,7 +100,7 @@ actual class PulseVideoExtractor actual constructor() {
                 channelName = item.uploaderName.orEmpty(),
                 channelId = item.uploaderUrl?.let { channelIdFromUrl(it) },
                 channelThumbnail = item.uploaderAvatars.best()?.let { avatarUrl(it) },
-                thumbnail = item.thumbnails.best() ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
+                thumbnail = item.thumbnails.best()?.let { fullThumbnailUrl(it) } ?: "https://i.ytimg.com/vi/$id/hqdefault.jpg",
                 durationSeconds = item.duration.coerceAtLeast(0),
                 views = item.viewCount.takeIf { it >= 0 },
                 uploadedText = item.textualUploadDate,
@@ -145,6 +145,13 @@ actual class PulseVideoExtractor actual constructor() {
 
         /** Lists link a 68 px picture, too coarse for a phone; the size is part of the address. */
         fun avatarUrl(url: String) = url.replace(Regex("=s\\d+-"), "=s176-")
+
+        /**
+         * Lists link a preview shrunk to about 336 px. Without the query the same address is the full picture.
+         * Only for these two names: the others (a chapter's frame, a custom crop) exist with their query alone.
+         */
+        fun fullThumbnailUrl(url: String) =
+            if (Regex("""/vi/[A-Za-z0-9_-]{11}/(hq720|hqdefault)\.jpg\?""").containsMatchIn(url)) url.substringBefore('?') else url
 
         fun videoId(url: String): String? =
             Regex("""(?:v=|youtu\.be/|/shorts/|/live/)([A-Za-z0-9_-]{11})""").find(url)?.groupValues?.get(1)

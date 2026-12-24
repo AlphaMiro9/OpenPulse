@@ -796,10 +796,14 @@ fun VideoCard(
                 .clip(thumbShape)
                 .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
         ) {
+            // Some lists link only the 480 px picture although an HD one exists. Very old videos have none:
+            // that request fails and the linked picture stays.
+            var hdMissing by remember(video.id) { mutableStateOf(false) }
             AsyncImage(
-                model = video.thumbnail,
+                model = if (hdMissing) video.thumbnail else video.thumbnail?.replace("/hqdefault.jpg", "/hq720.jpg"),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                onError = { hdMissing = true },
                 modifier = Modifier.fillMaxSize(),
             )
             val badge = if (video.isLive) stringResource(Res.string.op_live) else formatDuration(video.durationSeconds)

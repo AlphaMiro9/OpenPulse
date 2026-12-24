@@ -999,6 +999,9 @@
     <string name="op_wrapped_playlist">Playlist</string>
     <string name="op_wrapped_playlist_name">Tes meilleurs titres %1$s</string>
     <string name="op_wrapped_playlist_done">La playlist est dans ta bibliothèque</string>
+    <string name="op_wrapped_discord">Envoyer sur Discord</string>
+    <string name="op_wrapped_discord_done">Terminé. Tape /wrapped sur Discord et le bot OpenPulse publiera ton image</string>
+    <string name="op_wrapped_discord_failed">Impossible d’envoyer l’image sur Discord</string>
     <string name="op_analytics_description">Tes titres, tes artistes et ton temps d’écoute</string>
     <string name="op_wrapped_decade">Années %1$s</string>
 </resources>

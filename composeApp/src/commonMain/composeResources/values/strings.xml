@@ -1205,6 +1205,9 @@
     <string name="op_wrapped_playlist">Playlist</string>
     <string name="op_wrapped_playlist_name">Your top songs %1$s</string>
     <string name="op_wrapped_playlist_done">The playlist is in your library</string>
+    <string name="op_wrapped_discord">Send to Discord</string>
+    <string name="op_wrapped_discord_done">Done. Type /wrapped on Discord and the OpenPulse bot posts your picture</string>
+    <string name="op_wrapped_discord_failed">The picture could not be sent to Discord</string>
     <string name="op_analytics_description">Your songs, artists and listening time</string>
     <string name="op_wrapped_decade">%1$ss</string>
 </resources>

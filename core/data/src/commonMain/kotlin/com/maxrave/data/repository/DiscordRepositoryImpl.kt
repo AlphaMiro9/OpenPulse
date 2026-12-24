@@ -24,6 +24,7 @@ import org.simpmusic.discord.DiscordAuthException
 import org.simpmusic.discord.DiscordLoginRequest
 import org.simpmusic.discord.DiscordOAuth
 import org.simpmusic.discord.DiscordTokens
+import org.simpmusic.discord.DiscordWrapped
 import org.simpmusic.discord.isDiscordOAuthAvailable
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
@@ -149,6 +150,14 @@ internal class DiscordRepositoryImpl(
                 session.accessToken.takeIf { session.expiresAtMs > now }
             }
         }
+    }
+
+    override suspend fun sendWrapped(png: ByteArray): Boolean {
+        if (!isOAuth) return false
+        return dataStoreManager.discordSessions
+            .first()
+            .mapNotNull { accessToken(it.accountId, forceRefresh = false) }
+            .count { DiscordWrapped.send(it, png) } > 0
     }
 
     override suspend fun removeAccount(accountId: String) {

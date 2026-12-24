@@ -10,6 +10,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.AlbumRepository
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
+import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.Resource
@@ -18,9 +19,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.lastOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,6 +46,7 @@ class WrappedViewModel(
     private val albumRepository: AlbumRepository,
     private val localPlaylistRepository: LocalPlaylistRepository,
     private val dataStoreManager: DataStoreManager,
+    private val discordRepository: DiscordRepository,
 ) : BaseViewModel() {
     private val requestedYear = MutableStateFlow<Int?>(null)
 
@@ -125,6 +127,14 @@ class WrappedViewModel(
             makeToast(savedMessage)
         }
     }
+
+    /** Whether there is a Discord account the bot could post the poster for. */
+    val canSendToDiscord: StateFlow<Boolean> =
+        discordRepository.accounts
+            .map { discordRepository.isOAuth && it.isNotEmpty() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    suspend fun sendToDiscord(png: ByteArray): Boolean = discordRepository.sendWrapped(png)
 
     private suspend fun composeYear(year: Int): WrappedUiState {
         val (start, end) = yearRange(year)

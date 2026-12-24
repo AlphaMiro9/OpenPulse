@@ -56,6 +56,12 @@ interface DiscordRepository {
         forceRefresh: Boolean,
     ): String?
 
+    /**
+     * Leaves a Wrapped picture with the OpenPulse bot, for each account to post with /wrapped.
+     * False when no account took it.
+     */
+    suspend fun sendWrapped(png: ByteArray): Boolean
+
     /** Logs one account out; the others keep showing the presence. */
     suspend fun removeAccount(accountId: String)
 

@@ -83,12 +83,15 @@ import com.maxrave.simpmusic.viewModel.WrappedCard
 import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import com.maxrave.simpmusic.viewModel.WrappedYear
+import kotlin.random.Random
 import kotlinx.coroutines.launch
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_wrapped_discord_done
+import simpmusic.composeapp.generated.resources.op_wrapped_discord_failed
 import simpmusic.composeapp.generated.resources.op_wrapped_playlist_done
 import simpmusic.composeapp.generated.resources.op_wrapped_playlist_name
 import simpmusic.composeapp.generated.resources.share_lyrics_permission_denied
@@ -100,7 +103,6 @@ import simpmusic.composeapp.generated.resources.wrapped_share
 import simpmusic.composeapp.generated.resources.wrapped_tap_to_begin
 import simpmusic.composeapp.generated.resources.wrapped_tap_to_continue
 import simpmusic.composeapp.generated.resources.wrapped_year
-import kotlin.random.Random
 
 /**
  * SimpMusic Wrapped: the year told as a story reel.
@@ -124,6 +126,7 @@ fun WrappedScreen(
     // Before the state is collected, so the reel never starts on another year.
     remember(year) { wrappedViewModel.open(year) }
     val state by wrappedViewModel.uiState.collectAsStateWithLifecycle()
+    val canSendToDiscord by wrappedViewModel.canSendToDiscord.collectAsStateWithLifecycle()
 
     // Once only: a second tap while the reel slides out would also close the page underneath it.
     var closed by remember { mutableStateOf(false) }
@@ -165,6 +168,7 @@ fun WrappedScreen(
                         wrapped = current.wrapped,
                         onClose = close,
                         onSavePlaylist = { title, message -> wrappedViewModel.saveTopSongs(current.wrapped.year, title, message) },
+                        sendToDiscord = if (canSendToDiscord) wrappedViewModel::sendToDiscord else null,
                     )
             }
         }
@@ -184,6 +188,7 @@ private fun WrappedReel(
     wrapped: WrappedYear,
     onClose: () -> Unit,
     onSavePlaylist: (title: String, savedMessage: String) -> Unit,
+    sendToDiscord: (suspend (ByteArray) -> Boolean)?,
 ) {
     val cards = remember(wrapped) { wrapped.cards }
     val pagerState = rememberPagerState(pageCount = { cards.size })
@@ -208,7 +213,7 @@ private fun WrappedReel(
     // One for each card: the pager keeps neighbours alive, and two cards on one controller draw into
     // the same layer, which puts one card's picture on the other.
     val captureControllers = cards.map { key(it) { rememberCaptureController() } }
-    val share = rememberWrappedShare(wrapped, captureControllers[page]) { busy = it }
+    val share = rememberWrappedShare(wrapped, captureControllers[page], sendToDiscord) { busy = it }
     val playlistTitle = stringResource(Res.string.op_wrapped_playlist_name, wrapped.year.toString())
     val playlistSaved = stringResource(Res.string.op_wrapped_playlist_done)
     val music = rememberWrappedMusic(wrapped)
@@ -311,6 +316,7 @@ private fun WrappedReel(
                                         onSave = share.onSave,
                                         onShare = share.onShare,
                                         onSavePlaylist = { onSavePlaylist(playlistTitle, playlistSaved) },
+                                        onDiscord = share.onDiscord,
                                     )
                                 }
                             }
@@ -361,6 +367,7 @@ private fun WrappedCardSlot(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onSavePlaylist: () -> Unit,
+    onDiscord: (() -> Unit)?,
 ) {
     val isShareCard = card == WrappedCard.SHARE
     val capture = Modifier.capturable(captureController)
@@ -392,6 +399,7 @@ private fun WrappedCardSlot(
                 onSave = onSave,
                 onShare = onShare,
                 onSavePlaylist = onSavePlaylist,
+                onDiscord = onDiscord,
                 modifier = slot,
                 posterModifier = capture,
             )
@@ -551,6 +559,8 @@ private fun WrappedFooter(
 private class WrappedShareActions(
     val onSave: () -> Unit,
     val onShare: () -> Unit,
+    /** Null without a Discord login. */
+    val onDiscord: (() -> Unit)?,
 )
 
 /**
@@ -565,6 +575,7 @@ private class WrappedShareActions(
 private fun rememberWrappedShare(
     wrapped: WrappedYear,
     captureController: CaptureController,
+    sendToDiscord: (suspend (ByteArray) -> Boolean)?,
     onBusy: (Boolean) -> Unit,
 ): WrappedShareActions {
     val scope = rememberCoroutineScope()
@@ -576,6 +587,8 @@ private fun rememberWrappedShare(
     val saveFailedMessage = stringResource(Res.string.share_lyrics_save_failed)
     val shareFailedMessage = stringResource(Res.string.share_lyrics_share_failed)
     val permissionDeniedMessage = stringResource(Res.string.share_lyrics_permission_denied)
+    val discordSentMessage = stringResource(Res.string.op_wrapped_discord_done)
+    val discordFailedMessage = stringResource(Res.string.op_wrapped_discord_failed)
     val chooserTitle = stringResource(Res.string.wrapped_year, wrapped.year.toString())
 
     // Random suffix for the same reason the lyric card carries one: saving two cards from the same
@@ -602,7 +615,7 @@ private fun rememberWrappedShare(
             }
         }
 
-    return remember(savePermission, captureController, fileName, chooserTitle, shareFailedMessage) {
+    return remember(savePermission, captureController, fileName, chooserTitle, shareFailedMessage, sendToDiscord) {
         WrappedShareActions(
             onSave = {
                 onBusy(true)
@@ -619,6 +632,18 @@ private fun rememberWrappedShare(
                     onBusy(false)
                 }
             },
+            onDiscord =
+                sendToDiscord?.let { send ->
+                    {
+                        onBusy(true)
+                        scope.launch {
+                            val bytes = captureController.captureAsync().await().toPngByteArray()
+                            val ok = bytes != null && send(bytes)
+                            showToast(if (ok) discordSentMessage else discordFailedMessage, ToastGravity.Bottom)
+                            onBusy(false)
+                        }
+                    }
+                },
         )
     }
 }

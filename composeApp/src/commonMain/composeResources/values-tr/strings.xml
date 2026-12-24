@@ -631,6 +631,9 @@
     <string name="op_wrapped_playlist">Oynatma listesi</string>
     <string name="op_wrapped_playlist_name">En çok dinlediklerin %1$s</string>
     <string name="op_wrapped_playlist_done">Oynatma listesi kitaplığında</string>
+    <string name="op_wrapped_discord">Discord’a gönder</string>
+    <string name="op_wrapped_discord_done">Tamam. Discord’da /wrapped yaz, OpenPulse botu resmini paylaşsın</string>
+    <string name="op_wrapped_discord_failed">Resim Discord’a gönderilemedi</string>
     <string name="op_analytics_description">Şarkıların, sanatçıların ve dinleme süren</string>
     <string name="op_wrapped_decade">%1$s yılları</string>
 </resources>

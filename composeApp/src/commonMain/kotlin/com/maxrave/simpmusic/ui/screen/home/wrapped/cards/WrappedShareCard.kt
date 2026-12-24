@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -54,7 +57,9 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.discord
 import simpmusic.composeapp.generated.resources.mono
+import simpmusic.composeapp.generated.resources.op_wrapped_discord
 import simpmusic.composeapp.generated.resources.op_wrapped_playlist
 import simpmusic.composeapp.generated.resources.wrapped_archetype_deep_diver
 import simpmusic.composeapp.generated.resources.wrapped_archetype_devotee
@@ -98,6 +103,7 @@ fun WrappedShareCard(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onSavePlaylist: () -> Unit,
+    onDiscord: (() -> Unit)?,
     modifier: Modifier = Modifier,
     posterModifier: Modifier = Modifier,
 ) {
@@ -134,7 +140,7 @@ fun WrappedShareCard(
             )
         }
 
-        ShareActions(onSave = onSave, onShare = onShare, onSavePlaylist = onSavePlaylist)
+        ShareActions(onSave = onSave, onShare = onShare, onSavePlaylist = onSavePlaylist, onDiscord = onDiscord)
     }
 }
 
@@ -399,6 +405,7 @@ private fun ShareActions(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onSavePlaylist: () -> Unit,
+    onDiscord: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().height(WrappedTokens.FooterHeight),
@@ -418,13 +425,34 @@ private fun ShareActions(
         ) {
             ActionContent(SimpIcons.Share, stringResource(Res.string.wrapped_share))
         }
-        FilledTonalButton(
-            onClick = onSavePlaylist,
-            shape = CircleShape,
-            contentPadding = ACTION_CONTENT_PADDING,
-        ) {
-            ActionContent(SimpIcons.PlaylistAdd, stringResource(Res.string.op_wrapped_playlist))
+        // Four labels do not fit side by side on a phone, so with Discord the last two are marks only.
+        if (onDiscord == null) {
+            FilledTonalButton(
+                onClick = onSavePlaylist,
+                shape = CircleShape,
+                contentPadding = ACTION_CONTENT_PADDING,
+            ) {
+                ActionContent(SimpIcons.PlaylistAdd, stringResource(Res.string.op_wrapped_playlist))
+            }
+        } else {
+            MarkAction(rememberVectorPainter(SimpIcons.PlaylistAdd), stringResource(Res.string.op_wrapped_playlist), onSavePlaylist)
+            MarkAction(painterResource(Res.drawable.discord), stringResource(Res.string.op_wrapped_discord), onDiscord)
         }
+    }
+}
+
+@Composable
+private fun MarkAction(
+    painter: Painter,
+    label: String,
+    onClick: () -> Unit,
+) {
+    FilledTonalIconButton(onClick = onClick) {
+        Icon(
+            painter = painter,
+            contentDescription = label,
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
     }
 }
 

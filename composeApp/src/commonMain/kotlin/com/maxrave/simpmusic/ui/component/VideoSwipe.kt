@@ -117,8 +117,8 @@ fun Modifier.videoSwipe(
 }
 
 /**
- * How far the value is, as an upright bar at the edge of the half being swiped: shown while swiping
- * and a moment after. Place it over the whole video.
+ * How far the value is, as an upright bar at the edge opposite the swipe, where the hand does not
+ * cover it: shown while swiping and a moment after. Place it over the whole video.
  */
 @Composable
 fun VideoSwipeIndicator(
@@ -136,7 +136,7 @@ fun VideoSwipeIndicator(
         }
     }
     // The halves are left and right on the screen in every language, so the bar is too.
-    Box(modifier, contentAlignment = if (swipe.isVolume) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft) {
+    Box(modifier, contentAlignment = if (swipe.isVolume) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight) {
         AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
             Column(
                 Modifier

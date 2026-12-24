@@ -260,6 +260,7 @@ class JvmMediaPlayerHandlerImpl(
     // Where the current track got to, kept apart from simpleMediaState: at a track change that state is
     // mostly Ready or Loading, not Progress, and a play was only counted when it happened to be Progress,
     // so Wrapped and the statistics missed most songs (5 of 57 song changes counted on a PC).
+    // Only noted while sound is playing: the song restored at startup has a position nobody listened to.
     @Volatile
     private var reachedPosition: Pair<String, Long>? = null
 
@@ -1138,7 +1139,7 @@ class JvmMediaPlayerHandlerImpl(
                     val intervalMs = if (AppOnScreen.onScreen.value) tickIntervalMs else OFF_SCREEN_TICK_MS
                     delay(intervalMs.milliseconds)
                     _simpleMediaState.value = SimpleMediaState.Progress(smoothedPosition(player.currentPosition))
-                    nowPlayingState.value.songEntity?.videoId?.let { reachedPosition = it to player.currentPosition }
+                    if (player.isPlaying) nowPlayingState.value.songEntity?.videoId?.let { reachedPosition = it to player.currentPosition }
                     updateMacOSElapsedTime()
                     sinceLastPositionSaveMs += intervalMs
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
@@ -2922,10 +2923,8 @@ class JvmMediaPlayerHandlerImpl(
         resetPositionSmoothing()
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
-        val currentState = simpleMediaState.value
-        val reached = reachedPosition?.takeIf { it.first == lastPlayed?.videoId }?.second ?: 0L
+        val listenedMs = reachedPosition?.takeIf { it.first == lastPlayed?.videoId }?.second ?: 0L
         reachedPosition = null
-        val listenedMs = maxOf(reached, (currentState as? SimpleMediaState.Progress)?.progress ?: 0L)
         if (lastPlayed != null && lastPlayed.durationSeconds > 0 && listenedMs > 0) {
             mayBeTrackingListeningLocal(lastPlayed, listenedMs)
         }

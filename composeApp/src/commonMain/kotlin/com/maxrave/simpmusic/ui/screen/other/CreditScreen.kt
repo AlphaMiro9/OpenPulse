@@ -146,7 +146,8 @@ fun CreditScreen(
         )
         AboutLink(
             title = stringResource(Res.string.op_about_simpmusic),
-            subtitle = "github.com/maxrave-dev/SimpMusic",
+            // SimpMusic's license asks for exactly this line, so it is not translated.
+            subtitle = "Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic",
             url = "https://github.com/maxrave-dev/SimpMusic",
         )
         AboutLink(

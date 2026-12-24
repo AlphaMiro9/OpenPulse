@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File tools\icons\generate-icons.ps1
 
 OpenPulse ist freie Software unter der **GNU General Public License v3.0** (siehe [LICENSE](LICENSE)).
 
-- Basiert auf **SimpMusic** von maxrave-dev – GPL-3.0.
+- Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic (GPL-3.0)
 - Der Video-Teil ist von **FreeTube** inspiriert (AGPL-3.0); es wurde kein FreeTube-Code übernommen, nur kompatible Import-/Exportformate.
 
 OpenPulse ist nicht mit YouTube, Google, SimpMusic oder FreeTube verbunden.

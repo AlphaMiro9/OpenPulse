@@ -75,10 +75,13 @@ import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.RippleIconButton
 import com.maxrave.simpmusic.ui.component.ValueSlider
 import com.maxrave.simpmusic.ui.component.VideoSpeedButton
+import com.maxrave.simpmusic.ui.component.VideoSwipeIndicator
 import com.maxrave.simpmusic.ui.component.VideoVolumeControl
 import com.maxrave.simpmusic.ui.component.onMouseMove
+import com.maxrave.simpmusic.ui.component.rememberVideoSwipe
 import com.maxrave.simpmusic.ui.component.rememberVideoVolume
 import com.maxrave.simpmusic.ui.component.videoKeys
+import com.maxrave.simpmusic.ui.component.videoSwipe
 import com.maxrave.simpmusic.ui.component.volumeWheel
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Forward5
@@ -158,6 +161,7 @@ fun FullscreenPlayer(
     }
 
     val volume = rememberVideoVolume(controllerState.volume) { sharedViewModel.onUIEvent(UIEvent.UpdateVolume(it)) }
+    val swipe = rememberVideoSwipe()
     // Counts every use of a key, the wheel or the mouse: each shows the controls again.
     var activity by remember { mutableIntStateOf(0) }
     var speedMenuOpen by remember { mutableStateOf(false) }
@@ -226,7 +230,7 @@ fun FullscreenPlayer(
             translatedTextStyle = typo().bodyMedium,
         )
         if (!isInPipMode) {
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().videoSwipe(swipe) { showHideFullscreenOverlay = false }) {
                 // Left side
                 Box(
                     Modifier
@@ -333,6 +337,7 @@ fun FullscreenPlayer(
                     }
                 }
             }
+            VideoSwipeIndicator(swipe, Modifier.fillMaxSize())
             Crossfade(showHideFullscreenOverlay) {
                 if (it) {
                     Box(

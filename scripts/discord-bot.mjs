@@ -20,8 +20,8 @@ import { readFileSync } from 'node:fs';
 
 const REPO = 'AlphaMiro9/OpenPulse';
 const COLOR = 0x7c5cff;
-// Address of the Cloudflare Worker with scripts/discord-befehle.mjs. Empty: slash commands are left alone.
-const COMMANDS_URL = (process.env.DISCORD_COMMANDS_URL || '').trim();
+// Address of the Cloudflare Worker with scripts/discord-befehle.mjs.
+const COMMANDS_URL = 'https://openpulse-discord.openpulse-app.workers.dev';
 const DEV_COLOR = 0x14b8a6;
 // Discord keeps a picture for its address: raise the number when the logo changes.
 const ICON_FILE = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';
@@ -521,12 +521,11 @@ async function wrappedChannel() {
 
 // Discord checks the address before it takes it, so commands never appear without an answer behind them.
 async function commands() {
-  if (!COMMANDS_URL) return;
   await api('PATCH', '/applications/@me', { interactions_endpoint_url: COMMANDS_URL });
   const app = await api('GET', '/applications/@me');
   // Registered for the whole app, not just this server: that is what gives the bot its commands badge.
   await api('PUT', `/applications/${app.id}/commands`, [
-    { name: 'wrapped', type: 1, description: 'So teilst du deinen Jahresrückblick aus OpenPulse' },
+    { name: 'wrapped', type: 1, description: 'Postet deinen Jahresrückblick aus OpenPulse' },
   ]);
   await api('PUT', `/applications/${app.id}/guilds/${guild.id}/commands`, []);
   log('✎ Befehle eingetragen');

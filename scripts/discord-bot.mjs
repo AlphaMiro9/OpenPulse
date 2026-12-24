@@ -20,6 +20,8 @@ import { readFileSync } from 'node:fs';
 
 const REPO = 'AlphaMiro9/OpenPulse';
 const COLOR = 0x7c5cff;
+// Address of the Cloudflare Worker with scripts/discord-befehle.mjs. Empty: no slash commands.
+const COMMANDS_URL = '';
 const DEV_COLOR = 0x14b8a6;
 // Discord keeps a picture for its address: raise the number when the logo changes.
 const ICON_FILE = 'https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/main/asset/openpulse-icon.png';
@@ -491,10 +493,47 @@ async function boosts() {
   }
 }
 
-// ═══ 6. Logo and welcome text (--setup) ═══
+// ═══ 6. #wrapped, slash commands, logo and welcome text (--setup) ═══
+
+// #wrapped is created next to #musik-teilen, with the same permissions.
+async function wrappedChannel() {
+  if (channels.some((c) => c.name === 'wrapped' && c.type === 0)) return;
+  const music = channel('musik-teilen');
+  const ch = await api('POST', `/guilds/${guild.id}/channels`, {
+    name: 'wrapped',
+    type: 0,
+    parent_id: music && music.parent_id,
+    position: music ? music.position + 1 : undefined,
+    topic: 'Teile hier deinen Jahresrückblick aus OpenPulse.',
+    permission_overwrites: music ? music.permission_overwrites : undefined,
+  });
+  if (!ch) return;
+  channels.push(ch);
+  log(`✨ #wrapped angelegt (${ch.id})`);
+  await post(ch, 'wrapped-hilfe', {
+    embeds: [{
+      title: '🎉 Zeig dein Wrapped!',
+      description: 'Welche Songs und Künstler haben dein Jahr geprägt?\n\n**1.** In OpenPulse **Einstellungen → Wrapped** öffnen\n**2.** Auf der letzten Karte **Teilen** drücken\n**3.** Das Bild hier posten',
+      color: COLOR,
+    }],
+  });
+}
+
+// Discord checks the address before it takes it, so commands never appear without an answer behind them.
+async function commands() {
+  if (!COMMANDS_URL) return;
+  await api('PATCH', '/applications/@me', { interactions_endpoint_url: COMMANDS_URL });
+  const app = await api('GET', '/applications/@me');
+  await api('PUT', `/applications/${app.id}/guilds/${guild.id}/commands`, [
+    { name: 'wrapped', type: 1, description: 'So teilst du deinen Jahresrückblick aus OpenPulse' },
+  ]);
+  log('✎ Befehle eingetragen');
+}
 
 async function setup() {
   if (!TOKEN) return;
+  await wrappedChannel();
+  await commands();
   const png = (name) => 'data:image/png;base64,' + readFileSync(new URL(`../asset/${name}`, import.meta.url)).toString('base64');
   // Round pictures for the round avatars, the app's own rounded square for the server, which Discord
   // shows as a rounded square: the round logo showed black corners there.

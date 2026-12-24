@@ -532,8 +532,33 @@ async function commands() {
   log('✎ Befehle eingetragen');
 }
 
+// Carl-bot hands out the roles people pick themselves, and writes the log. A bot can only give out
+// roles below its own, so its role moves right above those and stays under everything else.
+const CARL = '235148962103951360';
+async function carlBot() {
+  const carl = roles.find((r) => r.tags && r.tags.bot_id === CARL);
+  if (!carl) return;
+  const picks = roles.filter((r) => /^(🎵|🎬|📱|💻|🔔) /u.test(r.name));
+  if (picks.some((r) => r.position >= carl.position)) {
+    const order = roles.filter((r) => r.id !== guild.id && r.id !== carl.id).sort((a, b) => a.position - b.position);
+    const top = Math.max(...picks.map((r) => order.indexOf(r)));
+    order.splice(top + 1, 0, carl);
+    const moved = order.map((r, i) => ({ id: r.id, position: i + 1 })).slice(0, top + 2);
+    await api('PATCH', `/guilds/${guild.id}/roles`, moved);
+    log('✎ Carl-bot steht über den wählbaren Rollen');
+  }
+  const VIEW = 1 << 10, SEND = 1 << 11, EMBED = 1 << 14, HISTORY = 1 << 16, REACT = 1 << 6;
+  for (const [name, allow] of [['willkommen', VIEW | SEND | EMBED | HISTORY | REACT], ['mod-log', VIEW | SEND | EMBED | HISTORY]]) {
+    const ch = channel(name);
+    if (!ch || (ch.permission_overwrites || []).some((o) => o.id === carl.id)) continue;
+    await api('PUT', `/channels/${ch.id}/permissions/${carl.id}`, { type: 0, allow: String(allow), deny: '0' });
+    log(`✎ Carl-bot darf in #${name} schreiben`);
+  }
+}
+
 async function setup() {
   if (!TOKEN) return;
+  await carlBot();
   await wrappedChannel();
   await commands();
   const png = (name) => 'data:image/png;base64,' + readFileSync(new URL(`../asset/${name}`, import.meta.url)).toString('base64');

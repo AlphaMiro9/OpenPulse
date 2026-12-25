@@ -352,6 +352,6 @@
     <string name="go_to_log_in_page">الذهاب إلى صفحة تسجيل الدخول</string>
     <string name="proxy_host"></string>
     <string name="download_speed">سرعة التحميل %1$s </string>
-    <string name="import_invalid_file">هذا الملف ليس ملف استيراد OpenPulse صالح. حول مكتبتك علي simpmusic.org أولا.</string>
+    <string name="import_invalid_file">هذا الملف ليس ملف استيراد OpenPulse صالح. حول مكتبتك علي alphamiro9.github.io/OpenPulse/tools أولا.</string>
     <!-- Listen Together -->
 </resources>

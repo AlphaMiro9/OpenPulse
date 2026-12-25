@@ -362,9 +362,11 @@ import simpmusic.composeapp.generated.resources.import_data
 import simpmusic.composeapp.generated.resources.import_data_intro
 import simpmusic.composeapp.generated.resources.import_failed
 import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
+import simpmusic.composeapp.generated.resources.import_progress_matching
 import simpmusic.composeapp.generated.resources.import_progress_songs
 import simpmusic.composeapp.generated.resources.import_reading_file
 import simpmusic.composeapp.generated.resources.import_result
+import simpmusic.composeapp.generated.resources.import_result_not_found
 import simpmusic.composeapp.generated.resources.import_result_skipped
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
@@ -2927,18 +2929,18 @@ fun SettingScreen(
                 SettingGroup(
                     title = stringResource(Res.string.backup),
                     footer = {
-                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore("https://www.simpmusic.org/tools")
-                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter("https://www.simpmusic.org/tools")
+                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore(IMPORT_TOOLS_URL)
+                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter(IMPORT_TOOLS_URL)
                         Text(
                             buildAnnotatedString {
                                 append(beforeUrl)
                                 withLink(
                                     LinkAnnotation.Url(
-                                        "https://www.simpmusic.org/tools",
+                                        IMPORT_TOOLS_URL,
                                         TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
                                     ),
                                 ) {
-                                    append("https://www.simpmusic.org/tools")
+                                    append(IMPORT_TOOLS_URL)
                                 }
                                 append(afterUrl)
                             },
@@ -3875,6 +3877,20 @@ private fun ImportProgressDialog(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
 
+                    is ImportProgress.Matching -> {
+                        Text(
+                            text = stringResource(Res.string.import_progress_matching, progress.processed, progress.total),
+                            style = typo().bodyMedium,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(
+                            progress = {
+                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     is ImportProgress.Importing -> {
                         Text(
                             text = stringResource(Res.string.import_progress_songs, progress.processed, progress.total),
@@ -3899,6 +3915,13 @@ private fun ImportProgressDialog(
                                 ),
                             style = typo().bodyMedium,
                         )
+                        if (progress.result.notFound > 0) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(Res.string.import_result_not_found, progress.result.notFound),
+                                style = typo().bodySmall,
+                            )
+                        }
                         if (progress.result.skippedEntries > 0) {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -3921,6 +3944,12 @@ private fun ImportProgressDialog(
             if (finished) {
                 TextButton(onClick = onDismiss) {
                     Text(text = stringResource(Res.string.ok))
+                }
+            } else if (progress is ImportProgress.Matching) {
+                // Searching a long playlist takes minutes and writes nothing until it ends, so it is
+                // safe to stop. The writing that follows is not.
+                TextButton(onClick = onDismiss) {
+                    Text(text = stringResource(Res.string.cancel))
                 }
             }
         },
@@ -4085,6 +4114,9 @@ private fun AppScaleSlider(
         }
     }
 }
+
+/** Makes the files the playlist import reads. The import texts name it too. */
+private const val IMPORT_TOOLS_URL = "https://alphamiro9.github.io/OpenPulse/tools/"
 
 /** How close to the middle the thumb has to come before it is pulled onto it. */
 private const val LIQUID_GLASS_SNAP = 0.04f

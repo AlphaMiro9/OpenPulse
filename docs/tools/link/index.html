@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://openpulse-discord.openpulse-app.workers.dev; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title data-en="Playlist from a link – OpenPulse">Playlist aus einem Link – OpenPulse</title>
+<meta name="description" content="Öffentliche Playlist oder Album von Spotify oder Apple Music für OpenPulse umwandeln.">
+<link rel="icon" href="../../icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="https://github.com/AlphaMiro9/OpenPulse" aria-label="OpenPulse"><img src="../../icon.png" alt=""><span>OpenPulse</span></a>
+    <a href="../../charts/" data-en="Charts">Charts</a>
+    <a href="../../tools/" aria-current="page" data-en="Tools">Tools</a>
+    <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
+  </header>
+  <main>
+    <h1 data-en="Playlist from a link">Playlist aus einem Link</h1>
+    <p class="lead" data-en="Paste the link of a public playlist or an album from Spotify or Apple Music. You get it with Share, Copy link.">Füge den Link einer öffentlichen Playlist oder eines Albums von Spotify oder Apple Music ein. Du bekommst ihn dort über „Teilen“ und „Link kopieren“.</p>
+    <section class="card">
+      <label for="link"><h2 data-en="Link">Link</h2></label>
+      <div class="row">
+        <input type="url" id="link" autocomplete="off" spellcheck="false" placeholder="https://open.spotify.com/playlist/…">
+        <button class="btn main" type="button" id="read" data-en="Read songs">Songs lesen</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </section>
+    <section class="card" id="found" hidden>
+      <h2 id="title"></h2>
+      <p class="soft" id="count"></p>
+      <ul class="pick" id="songs"></ul>
+      <button class="btn main" type="button" id="save" data-en="Save file for OpenPulse">Datei für OpenPulse speichern</button>
+    </section>
+    <section class="card" id="next" hidden>
+      <h2 data-en="Now in OpenPulse">So geht es in OpenPulse weiter</h2>
+      <ol class="steps">
+        <li data-en="Open Settings and scroll to Backup.">Öffne die Einstellungen und geh zu „Backup“.</li>
+        <li data-en="Tap Import playlists.">Tippe auf „Playlists importieren“.</li>
+        <li data-en="Choose the file you just saved.">Wähle die Datei, die du gerade gespeichert hast.</li>
+      </ol>
+      <p class="soft " data-en="OpenPulse then searches every song on YouTube Music. With long playlists this takes a few minutes, and songs that do not exist there are left out. This needs a version of OpenPulse newer than 1.0.29.">OpenPulse sucht dann jeden Song auf YouTube Music. Bei langen Playlists dauert das ein paar Minuten, und Songs, die es dort nicht gibt, werden ausgelassen. Dafür brauchst du eine neuere Version als OpenPulse 1.0.29.</p>
+    </section>
+  </main>
+  <footer>
+    <p data-en="No cookies, no ads, no tracking. The link goes to our small service, which reads the public page and keeps nothing. OpenPulse is not affiliated with Spotify or Apple.">Keine Cookies, keine Werbung, kein Tracking. Der Link geht an unseren kleinen Dienst, der die öffentliche Seite liest und nichts speichert. OpenPulse gehört nicht zu Spotify oder Apple.</p>
+  </footer>
+</div>
+<script type="module" src="link.js"></script>
+</body>
+</html>

@@ -873,6 +873,15 @@ class SharedViewModel(
         _songRecognitionRequest.value = requested
     }
 
+    // A search asked for by a link (simpmusic://search?q=…); Search runs it the next time it composes
+    // and clears the request.
+    private val _searchRequest = MutableStateFlow<String?>(null)
+    val searchRequest: StateFlow<String?> = _searchRequest.asStateFlow()
+
+    fun requestSearch(query: String?) {
+        _searchRequest.value = query
+    }
+
     // A room code from a Listen Together link; that screen puts it in its form the next time it
     // composes and clears the request.
     private val _listenTogetherRoomRequest = MutableStateFlow<String?>(null)

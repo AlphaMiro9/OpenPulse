@@ -547,6 +547,8 @@
     <string name="import_reading_file">Dosya okunuyor...</string>
     <string name="import_result">%1$d liste oluşturuldu ve %2$d şarkı aktarıldı.</string>
     <string name="import_result_skipped">%1$d şarkının dosyası olmaması nedeniyle atlandı.</string>
+    <string name="import_progress_matching">Şarkılar YouTube Music\'te aranıyor: %1$d / %2$d</string>
+    <string name="import_result_not_found">%1$d şarkı YouTube Music\'te bulunamadı ve atlandı.</string>
     <string name="import_failed">Aktarma tamamlanmadı</string>
     <string name="select_all">Tümünü seç</string>
     <string name="n_selected">%1$d seçildi</string>

@@ -430,6 +430,16 @@ fun App(
                         }
                     }
 
+                    // simpmusic://search?q=TEXT — Search with the results for it, as a song on the
+                    // OpenPulse Charts page opens. That page knows titles, not YouTube ids.
+                    "search" -> {
+                        data.getQueryParameter("q")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                            viewModel.requestSearch(it)
+                        }
+                        // Single top: already on Search, that screen takes the request.
+                        navController.navigate(SearchDestination) { launchSingleTop = true }
+                    }
+
                     // simpmusic://recognize — the Quick Settings tile (Android only): Search with the
                     // song recognition sheet open.
                     "recognize" -> {

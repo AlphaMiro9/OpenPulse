@@ -803,13 +803,15 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Import playlists</string>
     <string name="import_playlists_from_other_apps">Import playlists from another app</string>
-    <string name="import_data_intro">Import playlists converted from Spotify or another YouTube Music app.\nConvert them here: https://www.simpmusic.org/tools\nOpenPulse can only import files in this format.</string>
+    <string name="import_data_intro">Import playlists converted from Spotify or another YouTube Music app.\nConvert them here: https://alphamiro9.github.io/OpenPulse/tools/\nOpenPulse can only import files in this format.</string>
     <string name="import_reading_file">Reading file…</string>
     <string name="import_progress_songs">%1$d of %2$d songs</string>
     <string name="import_result">Created %1$d playlists and imported %2$d songs.</string>
     <string name="import_result_skipped">%1$d entries were skipped because their song was missing from the file.</string>
+    <string name="import_progress_matching">Finding songs on YouTube Music: %1$d of %2$d</string>
+    <string name="import_result_not_found">%1$d songs were not found on YouTube Music and were left out.</string>
     <string name="import_failed">Import failed</string>
-    <string name="import_invalid_file">This is not a valid import file. Convert your library at simpmusic.org first.</string>
+    <string name="import_invalid_file">This is not a valid import file. Convert your library at alphamiro9.github.io/OpenPulse/tools first.</string>
     <string name="analytics">Analytics</string>
     <string name="select_all">Select all</string>
     <string name="n_selected">%1$d selected</string>

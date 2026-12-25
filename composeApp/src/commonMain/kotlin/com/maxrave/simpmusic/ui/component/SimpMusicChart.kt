@@ -23,6 +23,9 @@ import org.jetbrains.compose.resources.stringResource
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.op_charts_intro
 
+/** The page [SimpMusicChartButton] opens. */
+const val CHARTS_URL = "https://alphamiro9.github.io/OpenPulse/charts/"
+
 @Composable
 fun SimpMusicChartButton(
     modifier: Modifier = Modifier,

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com; connect-src https://openpulse-discord.openpulse-app.workers.dev; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title data-en="Charts – OpenPulse">Charts – OpenPulse</title>
+<meta name="description" content="Die meistgehörten Songs, weltweit und nach Land.">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="https://github.com/AlphaMiro9/OpenPulse" aria-label="OpenPulse"><img src="../icon.png" alt=""><span>OpenPulse</span></a>
+    <a href="../charts/" aria-current="page" data-en="Charts">Charts</a>
+    <a href="../tools/" data-en="Tools">Tools</a>
+    <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
+  </header>
+  <main>
+    <h1>OpenPulse Charts</h1>
+    <p class="lead" data-en="The most played songs right now. Tap a song to find it in OpenPulse.">Die Songs, die gerade am meisten gehört werden. Tippe auf einen Song, um ihn in OpenPulse zu finden.</p>
+    <div class="chips" id="countries" role="group" aria-label="Land"></div>
+    <p class="status" id="status" role="status"></p>
+    <ol class="songs" id="songs" hidden></ol>
+  </main>
+  <footer>
+    <p data-en="Source: most played songs on Apple Music, new every day. We work out “World” from the lists of all countries here. No cookies, no ads, no tracking.">Quelle: meistgespielte Songs bei Apple Music, täglich neu. „Welt“ rechnen wir aus den Listen aller Länder hier zusammen. Keine Cookies, keine Werbung, kein Tracking.</p>
+  </footer>
+</div>
+<script type="module" src="charts.js"></script>
+</body>
+</html>

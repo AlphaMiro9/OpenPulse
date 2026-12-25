@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title data-en="Playlists from a backup – OpenPulse">Playlists aus einem Backup – OpenPulse</title>
+<meta name="description" content="Backup von InnerTune, OuterTune, Metrolist oder ArchiveTune für OpenPulse umwandeln.">
+<link rel="icon" href="../../icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="https://github.com/AlphaMiro9/OpenPulse" aria-label="OpenPulse"><img src="../../icon.png" alt=""><span>OpenPulse</span></a>
+    <a href="../../charts/" data-en="Charts">Charts</a>
+    <a href="../../tools/" aria-current="page" data-en="Tools">Tools</a>
+    <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
+  </header>
+  <main>
+    <h1 data-en="Playlists from a backup">Playlists aus einem Backup</h1>
+    <p class="lead" data-en="Make a backup in InnerTune, OuterTune, Metrolist or ArchiveTune (Settings, Backup and restore) and choose that file here. It is read in your browser and uploaded nowhere.">Mach in InnerTune, OuterTune, Metrolist oder ArchiveTune ein Backup (Einstellungen, Sichern und Wiederherstellen) und wähle die Datei hier aus. Sie wird nur in deinem Browser gelesen und nirgends hochgeladen.</p>
+    <section class="card">
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept=".backup,.zip,.db,application/zip,application/octet-stream">
+        <span class="btn main" data-en="Choose backup">Backup auswählen</span>
+        <span class="soft" data-en="or drop the file here (.backup or .zip)">oder die Datei hierher ziehen (.backup oder .zip)</span>
+      </label>
+      <p class="status" id="status" role="status"></p>
+    </section>
+    <section class="card" id="found" hidden>
+      <div class="row">
+        <h2 class="name" data-en="Which playlists?">Welche Playlists?</h2>
+        <button class="btn" type="button" id="all" data-en="All or none">Alle oder keine</button>
+      </div>
+      <ul class="pick" id="lists"></ul>
+      <button class="btn main" type="button" id="save" data-en="Save file for OpenPulse">Datei für OpenPulse speichern</button>
+    </section>
+    <section class="card" id="next" hidden>
+      <h2 data-en="Now in OpenPulse">So geht es in OpenPulse weiter</h2>
+      <ol class="steps">
+        <li data-en="Open Settings and scroll to Backup.">Öffne die Einstellungen und geh zu „Backup“.</li>
+        <li data-en="Tap Import playlists.">Tippe auf „Playlists importieren“.</li>
+        <li data-en="Choose the file you just saved.">Wähle die Datei, die du gerade gespeichert hast.</li>
+      </ol>
+      <p class="soft " data-en="The same songs are used as in your old app.">Es werden genau dieselben Songs verwendet wie in deiner alten App.</p>
+    </section>
+  </main>
+  <footer>
+    <p data-en="No cookies, no ads, no tracking. The file is read with sql.js (MIT licence).">Keine Cookies, keine Werbung, kein Tracking. Zum Lesen der Datei dient sql.js (MIT-Lizenz).</p>
+  </footer>
+</div>
+<script src="../sqljs/sql-wasm-browser.js"></script>
+<script type="module" src="backup.js"></script>
+</body>
+</html>

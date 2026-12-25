@@ -744,13 +744,15 @@
     <string name="audio_output_hdmi">HDMI</string>
     <string name="import_data">Playlists importieren</string>
     <string name="import_playlists_from_other_apps">Playlists aus einer anderen App importieren</string>
-    <string name="import_data_intro">Hier importierst du Playlists, die aus Spotify oder einer anderen YouTube-Music-App umgewandelt wurden.\nUmwandeln kannst du sie hier: https://www.simpmusic.org/tools\nOpenPulse kann nur Dateien in diesem Format importieren.</string>
+    <string name="import_data_intro">Hier importierst du Playlists, die aus Spotify oder einer anderen YouTube-Music-App umgewandelt wurden.\nUmwandeln kannst du sie hier: https://alphamiro9.github.io/OpenPulse/tools/\nOpenPulse kann nur Dateien in diesem Format importieren.</string>
     <string name="import_reading_file">Datei wird gelesen …</string>
     <string name="import_progress_songs">%1$d von %2$d Songs</string>
     <string name="import_result">%1$d Playlists erstellt und %2$d Songs importiert.</string>
     <string name="import_result_skipped">%1$d Einträge wurden übersprungen, weil der Song in der Datei fehlte.</string>
+    <string name="import_progress_matching">Songs werden auf YouTube Music gesucht: %1$d von %2$d</string>
+    <string name="import_result_not_found">%1$d Songs wurden auf YouTube Music nicht gefunden und ausgelassen.</string>
     <string name="import_failed">Import fehlgeschlagen</string>
-    <string name="import_invalid_file">Das ist keine gültige Importdatei. Wandle deine Bibliothek zuerst auf simpmusic.org um.</string>
+    <string name="import_invalid_file">Das ist keine gültige Importdatei. Wandle deine Bibliothek zuerst auf alphamiro9.github.io/OpenPulse/tools um.</string>
     <string name="analytics">Statistiken</string>
     <string name="select_all">Alles auswählen</string>
     <string name="n_selected">%1$d ausgewählt</string>

@@ -149,7 +149,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import com.maxrave.simpmusic.ui.component.AddChartsDialog
+import com.maxrave.simpmusic.ui.component.ImportProgressDialog
+import com.maxrave.simpmusic.viewModel.ImportViewModel
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.do_not_show_again
@@ -190,6 +194,9 @@ fun App(
     val updateData by viewModel.updateResponse.collectAsStateWithLifecycle()
     val forceUpdate by viewModel.forceUpdate.collectAsStateWithLifecycle()
     val hotfixNotice by viewModel.hotfixNotice.collectAsStateWithLifecycle()
+    val importViewModel: ImportViewModel = koinViewModel()
+    val importState by importViewModel.importState.collectAsStateWithLifecycle()
+    val offeredCharts by importViewModel.offeredCharts.collectAsStateWithLifecycle()
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
@@ -451,6 +458,11 @@ fun App(
                         } else {
                             viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
                         }
+                    }
+
+                    // simpmusic://chart?id=ID — charts published on the website; asks before adding them.
+                    "chart" -> {
+                        importViewModel.offerCharts(data.getQueryParameter("id"))
                     }
 
                     else -> {
@@ -1210,6 +1222,19 @@ fun App(
                             }
                         },
                     )
+                }
+
+                CompositionLocalProvider(LocalAppBackdrop provides dialogBackdrop) {
+                    offeredCharts?.let { charts ->
+                        AddChartsDialog(
+                            charts = charts,
+                            onAdd = importViewModel::addOfferedCharts,
+                            onDismiss = importViewModel::dismiss,
+                        )
+                    }
+                    importState?.let { progress ->
+                        ImportProgressDialog(progress = progress, onDismiss = importViewModel::dismiss)
+                    }
                 }
 
                 hotfixNotice?.let { notice ->

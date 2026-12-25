@@ -150,4 +150,9 @@
     <string name="display_size_description">Penceredeki her şeyi büyüt veya küçült. Ctrl + ve Ctrl − ile de olur.</string>
     <string name="display_size_smaller">Daha küçük</string>
     <string name="display_size_larger">Daha büyük</string>
+    <string name="op_charts_publish">Liste olarak yayınla</string>
+    <string name="op_charts_add">%1$s tarafından hazırlanan %2$d şarkılık bu liste çalma listelerine eklensin mi?</string>
+    <string name="op_charts_not_loaded">Liste yüklenemedi. Kaldırılmış olabilir veya çevrimdışısın.</string>
+    <string name="op_charts_not_sent">Çalma listesi gönderilemedi. İnternet bağlantını kontrol et.</string>
+    <string name="op_charts_too_long">Bir liste en fazla %1$d şarkı içerebilir.</string>
 </resources>

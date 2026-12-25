@@ -690,7 +690,7 @@
     <string name="import_progress_matching">Buscando canciones en YouTube Music: %1$d de %2$d</string>
     <string name="import_result_not_found">%1$d canciones no se encontraron en YouTube Music y se omitieron.</string>
     <string name="import_failed">Error en la importación</string>
-    <string name="import_invalid_file">Este archivo no es un archivo de importación válido de OpenPulse. Convierte tu biblioteca en alphamiro9.github.io/OpenPulse/tools primero.</string>
+    <string name="import_invalid_file">Este archivo no es un archivo de importación válido de OpenPulse. Convierte tu biblioteca en openpulse-app.pages.dev/tools primero.</string>
     <string name="analytics">Analíticas</string>
     <string name="select_all">Seleccionar todo</string>
     <string name="n_selected">%1$d seleccionados</string>

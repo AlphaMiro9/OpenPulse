@@ -150,4 +150,9 @@
     <string name="display_size_description">Agrandit ou réduit tout dans la fenêtre. Aussi avec Ctrl + et Ctrl −.</string>
     <string name="display_size_smaller">Plus petit</string>
     <string name="display_size_larger">Plus grand</string>
+    <string name="op_charts_publish">Publier comme classement</string>
+    <string name="op_charts_add">Ajouter ce classement de %1$s avec %2$d titres à vos playlists ?</string>
+    <string name="op_charts_not_loaded">Impossible de charger le classement. Il a peut-être été supprimé, ou vous êtes hors ligne.</string>
+    <string name="op_charts_not_sent">Impossible d’envoyer la playlist. Vérifiez votre connexion Internet.</string>
+    <string name="op_charts_too_long">Un classement peut contenir au maximum %1$d titres.</string>
 </resources>

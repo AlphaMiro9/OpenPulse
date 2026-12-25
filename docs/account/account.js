@@ -121,6 +121,7 @@ async function show() {
   $('addpassword').textContent = user.logins.includes('password') ? t('Passwort ändern', 'Change password') : t('Passwort festlegen', 'Set a password');
   $('addpasskey').hidden = !hasPasskeys();
   $('adddiscord').hidden = user.logins.includes('discord');
+  $('leave').hidden = user.role === 'owner';
   await fill();
 }
 

@@ -155,4 +155,9 @@
     <string name="display_size_description">Alles im Fenster grösser oder kleiner machen. Geht auch mit Strg + und Strg −.</string>
     <string name="display_size_smaller">Kleiner</string>
     <string name="display_size_larger">Grösser</string>
+    <string name="op_charts_publish">Als Charts veröffentlichen</string>
+    <string name="op_charts_add">Diese Charts von %1$s mit %2$d Songs zu deinen Playlists hinzufügen?</string>
+    <string name="op_charts_not_loaded">Die Charts konnten nicht geladen werden. Vielleicht wurden sie entfernt, oder du bist offline.</string>
+    <string name="op_charts_not_sent">Die Playlist konnte nicht gesendet werden. Prüfe deine Internetverbindung.</string>
+    <string name="op_charts_too_long">Charts können höchstens %1$d Songs haben.</string>
 </resources>

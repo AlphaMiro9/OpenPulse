@@ -62,6 +62,9 @@ import kotlinx.coroutines.flow.singleOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
+import com.maxrave.simpmusic.expect.openUrl
+import com.maxrave.simpmusic.utils.OpenPulseSite
+import org.jetbrains.compose.resources.getString as formatString
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.add_to_queue
@@ -73,6 +76,8 @@ import simpmusic.composeapp.generated.resources.can_t_delete_from_youtube_playli
 import simpmusic.composeapp.generated.resources.delete
 import simpmusic.composeapp.generated.resources.delete_song_from_playlist
 import simpmusic.composeapp.generated.resources.error
+import simpmusic.composeapp.generated.resources.op_charts_not_sent
+import simpmusic.composeapp.generated.resources.op_charts_too_long
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.playlist_is_empty
 import simpmusic.composeapp.generated.resources.removed_from_YouTube_playlist
@@ -1016,6 +1021,26 @@ class LocalPlaylistViewModel(
                 makeToast(getString(Res.string.playlist_is_empty))
                 hideLoadingDialog()
             }
+        }
+    }
+
+    /** Hands the playlist to the website, where its owner signs in, checks it and publishes it. */
+    fun publishAsCharts() {
+        viewModelScope.launch {
+            val playlist = uiState.value
+            val songs = localPlaylistRepository.getFullPlaylistTracks(id = playlist.id)
+            if (songs.isEmpty()) {
+                makeToast(getString(Res.string.playlist_is_empty))
+                return@launch
+            }
+            if (songs.size > OpenPulseSite.MAX_SONGS) {
+                makeToast(formatString(Res.string.op_charts_too_long, OpenPulseSite.MAX_SONGS))
+                return@launch
+            }
+            showLoadingDialog()
+            val page = OpenPulseSite.leaveDraft(playlist.title, playlist.thumbnail, songs)
+            hideLoadingDialog()
+            if (page != null) openUrl(page) else makeToast(getString(Res.string.op_charts_not_sent))
         }
     }
 

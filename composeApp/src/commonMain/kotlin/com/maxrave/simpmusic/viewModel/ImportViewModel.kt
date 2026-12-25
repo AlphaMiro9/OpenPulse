@@ -5,6 +5,8 @@ import com.eygraber.uri.Uri
 import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.repository.ImportRepository
 import com.maxrave.logger.LogLevel
+import com.maxrave.simpmusic.utils.OpenPulseSite
+import com.maxrave.simpmusic.utils.PublishedCharts
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,9 +17,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.import_invalid_file
+import simpmusic.composeapp.generated.resources.op_charts_not_loaded
 
 /**
- * Drives an import of a file produced by the OpenPulse tools page.
+ * Drives an import of a file produced by the OpenPulse tools page, or of charts published on the website.
  *
  * The picked file is read here rather than in the repository because only the app module knows
  * what a picked file is: a content Uri on Android, a plain path on Desktop. [readPickedFile] opens
@@ -30,6 +33,11 @@ class ImportViewModel(
 
     /** `null` while idle; otherwise the latest step of the running or finished import. */
     val importState: StateFlow<ImportProgress?> = _importState.asStateFlow()
+
+    private val _offeredCharts: MutableStateFlow<PublishedCharts?> = MutableStateFlow(null)
+
+    /** Charts a link asked for, waiting for the user to add them. */
+    val offeredCharts: StateFlow<PublishedCharts?> = _offeredCharts.asStateFlow()
 
     private var importJob: Job? = null
 
@@ -53,10 +61,39 @@ class ImportViewModel(
             }
     }
 
+    /** Looks up charts by the id in their link, then asks through [offeredCharts]. */
+    fun offerCharts(id: String?) {
+        importJob?.cancel()
+        _importState.value = null
+        _offeredCharts.value = null
+        importJob =
+            viewModelScope.launch {
+                val charts = OpenPulseSite.chartsId(id)?.let { OpenPulseSite.charts(it) }
+                if (charts != null) _offeredCharts.value = charts else makeToast(getString(Res.string.op_charts_not_loaded))
+            }
+    }
+
+    fun addOfferedCharts() {
+        val charts = _offeredCharts.value ?: return
+        _offeredCharts.value = null
+        importJob =
+            viewModelScope.launch {
+                _importState.value = ImportProgress.Preparing
+                val notLoaded = getString(Res.string.op_charts_not_loaded)
+                val file = OpenPulseSite.chartsFile(charts.id)
+                if (file == null) {
+                    _importState.value = ImportProgress.Error(notLoaded)
+                } else {
+                    importRepository.import(file, notLoaded).collect { _importState.value = it }
+                }
+            }
+    }
+
     /** Back to idle, which is what dismisses the progress/result dialog. */
     fun dismiss() {
         importJob?.cancel()
         importJob = null
         _importState.value = null
+        _offeredCharts.value = null
     }
 }

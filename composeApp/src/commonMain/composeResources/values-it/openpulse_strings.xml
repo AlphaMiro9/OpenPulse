@@ -150,4 +150,9 @@
     <string name="display_size_description">Ingrandisci o rimpicciolisci tutto nella finestra. Anche con Ctrl + e Ctrl −.</string>
     <string name="display_size_smaller">Più piccolo</string>
     <string name="display_size_larger">Più grande</string>
+    <string name="op_charts_publish">Pubblica come classifica</string>
+    <string name="op_charts_add">Aggiungere questa classifica di %1$s con %2$d brani alle tue playlist?</string>
+    <string name="op_charts_not_loaded">Impossibile caricare la classifica. Forse è stata rimossa o sei offline.</string>
+    <string name="op_charts_not_sent">Impossibile inviare la playlist. Controlla la connessione a Internet.</string>
+    <string name="op_charts_too_long">Una classifica può avere al massimo %1$d brani.</string>
 </resources>

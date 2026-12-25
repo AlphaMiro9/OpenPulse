@@ -155,4 +155,9 @@
     <string name="display_size_description">Make everything in the window larger or smaller. Also with Ctrl + and Ctrl −.</string>
     <string name="display_size_smaller">Smaller</string>
     <string name="display_size_larger">Larger</string>
+    <string name="op_charts_publish">Publish as charts</string>
+    <string name="op_charts_add">Add these charts by %1$s with %2$d songs to your playlists?</string>
+    <string name="op_charts_not_loaded">The charts could not be loaded. They may have been removed, or you are offline.</string>
+    <string name="op_charts_not_sent">The playlist could not be sent. Check your internet connection.</string>
+    <string name="op_charts_too_long">Charts can have at most %1$d songs.</string>
 </resources>

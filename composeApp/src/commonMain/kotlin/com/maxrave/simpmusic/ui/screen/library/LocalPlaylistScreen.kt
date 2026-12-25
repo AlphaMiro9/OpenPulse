@@ -1524,6 +1524,7 @@ fun LocalPlaylistScreen(
             onUpdatePlaylist = {
                 viewModel.updateListTrackSynced(uiState.id)
             },
+            onPublish = viewModel::publishAsCharts,
             onDelete = {
                 viewModel.deletePlaylist(uiState.id)
                 navController.navigateUp()

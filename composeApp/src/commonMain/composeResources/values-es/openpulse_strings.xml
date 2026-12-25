@@ -150,4 +150,9 @@
     <string name="display_size_description">Agranda o reduce todo en la ventana. También con Ctrl + y Ctrl −.</string>
     <string name="display_size_smaller">Más pequeño</string>
     <string name="display_size_larger">Más grande</string>
+    <string name="op_charts_publish">Publicar como listas de éxitos</string>
+    <string name="op_charts_add">¿Añadir esta lista de éxitos de %1$s con %2$d canciones a tus playlists?</string>
+    <string name="op_charts_not_loaded">No se pudo cargar la lista de éxitos. Quizá se haya eliminado o no tienes conexión.</string>
+    <string name="op_charts_not_sent">No se pudo enviar la playlist. Comprueba tu conexión a Internet.</string>
+    <string name="op_charts_too_long">Una lista de éxitos puede tener como máximo %1$d canciones.</string>
 </resources>

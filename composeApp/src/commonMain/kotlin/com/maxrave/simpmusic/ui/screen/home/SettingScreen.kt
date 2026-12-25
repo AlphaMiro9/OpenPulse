@@ -112,7 +112,6 @@ import com.maxrave.domain.data.model.lyrics.RomanizationLanguage
 import com.maxrave.domain.data.model.librarysync.LibrarySyncProblem
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
-import com.maxrave.domain.repository.ImportProgress
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
@@ -176,6 +175,8 @@ import com.maxrave.simpmusic.ui.theme.md_theme_dark_primary
 import com.maxrave.simpmusic.ui.theme.parseThemeColorHex
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.ui.component.ImportProgressDialog
+import com.maxrave.simpmusic.utils.OpenPulseSite
 import com.maxrave.simpmusic.viewModel.ImportViewModel
 import com.maxrave.simpmusic.viewModel.SettingAlertState
 import com.maxrave.simpmusic.viewModel.SettingBasicAlertState
@@ -360,14 +361,7 @@ import simpmusic.composeapp.generated.resources.help_build_lyrics_database_descr
 import simpmusic.composeapp.generated.resources.http
 import simpmusic.composeapp.generated.resources.import_data
 import simpmusic.composeapp.generated.resources.import_data_intro
-import simpmusic.composeapp.generated.resources.import_failed
 import simpmusic.composeapp.generated.resources.import_playlists_from_other_apps
-import simpmusic.composeapp.generated.resources.import_progress_matching
-import simpmusic.composeapp.generated.resources.import_progress_songs
-import simpmusic.composeapp.generated.resources.import_reading_file
-import simpmusic.composeapp.generated.resources.import_result
-import simpmusic.composeapp.generated.resources.import_result_not_found
-import simpmusic.composeapp.generated.resources.import_result_skipped
 import simpmusic.composeapp.generated.resources.intro_login_to_discord
 import simpmusic.composeapp.generated.resources.intro_login_to_lastfm
 import simpmusic.composeapp.generated.resources.intro_login_to_spotify
@@ -2929,18 +2923,18 @@ fun SettingScreen(
                 SettingGroup(
                     title = stringResource(Res.string.backup),
                     footer = {
-                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore(IMPORT_TOOLS_URL)
-                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter(IMPORT_TOOLS_URL)
+                        val beforeUrl = stringResource(Res.string.import_data_intro).substringBefore(OpenPulseSite.TOOLS_URL)
+                        val afterUrl = stringResource(Res.string.import_data_intro).substringAfter(OpenPulseSite.TOOLS_URL)
                         Text(
                             buildAnnotatedString {
                                 append(beforeUrl)
                                 withLink(
                                     LinkAnnotation.Url(
-                                        IMPORT_TOOLS_URL,
+                                        OpenPulseSite.TOOLS_URL,
                                         TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
                                     ),
                                 ) {
-                                    append(IMPORT_TOOLS_URL)
+                                    append(OpenPulseSite.TOOLS_URL)
                                 }
                                 append(afterUrl)
                             },
@@ -3838,125 +3832,6 @@ private fun SettingTopBar(
 }
 
 /**
- * Progress and outcome of a playlist import.
- *
- * Only dismissible once the import has finished — cancelling mid-write would leave the database
- * half-populated with no way to tell the user which half.
- */
-@Composable
-private fun ImportProgressDialog(
-    progress: ImportProgress,
-    onDismiss: () -> Unit,
-) {
-    val finished = progress is ImportProgress.Success || progress is ImportProgress.Error
-    GlassAlertDialog(
-        onDismissRequest = { if (finished) onDismiss() },
-        properties =
-            DialogProperties(
-                dismissOnBackPress = finished,
-                dismissOnClickOutside = finished,
-            ),
-        title = {
-            Text(
-                text =
-                    stringResource(
-                        if (progress is ImportProgress.Error) Res.string.import_failed else Res.string.import_data,
-                    ),
-                style = typo().titleSmall,
-            )
-        },
-        text = {
-            Column {
-                when (progress) {
-                    is ImportProgress.Preparing -> {
-                        Text(
-                            text = stringResource(Res.string.import_reading_file),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-
-                    is ImportProgress.Matching -> {
-                        Text(
-                            text = stringResource(Res.string.import_progress_matching, progress.processed, progress.total),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    is ImportProgress.Importing -> {
-                        Text(
-                            text = stringResource(Res.string.import_progress_songs, progress.processed, progress.total),
-                            style = typo().bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(
-                            progress = {
-                                if (progress.total > 0) progress.processed.toFloat() / progress.total else 0f
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-
-                    is ImportProgress.Success -> {
-                        Text(
-                            text =
-                                stringResource(
-                                    Res.string.import_result,
-                                    progress.result.playlistsCreated,
-                                    progress.result.songsImported,
-                                ),
-                            style = typo().bodyMedium,
-                        )
-                        if (progress.result.notFound > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(Res.string.import_result_not_found, progress.result.notFound),
-                                style = typo().bodySmall,
-                            )
-                        }
-                        if (progress.result.skippedEntries > 0) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(Res.string.import_result_skipped, progress.result.skippedEntries),
-                                style = typo().bodySmall,
-                            )
-                        }
-                    }
-
-                    is ImportProgress.Error -> {
-                        Text(
-                            text = progress.message,
-                            style = typo().bodyMedium,
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (finished) {
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.ok))
-                }
-            } else if (progress is ImportProgress.Matching) {
-                // Searching a long playlist takes minutes and writes nothing until it ends, so it is
-                // safe to stop. The writing that follows is not.
-                TextButton(onClick = onDismiss) {
-                    Text(text = stringResource(Res.string.cancel))
-                }
-            }
-        },
-    )
-}
-
-/**
  * Picks the AI model from the provider's own `GET /models` list, searchable since OpenRouter lists
  * hundreds. "Other…" types an ID by hand, and so does a provider with no list to give.
  */
@@ -4116,7 +3991,6 @@ private fun AppScaleSlider(
 }
 
 /** Makes the files the playlist import reads. The import texts name it too. */
-private const val IMPORT_TOOLS_URL = "https://alphamiro9.github.io/OpenPulse/tools/"
 
 /** How close to the middle the thumb has to come before it is pulled onto it. */
 private const val LIQUID_GLASS_SNAP = 0.04f

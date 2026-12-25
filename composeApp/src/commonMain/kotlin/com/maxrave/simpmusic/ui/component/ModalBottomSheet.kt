@@ -198,6 +198,7 @@ import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.icon.SyncDisabled
 import com.maxrave.simpmusic.ui.icon.ThumbDownOutline
 import com.maxrave.simpmusic.ui.icon.Tune
+import com.maxrave.simpmusic.ui.icon.TrendingUp
 import com.maxrave.simpmusic.ui.icon.Update
 import com.maxrave.simpmusic.ui.navigation.destination.list.AlbumDestination
 import com.maxrave.simpmusic.ui.navigation.destination.list.ArtistDestination
@@ -307,6 +308,7 @@ import simpmusic.composeapp.generated.resources.queue
 import simpmusic.composeapp.generated.resources.radio
 import simpmusic.composeapp.generated.resources.remove_download
 import simpmusic.composeapp.generated.resources.remove_from_cache
+import simpmusic.composeapp.generated.resources.op_charts_publish
 import simpmusic.composeapp.generated.resources.save
 import simpmusic.composeapp.generated.resources.save_to_local_playlist
 import simpmusic.composeapp.generated.resources.saved_to_local_playlist
@@ -3309,6 +3311,7 @@ fun LocalPlaylistBottomSheet(
     onAddToQueue: () -> Unit,
     onSync: () -> Unit,
     onUpdatePlaylist: () -> Unit,
+    onPublish: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -3468,6 +3471,10 @@ fun LocalPlaylistBottomSheet(
                         enable = (ytPlaylistId != null),
                     ) {
                         onUpdatePlaylist()
+                    }
+                    ActionButton(icon = SimpIcons.TrendingUp, text = Res.string.op_charts_publish) {
+                        onPublish()
+                        hideModalBottomSheet()
                     }
                     ActionButton(icon = SimpIcons.Delete, text = Res.string.delete_playlist) {
                         onDelete()

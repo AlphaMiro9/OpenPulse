@@ -228,6 +228,8 @@ compose.desktop {
             modules("jdk.unsupported")
             // On Linux the program file carries this name too, so no space there.
             val onLinux = System.getProperty("os.name").contains("Linux")
+            // Windows shows it in the list of installed apps.
+            vendor = "OpenPulse"
             packageName = if (!isDevBuild) "OpenPulse" else if (onLinux) "openpulse-dev" else "OpenPulse Dev"
             macOS {
                 if (isDevBuild) bundleID = "app.openpulse.dev"
@@ -689,20 +691,23 @@ tasks.withType<AbstractJPackageTask>().configureEach {
 }
 
 // jpackage's MSI never removes the version it updates (see scripts/fix-msi-upgrade.ps1): every
-// MSI is corrected right after it is built, so an update replaces the installed version.
+// MSI is corrected right after it is built, so an update replaces the installed version. It also
+// gets the choice between everyone and only the current user (see scripts/add-msi-scope.ps1).
 tasks.matching { it.name == "packageMsi" || it.name == "packageReleaseMsi" }.configureEach {
     doLast {
-        val script = rootDir.resolve("scripts/fix-msi-upgrade.ps1")
+        val scripts = listOf("fix-msi-upgrade.ps1", "add-msi-scope.ps1").map { rootDir.resolve("scripts/$it") }
         outputs.files.asFileTree
             .matching { include("**/*.msi") }
             .forEach { msi ->
-                val process =
-                    ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.absolutePath, msi.absolutePath)
-                        .redirectErrorStream(true)
-                        .start()
-                val output = process.inputStream.bufferedReader().readText().trim()
-                if (process.waitFor() != 0) error("MSI upgrade fix failed for ${msi.name}:\n$output")
-                logger.lifecycle(output)
+                scripts.forEach { script ->
+                    val process =
+                        ProcessBuilder("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.absolutePath, msi.absolutePath)
+                            .redirectErrorStream(true)
+                            .start()
+                    val output = process.inputStream.bufferedReader().readText().trim()
+                    if (process.waitFor() != 0) error("${script.name} failed for ${msi.name}:\n$output")
+                    logger.lifecycle(output)
+                }
             }
     }
 }

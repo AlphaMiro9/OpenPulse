@@ -1,4 +1,4 @@
-// Accounts. Nobody can sign up on their own: a new account needs an invitation from an admin. An
+// Accounts. Nobody can sign up on their own: a new account needs an invitation. An
 // account can have several ways to sign in, and none of them leaves anything readable in the
 // database: a password arrives already stretched by the browser and is salted and hashed again,
 // a passkey only has its public key here, and of Discord only the number of the account is kept.
@@ -9,7 +9,10 @@ const SESSION_AGE = 60 * DAY;
 const INVITE_AGE = 7 * DAY;
 const MAX_FAILS = 10;
 const LOCK = 5 * MINUTE;
-export const ROLES = ['partner', 'admin'];
+/** From least to most; whoever has a role may do what the ones before it may. */
+const ROLES = ['partner', 'admin', 'owner'];
+/** The roles people can be given. */
+const GIVEN = ['partner', 'admin'];
 
 const encoder = new TextEncoder();
 const EMPTY = { status: 204 };
@@ -20,10 +23,12 @@ export async function currentUser(request, db) {
   return db.prepare('SELECT u.id, u.name, u.role FROM session s JOIN user u ON u.id = s.user WHERE s.id = ? AND s.until > ?').bind(await digest(session), Date.now()).first();
 }
 
+export const hasRole = (user, role) => ROLES.indexOf(user.role) >= ROLES.indexOf(role);
+
 export async function signedIn(request, db, role) {
   const user = await currentUser(request, db);
   if (!user) throw new Problem('signed-out', 401);
-  if (role && user.role !== role) throw new Problem('forbidden', 403);
+  if (role && !hasRole(user, role)) throw new Problem('forbidden', 403);
   return user;
 }
 
@@ -260,7 +265,17 @@ export async function discordCallback(request, db) {
   }
 }
 
-// What an admin can do. There is always one left.
+// Managing accounts. Admins look after partners. The owner alone looks after admins too, and nobody
+// can demote, delete or lock out the owner: that role is never given here, only in the database.
+
+const manages = (user, account) => (user.role === 'owner' ? account.role !== 'owner' : user.role === 'admin' && account.role === 'partner');
+
+async function managed(user, db, id) {
+  const account = await db.prepare('SELECT id, role FROM user WHERE id = ?').bind(String(id)).first();
+  if (!account) throw new Problem('missing', 404);
+  if (!manages(user, account)) throw new Problem('forbidden', 403);
+  return account;
+}
 
 export async function accounts(request, db) {
   await signedIn(request, db, 'admin');
@@ -270,37 +285,37 @@ export async function accounts(request, db) {
 }
 
 export async function invite(request, db) {
-  await signedIn(request, db, 'admin');
-  const { role, user } = await body(request);
-  let who = null;
-  if (user) {
-    who = await db.prepare('SELECT id, role FROM user WHERE id = ?').bind(String(user)).first();
-    if (!who) throw new Problem('missing', 404);
-  } else if (!ROLES.includes(role)) throw new Problem('request');
+  const user = await signedIn(request, db, 'admin');
+  const wanted = await body(request);
+  const account = wanted.user ? await managed(user, db, wanted.user) : null;
+  if (!account && !GIVEN.includes(wanted.role)) throw new Problem('request');
+  if (!account && !manages(user, wanted)) throw new Problem('forbidden', 403);
   const code = random();
   await db.batch([
     db.prepare('DELETE FROM invite WHERE until < ?').bind(Date.now()),
-    db.prepare('INSERT INTO invite (id, role, user, until) VALUES (?, ?, ?, ?)').bind(await digest(code), who ? who.role : role, who && who.id, Date.now() + INVITE_AGE),
+    db.prepare('INSERT INTO invite (id, role, user, until) VALUES (?, ?, ?, ?)').bind(await digest(code), (account || wanted).role, account && account.id, Date.now() + INVITE_AGE),
   ]);
   return Response.json({ invite: code });
 }
 
-const OTHER_ADMIN = "EXISTS (SELECT 1 FROM user o WHERE o.role = 'admin' AND o.id <> user.id)";
-
 export async function setRole(request, db, id) {
-  await signedIn(request, db, 'admin');
+  const user = await signedIn(request, db, 'owner');
   const { role } = await body(request);
-  if (!ROLES.includes(role)) throw new Problem('request');
-  const done = await db.prepare(`UPDATE user SET role = ?1 WHERE id = ?2 AND (?1 = 'admin' OR ${OTHER_ADMIN}) RETURNING id`).bind(role, id).first();
-  if (!done) throw new Problem('last-admin', 409);
+  if (!GIVEN.includes(role)) throw new Problem('request');
+  await managed(user, db, id);
+  await db.batch([
+    db.prepare('UPDATE user SET role = ? WHERE id = ?').bind(role, id),
+    // A sign-in link made by an admin must not open an account that is out of their hands now.
+    db.prepare('DELETE FROM invite WHERE user = ?').bind(id),
+  ]);
   return new Response(null, EMPTY);
 }
 
-/** Deletes an account with everything it published: one's own, or as an admin any. */
+/** Deletes an account with everything it published: one's own, or one that is managed. */
 export async function removeAccount(request, db, id) {
   const user = await signedIn(request, db);
-  if (user.id !== id && user.role !== 'admin') throw new Problem('forbidden', 403);
-  const done = await db.prepare(`DELETE FROM user WHERE id = ?1 AND (role <> 'admin' OR ${OTHER_ADMIN}) RETURNING id`).bind(id).first();
-  if (!done) throw new Problem('last-admin', 409);
+  if (user.id !== id) await managed(user, db, id);
+  else if (user.role === 'owner') throw new Problem('owner', 409);
+  await db.prepare('DELETE FROM user WHERE id = ?').bind(id).run();
   return new Response(null, EMPTY);
 }

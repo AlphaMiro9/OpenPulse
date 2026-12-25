@@ -4,10 +4,13 @@ import { addPasskey, hasPasskeys, setPassword, signIn, useDiscord, usePasskey } 
 
 const $ = (id) => document.getElementById(id);
 const WAYS = { password: t('Passwort', 'password'), passkey: t('Gerät (Fingerabdruck, Gesicht oder PIN)', 'device (fingerprint, face or PIN)'), discord: 'Discord' };
-const ROLES = { admin: 'Admin', partner: 'Partner' };
+const ROLES = { owner: t('Inhaber', 'Owner'), admin: 'Admin', partner: 'Partner' };
 const fragment = new URLSearchParams(location.hash.slice(1));
 let invite = fragment.get('invite');
 let user = null;
+// The server decides, this only hides what it would refuse.
+const isAdmin = () => user?.role === 'owner' || user?.role === 'admin';
+const manages = (account) => (user.role === 'owner' ? account.role !== 'owner' : account.role === 'partner');
 
 /** Runs what a button does: one at a time, and whatever goes wrong is shown. */
 async function run(button, action) {
@@ -62,14 +65,14 @@ async function fill() {
   const { lists } = await api('GET', 'lists/mine');
   $('mine').replaceChildren(...lists.map((list) => entry(list, '', small(t('Bearbeiten', 'Edit'), () => change(list)), small(t('Löschen', 'Delete'), () => remove(list)))));
   if (!lists.length) $('mine').append(element('li', { class: 'soft' }, t('Noch keine. Du kannst sie hier zusammenstellen oder in OpenPulse eine Playlist veröffentlichen.', 'None yet. Put them together here, or publish a playlist in OpenPulse.')));
-  if (user.role !== 'admin') return;
+  if (!isAdmin()) return;
 
   const [{ accounts }, all] = await Promise.all([api('GET', 'accounts'), api('GET', 'lists')]);
   $('accounts').replaceChildren(...accounts.map((account) => element('li', {}, element('div', { class: 'entry' },
     element('span', { class: 'name' }, account.name),
     element('span', { class: 'soft' }, `${ROLES[account.role]} · ${account.lists} Charts`),
-    ...(account.id === user.id ? [element('span', { class: 'soft' }, t('das bist du', 'this is you'))] : [
-      small(account.role === 'admin' ? t('Zu Partner machen', 'Make partner') : t('Zu Admin machen', 'Make admin'), () => setRole(account)),
+    ...(account.id === user.id ? [element('span', { class: 'soft' }, t('das bist du', 'this is you'))] : !manages(account) ? [] : [
+      ...(user.role === 'owner' ? [small(account.role === 'admin' ? t('Zu Partner machen', 'Make partner') : t('Zu Admin machen', 'Make admin'), () => setRole(account))] : []),
       small(t('Neuer Anmeldelink', 'New sign-in link'), () => showInvite({ user: account.id }, t(`Mit diesem Link richtet ${account.name} die Anmeldung neu ein. Er gilt einmal und sieben Tage.`, `With this link ${account.name} sets up signing in again. It works once, for seven days.`))),
       small(t('Löschen', 'Delete'), () => removeAccount(account)),
     ])))));
@@ -79,7 +82,7 @@ async function fill() {
 
 async function setRole(account) {
   const role = account.role === 'admin' ? 'partner' : 'admin';
-  if (role === 'admin' && !await ask(t(`${account.name} zum Admin machen? Admins können alle Charts und Konten ändern und löschen.`, `Make ${account.name} an admin? Admins can change and delete all charts and accounts.`), t('Zum Admin machen', 'Make admin'))) return;
+  if (role === 'admin' && !await ask(t(`${account.name} zum Admin machen? Admins können Partner einladen und löschen und alle Charts ändern. Dein Konto können sie nicht antasten.`, `Make ${account.name} an admin? Admins can invite and delete partners and change all charts. They cannot touch your account.`), t('Zum Admin machen', 'Make admin'))) return;
   await api('PUT', `accounts/${account.id}`, { role });
   await fill();
 }
@@ -103,7 +106,8 @@ async function show() {
   user = (await api('GET', 'me')).user;
   $('signin').hidden = !!user;
   $('inside').hidden = !user;
-  $('admin').hidden = !user || user.role !== 'admin';
+  $('admin').hidden = !isAdmin();
+  $('inviteadmin').hidden = user?.role !== 'owner';
   $('invitation').hidden = $('newpassword').hidden = true;
   if (!user) {
     $('heading').textContent = t('Anmelden', 'Sign in');
@@ -111,7 +115,7 @@ async function show() {
     return;
   }
   $('heading').textContent = t(`Hallo ${user.name}`, `Hello ${user.name}`);
-  $('lead').textContent = user.role === 'admin' ? t('Du bist Admin.', 'You are an admin.') : t('Du bist Partner von OpenPulse.', 'You are a partner of OpenPulse.');
+  $('lead').textContent = isAdmin() ? t(`Du bist ${ROLES[user.role]}.`, `Your role: ${ROLES[user.role]}.`) : t('Du bist Partner von OpenPulse.', 'You are a partner of OpenPulse.');
   $('who').value = user.name;
   $('logins').textContent = t(`Du kannst dich so anmelden: ${user.logins.map((way) => WAYS[way]).join(', ')}.`, `You can sign in with: ${user.logins.map((way) => WAYS[way]).join(', ')}.`);
   $('addpassword').textContent = user.logins.includes('password') ? t('Passwort ändern', 'Change password') : t('Passwort festlegen', 'Set a password');
@@ -127,7 +131,7 @@ async function showInvited() {
   $('heading').textContent = name ? t('Anmeldung neu einrichten', 'Set up signing in again') : t('Willkommen bei OpenPulse', 'Welcome to OpenPulse');
   $('lead').textContent = name
     ? t(`Wähle, wie du dich künftig als ${name} anmelden willst.`, `Choose how you want to sign in as ${name} from now on.`)
-    : t(`Du bist als ${ROLES[role]} eingeladen. Wähle einen Namen und wie du dich anmelden willst. Der Name steht öffentlich bei deinen Charts.`, `You are invited as ${role}. Choose a name and how you want to sign in. The name is shown publicly with your charts.`);
+    : t(`Du bist als ${ROLES[role]} eingeladen. Wähle einen Namen und wie du dich anmelden willst. Der Name steht öffentlich bei deinen Charts.`, `You are invited as ${ROLES[role]}. Choose a name and how you want to sign in. The name is shown publicly with your charts.`);
   if (name) $('name').value = name;
   $('name').readOnly = !!name;
   $('secret').autocomplete = 'new-password';
@@ -175,7 +179,7 @@ on('discord', async () => {
 });
 on('new', async () => edit({}, published));
 on('invite', () => showInvite({ role: 'partner' }, t('Schick diesen Link deinem Partner. Er gilt einmal und sieben Tage.', 'Send this link to your partner. It works once, for seven days.')));
-on('inviteadmin', () => showInvite({ role: 'admin' }, t('Wer diesen Link öffnet, wird Admin und kann alles ändern. Er gilt einmal und sieben Tage.', 'Whoever opens this link becomes an admin and can change everything. It works once, for seven days.')));
+on('inviteadmin', () => showInvite({ role: 'admin' }, t('Wer diesen Link öffnet, wird Admin: Er kann Partner einladen und löschen und alle Charts ändern. Der Link gilt einmal und sieben Tage.', 'Whoever opens this link becomes an admin: they can invite and delete partners and change all charts. It works once, for seven days.')));
 on('copy', async () => {
   await navigator.clipboard.writeText($('invitelink').value);
   $('copy').textContent = t('Kopiert', 'Copied');

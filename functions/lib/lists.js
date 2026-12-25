@@ -1,5 +1,5 @@
 // The charts people publish: a playlist with a name, readable by everyone.
-import { signedIn } from './accounts.js';
+import { hasRole, signedIn } from './accounts.js';
 import { body, line, MINUTE, newId, Problem, random } from './tools.js';
 
 const MAX_SONGS = 500;
@@ -81,7 +81,7 @@ async function editable(request, db, id) {
   const user = await signedIn(request, db);
   const list = await db.prepare('SELECT user FROM list WHERE id = ?').bind(id).first();
   if (!list) throw new Problem('missing', 404);
-  if (list.user !== user.id && user.role !== 'admin') throw new Problem('forbidden', 403);
+  if (list.user !== user.id && !hasRole(user, 'admin')) throw new Problem('forbidden', 403);
 }
 
 export async function change(request, db, id) {

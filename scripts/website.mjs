@@ -59,7 +59,7 @@ function serve() {
       outgoing.writeHead(404);
       return outgoing.end(error.message);
     }
-  }).listen(8123, 'localhost', () => console.log(`http://localhost:8123/account/#invite=${invitation('admin')}`));
+  }).listen(8123, 'localhost', () => console.log(`http://localhost:8123/account/#invite=${invitation('owner')}`));
 }
 
 async function test() {
@@ -91,14 +91,14 @@ async function test() {
   equal((await admin('GET', 'me')).body, { user: null });
   equal((await admin('POST', 'password/set', { name: 'Chef', key: key('a') })).error, 'signed-out');
   equal((await admin('POST', 'password/set', { name: 'Chef', key: key('a'), invite: 'x' })).error, 'invite');
-  const first = invitation('admin');
-  equal((await admin('POST', 'invite/read', { invite: first })).body, { role: 'admin', name: null });
+  const first = invitation('owner');
+  equal((await admin('POST', 'invite/read', { invite: first })).body, { role: 'owner', name: null });
   equal((await admin('POST', 'password/set', { name: 'x', key: key('a'), invite: first })).error, 'name');
   equal((await admin('POST', 'password/set', { name: 'Chef', key: 'kurz', invite: first })).error, 'request');
   equal((await admin('POST', 'password/set', { name: ' Chef ', key: key('a'), invite: first })).status, 204);
   equal((await admin('POST', 'password/set', { name: 'Zwei', key: key('a'), invite: first })).error, 'invite');
   const boss = (await admin('GET', 'me')).body.user;
-  equal([boss.name, boss.role, boss.logins], ['Chef', 'admin', ['password']]);
+  equal([boss.name, boss.role, boss.logins], ['Chef', 'owner', ['password']]);
 
   // Nothing readable in the database.
   const stored = JSON.stringify(['login', 'session', 'invite'].map((table) => sqlite.prepare(`SELECT * FROM ${table}`).all()));
@@ -116,7 +116,7 @@ async function test() {
     equal((await partner(method, path, data)).error, 'forbidden', `${method} ${path}`);
     equal((await browser()(method, path, data)).error, 'signed-out', `${method} ${path}`);
   }
-  equal((await admin('POST', 'invites', { role: 'king' })).error, 'request');
+  for (const role of ['king', 'owner']) equal((await admin('POST', 'invites', { role })).error, 'request');
 
   // Other websites cannot act for somebody who is signed in.
   const foreign = browser('https://evil.test');
@@ -231,12 +231,21 @@ async function test() {
   sqlite.exec('UPDATE draft SET until = 1');
   equal((await partner('GET', `drafts/${draft}`)).error, 'missing');
 
-  // An admin decides about accounts, but one admin always stays.
-  equal((await admin('PUT', `accounts/${boss.id}`, { role: 'partner' })).error, 'last-admin');
-  equal((await admin('DELETE', `accounts/${boss.id}`)).error, 'last-admin');
+  // The owner stays, whoever tries. Admins look after partners, but not after each other.
+  equal((await admin('PUT', `accounts/${boss.id}`, { role: 'partner' })).error, 'forbidden');
+  equal((await admin('DELETE', `accounts/${boss.id}`)).error, 'owner');
+  equal((await admin('PUT', `accounts/${other.id}`, { role: 'owner' })).error, 'request');
+  const old = await invite({ user: other.id });
   equal((await admin('PUT', `accounts/${other.id}`, { role: 'admin' })).status, 204);
-  equal((await admin('GET', 'accounts')).body.accounts.map((account) => [account.name, account.role, account.lists]), [['Chef', 'admin', 0], ['Zoë', 'partner', 49], ['Gerät 7', 'partner', 0], ['Gerät 257', 'partner', 0], ['Chef 2', 'admin', 0]]);
-  equal((await admin('DELETE', `accounts/${zoe.id}`)).status, 204);
+  equal((await admin('GET', 'accounts')).body.accounts.map((account) => [account.name, account.role, account.lists]), [['Chef', 'owner', 0], ['Zoë', 'partner', 49], ['Gerät 7', 'partner', 0], ['Gerät 257', 'partner', 0], ['Chef 2', 'admin', 0]]);
+  equal((await browser()('POST', 'invite/read', { invite: old })).error, 'invite');
+  equal((await chat('GET', 'accounts')).status, 200);
+  equal((await chat('POST', 'invites', { role: 'partner' })).status, 200);
+  equal((await chat('POST', 'invites', { user: zoe.id })).status, 200);
+  for (const [method, path, data] of [['POST', 'invites', { role: 'admin' }], ['POST', 'invites', { user: boss.id }], ['PUT', `accounts/${zoe.id}`, { role: 'admin' }], ['PUT', `accounts/${boss.id}`, { role: 'partner' }], ['DELETE', `accounts/${boss.id}`]]) {
+    equal((await chat(method, path, data)).error, 'forbidden', `admin: ${method} ${path}`);
+  }
+  equal((await chat('DELETE', `accounts/${zoe.id}`)).status, 204);
   equal((await partner('GET', 'me')).body.user, null, 'signed out with the account');
   equal((await browser()('GET', 'lists')).body.lists, []);
   equal((await chat('DELETE', `accounts/${other.id}`)).status, 204);

@@ -20,6 +20,7 @@ const PROBLEMS = {
   passkey: t('Das hat mit diesem Gerät nicht geklappt. Versuch es noch einmal.', 'That did not work with this device. Try again.'),
   'passkey-unknown': t('Dieser Passkey gehört zu keinem Konto mehr.', 'This passkey no longer belongs to an account.'),
   discord: t('Die Anmeldung bei Discord hat nicht geklappt. Versuch es noch einmal.', 'Signing in with Discord did not work. Try again.'),
+  blocked: t('Dieses Konto ist gesperrt.', 'This account is blocked.'),
   owner: t('Das Konto des Inhabers lässt sich nicht löschen.', 'The account of the owner cannot be deleted.'),
   title: t('Gib deinen Charts einen Namen.', 'Give your charts a name.'),
   'no-songs': t('Füge mindestens einen Song hinzu.', 'Add at least one song.'),

@@ -2,6 +2,7 @@
 // account can have several ways to sign in, and none of them leaves anything readable in the
 // database: a password arrives already stretched by the browser and is salted and hashed again,
 // a passkey only has its public key here, and of Discord only the number of the account is kept.
+import { latest, note } from './log.js';
 import { body, cookie, DAY, digest, fromBase64, line, MINUTE, newId, Problem, random, same, setCookie, toBase64 } from './tools.js';
 
 const SESSION = '__Host-session';
@@ -20,7 +21,7 @@ const EMPTY = { status: 204 };
 export async function currentUser(request, db) {
   const session = cookie(request, SESSION);
   if (!session) return null;
-  return db.prepare('SELECT u.id, u.name, u.role FROM session s JOIN user u ON u.id = s.user WHERE s.id = ? AND s.until > ?').bind(await digest(session), Date.now()).first();
+  return db.prepare('SELECT u.id, u.name, u.role FROM session s JOIN user u ON u.id = s.user WHERE s.id = ? AND s.until > ? AND u.blocked = 0').bind(await digest(session), Date.now()).first();
 }
 
 export const hasRole = (user, role) => ROLES.indexOf(user.role) >= ROLES.indexOf(role);
@@ -33,6 +34,8 @@ export async function signedIn(request, db, role) {
 }
 
 async function startSession(db, user) {
+  const account = await db.prepare('SELECT blocked FROM user WHERE id = ?').bind(user).first();
+  if (!account || account.blocked) throw new Problem('blocked', 403);
   const session = random();
   await db.batch([
     db.prepare('DELETE FROM session WHERE until < ?').bind(Date.now()),
@@ -93,6 +96,7 @@ async function owner(request, db, code, name, findName = false) {
   if (invite.user) return invite.user;
   const id = newId();
   await db.prepare('INSERT INTO user (id, name, handle, role, created) VALUES (?, ?, ?, ?, ?)').bind(id, name, name.toLowerCase(), invite.role, Date.now()).run();
+  await note(db, name, 'joined', invite.role);
   return id;
 }
 
@@ -253,9 +257,9 @@ export async function discordCallback(request, db) {
 
   const id = `discord:${person.id}`;
   const known = await db.prepare('SELECT user FROM login WHERE id = ?').bind(id).first();
-  if (known) return back('', await startSession(db, known.user));
-  if (!invite && !await currentUser(request, db)) return back('no-account');
   try {
+    if (known) return back('', await startSession(db, known.user));
+    if (!invite && !await currentUser(request, db)) return back('no-account');
     const user = await owner(request, db, invite, line(person.global_name || person.username, 30).padEnd(2, '_'), true);
     await db.prepare("INSERT INTO login (id, user, kind) VALUES (?, ?, 'discord')").bind(id, user).run();
     return back('', await startSession(db, user));
@@ -271,7 +275,7 @@ export async function discordCallback(request, db) {
 const manages = (user, account) => (user.role === 'owner' ? account.role !== 'owner' : user.role === 'admin' && account.role === 'partner');
 
 async function managed(user, db, id) {
-  const account = await db.prepare('SELECT id, role FROM user WHERE id = ?').bind(String(id)).first();
+  const account = await db.prepare('SELECT id, name, role FROM user WHERE id = ?').bind(String(id)).first();
   if (!account) throw new Problem('missing', 404);
   if (!manages(user, account)) throw new Problem('forbidden', 403);
   return account;
@@ -279,7 +283,7 @@ async function managed(user, db, id) {
 
 export async function accounts(request, db) {
   await signedIn(request, db, 'admin');
-  const { results } = await db.prepare(`SELECT u.id, u.name, u.role, u.created, (SELECT count(*) FROM list l WHERE l.user = u.id) AS lists,
+  const { results } = await db.prepare(`SELECT u.id, u.name, u.role, u.created, u.blocked, (SELECT count(*) FROM list l WHERE l.user = u.id) AS lists,
     (SELECT group_concat(DISTINCT kind) FROM login WHERE user = u.id) AS logins FROM user u ORDER BY u.created`).all();
   return Response.json({ accounts: results });
 }
@@ -293,29 +297,69 @@ export async function invite(request, db) {
   const code = random();
   await db.batch([
     db.prepare('DELETE FROM invite WHERE until < ?').bind(Date.now()),
-    db.prepare('INSERT INTO invite (id, role, user, until) VALUES (?, ?, ?, ?)').bind(await digest(code), (account || wanted).role, account && account.id, Date.now() + INVITE_AGE),
+    db.prepare('INSERT INTO invite (id, role, user, until, maker) VALUES (?, ?, ?, ?, ?)').bind(await digest(code), (account || wanted).role, account && account.id, Date.now() + INVITE_AGE, user.name),
   ]);
+  await note(db, user.name, account ? 'reset' : 'invited', account ? account.name : wanted.role);
   return Response.json({ invite: code });
+}
+
+// Only for the owner.
+
+/** The invitations nobody has used yet. The id is a hash: it takes one back, but opens nothing. */
+export async function invites(request, db) {
+  await signedIn(request, db, 'owner');
+  const { results } = await db.prepare('SELECT i.id, i.role, i.until, i.maker, u.name FROM invite i LEFT JOIN user u ON u.id = i.user WHERE i.until > ? ORDER BY i.until DESC').bind(Date.now()).all();
+  return Response.json({ invites: results });
+}
+
+export async function revoke(request, db, id) {
+  const user = await signedIn(request, db, 'owner');
+  const gone = await db.prepare('DELETE FROM invite WHERE id = ? RETURNING role').bind(id).first();
+  if (!gone) throw new Problem('missing', 404);
+  await note(db, user.name, 'revoked', gone.role);
+  return new Response(null, EMPTY);
+}
+
+/** A blocked account cannot sign in and its charts are hidden. Nothing is deleted. */
+export async function block(request, db, id) {
+  const user = await signedIn(request, db, 'owner');
+  const { blocked } = await body(request);
+  if (typeof blocked !== 'boolean') throw new Problem('request');
+  const account = await managed(user, db, id);
+  await db.batch([
+    db.prepare('UPDATE user SET blocked = ? WHERE id = ?').bind(blocked ? 1 : 0, id),
+    db.prepare('DELETE FROM session WHERE user = ?').bind(id),
+    db.prepare('DELETE FROM invite WHERE user = ?').bind(id),
+  ]);
+  await note(db, user.name, blocked ? 'blocked' : 'unblocked', account.name);
+  return new Response(null, EMPTY);
+}
+
+export async function log(request, db) {
+  await signedIn(request, db, 'owner');
+  return Response.json({ log: await latest(db) });
 }
 
 export async function setRole(request, db, id) {
   const user = await signedIn(request, db, 'owner');
   const { role } = await body(request);
   if (!GIVEN.includes(role)) throw new Problem('request');
-  await managed(user, db, id);
+  const account = await managed(user, db, id);
   await db.batch([
     db.prepare('UPDATE user SET role = ? WHERE id = ?').bind(role, id),
     // A sign-in link made by an admin must not open an account that is out of their hands now.
     db.prepare('DELETE FROM invite WHERE user = ?').bind(id),
   ]);
+  await note(db, user.name, role === 'admin' ? 'promoted' : 'demoted', account.name);
   return new Response(null, EMPTY);
 }
 
 /** Deletes an account with everything it published: one's own, or one that is managed. */
 export async function removeAccount(request, db, id) {
   const user = await signedIn(request, db);
-  if (user.id !== id) await managed(user, db, id);
-  else if (user.role === 'owner') throw new Problem('owner', 409);
+  const account = user.id === id ? user : await managed(user, db, id);
+  if (account.role === 'owner') throw new Problem('owner', 409);
   await db.prepare('DELETE FROM user WHERE id = ?').bind(id).run();
+  await note(db, user.name, 'removed', account.name);
   return new Response(null, EMPTY);
 }

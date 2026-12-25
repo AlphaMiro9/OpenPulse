@@ -231,6 +231,36 @@ async function test() {
   sqlite.exec('UPDATE draft SET until = 1');
   equal((await partner('GET', `drafts/${draft}`)).error, 'missing');
 
+  // Only for the owner: blocking, pinning, invitations and the history.
+  const waiting = await invite({ role: 'partner' });
+  const open = (await admin('GET', 'invites')).body.invites.find((entry) => entry.id === hash(waiting));
+  equal([open.role, open.maker, open.name], ['partner', 'Chef', null]);
+  equal((await admin('DELETE', `invites/${open.id}`)).status, 204);
+  equal((await admin('DELETE', `invites/${open.id}`)).error, 'missing');
+  equal((await browser()('POST', 'invite/read', { invite: waiting })).error, 'invite');
+  const { id: oldest, title: oldestTitle } = (await browser()('GET', 'lists')).body.lists.at(-1);
+  equal((await admin('PUT', `lists/${oldest}/pinned`, { pinned: true })).status, 204);
+  equal((await browser()('GET', 'lists')).body.lists[0].id, oldest);
+  equal((await admin('PUT', `lists/${oldest}/pinned`, { pinned: 'ja' })).error, 'request');
+  equal((await admin('PUT', `accounts/${boss.id}/blocked`, { blocked: true })).error, 'forbidden');
+  equal((await admin('PUT', `accounts/${zoe.id}/blocked`, { blocked: true })).status, 204);
+  equal((await partner('GET', 'me')).body.user, null);
+  equal((await partner('POST', 'password/sign-in', { name: 'Zoë', key: key('c') })).error, 'blocked');
+  equal((await browser()('GET', 'lists')).body.lists, []);
+  equal((await browser()('GET', `lists/${oldest}`)).error, 'missing');
+  equal((await browser()('GET', `lists/${oldest}/file`)).error, 'missing');
+  equal((await admin('PUT', `accounts/${zoe.id}/blocked`, { blocked: false })).status, 204);
+  equal((await partner('POST', 'password/sign-in', { name: 'Zoë', key: key('c') })).status, 204);
+  equal((await browser()('GET', 'lists')).body.lists.length, 49);
+  const { log } = (await admin('GET', 'log')).body;
+  equal(log.slice(0, 4).map((entry) => [entry.who, entry.what, entry.about]), [['Chef', 'unblocked', 'Zoë'], ['Chef', 'blocked', 'Zoë'], ['Chef', 'pinned', oldestTitle], ['Chef', 'revoked', 'partner']]);
+  equal(JSON.stringify(log).includes(waiting), false);
+  const owners = [['GET', 'invites'], ['DELETE', `invites/${open.id}`], ['GET', 'log'], ['PUT', `lists/${oldest}/pinned`, { pinned: false }], ['PUT', `accounts/${zoe.id}/blocked`, { blocked: true }]];
+  for (const [method, path, data] of owners) {
+    equal((await partner(method, path, data)).error, 'forbidden', `partner: ${method} ${path}`);
+    equal((await browser()(method, path, data)).error, 'signed-out', `${method} ${path}`);
+  }
+
   // The owner stays, whoever tries. Admins look after partners, but not after each other.
   equal((await admin('PUT', `accounts/${boss.id}`, { role: 'partner' })).error, 'forbidden');
   equal((await admin('DELETE', `accounts/${boss.id}`)).error, 'owner');
@@ -242,7 +272,7 @@ async function test() {
   equal((await chat('GET', 'accounts')).status, 200);
   equal((await chat('POST', 'invites', { role: 'partner' })).status, 200);
   equal((await chat('POST', 'invites', { user: zoe.id })).status, 200);
-  for (const [method, path, data] of [['POST', 'invites', { role: 'admin' }], ['POST', 'invites', { user: boss.id }], ['PUT', `accounts/${zoe.id}`, { role: 'admin' }], ['PUT', `accounts/${boss.id}`, { role: 'partner' }], ['DELETE', `accounts/${boss.id}`]]) {
+  for (const [method, path, data] of [...owners, ['POST', 'invites', { role: 'admin' }], ['POST', 'invites', { user: boss.id }], ['PUT', `accounts/${zoe.id}`, { role: 'admin' }], ['PUT', `accounts/${boss.id}`, { role: 'partner' }], ['DELETE', `accounts/${boss.id}`]]) {
     equal((await chat(method, path, data)).error, 'forbidden', `admin: ${method} ${path}`);
   }
   equal((await chat('DELETE', `accounts/${zoe.id}`)).status, 204);

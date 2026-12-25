@@ -48,6 +48,7 @@
       <div class="tabs" role="tablist" aria-label="Konto">
         <button type="button" role="tab" id="tab-charts" aria-controls="charts" data-en="My charts">Meine Charts</button>
         <button type="button" role="tab" id="tab-admin" aria-controls="admin" data-en="Management">Verwaltung</button>
+        <button type="button" role="tab" id="tab-overview" aria-controls="overview" data-en="Overview">Übersicht</button>
         <button type="button" role="tab" id="tab-access" aria-controls="access" data-en="Signing in">Anmeldung</button>
       </div>
 
@@ -102,6 +103,14 @@
         <ul class="pick" id="everything"></ul>
       </section>
 
+      <section class="card" id="overview" role="tabpanel" aria-labelledby="tab-overview" hidden>
+        <dl class="numbers" id="numbers"></dl>
+        <h3 data-en="Open invitations">Offene Einladungen</h3>
+        <ul class="pick" id="invites"></ul>
+        <h3 data-en="History">Verlauf</h3>
+        <ul class="pick" id="log"></ul>
+      </section>
+
       <section class="card" id="access" role="tabpanel" aria-labelledby="tab-access" hidden>
         <p class="soft" id="logins"></p>
         <div class="row">
@@ -134,7 +143,7 @@
     </dialog>
   </main>
   <footer>
-    <p data-en="We keep your name, your charts and what is needed to sign you in: never your password itself, and of Discord only the number of your account. One cookie keeps you signed in. No ads, no tracking.">Wir speichern deinen Namen, deine Charts und was zum Anmelden nötig ist: nie dein Passwort selbst, und von Discord nur die Nummer deines Kontos. Ein Cookie hält dich angemeldet. Keine Werbung, kein Tracking.</p>
+    <p data-en="We keep your name, your charts and what is needed to sign you in: never your password itself, and of Discord only the number of your account. For 180 days the owner can see who published, changed or invited what. One cookie keeps you signed in. No ads, no tracking.">Wir speichern deinen Namen, deine Charts und was zum Anmelden nötig ist: nie dein Passwort selbst, und von Discord nur die Nummer deines Kontos. 180 Tage lang sieht der Inhaber, wer was veröffentlicht, geändert oder wen eingeladen hat. Ein Cookie hält dich angemeldet. Keine Werbung, kein Tracking.</p>
   </footer>
 </div>
 <script type="module" src="account.js"></script>

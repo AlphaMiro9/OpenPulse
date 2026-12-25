@@ -47,6 +47,10 @@ label.btn:focus-within { outline: 2px solid #a893ff; outline-offset: 3px; }
 .tabs button { flex: 1 0 auto; white-space: nowrap; min-height: 44px; padding: 0 8px; border: 0; border-radius: 15px; background: none; color: var(--soft); font: inherit; cursor: pointer; }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected=true] { background: rgba(255,255,255,.14); color: var(--text); font-weight: 600; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 0; }
+.numbers div { padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.06); }
+.numbers dt { color: var(--soft); font-size: .9rem; }
+.numbers dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
 .or { margin: 16px 0; color: var(--soft); }
 .end { margin-top: 26px; }
 .actions { margin-bottom: 20px; }
@@ -57,6 +61,7 @@ h3 { font-size: 1rem; margin: 24px 0 0; }
 .small:disabled { opacity: .35; cursor: default; }
 .entry, .edit li { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; min-height: 48px; padding: 8px 6px; border-top: 1px solid rgba(255,255,255,.08); }
 .entry a { color: inherit; }
+.entry .event { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .entry .name { flex: 1 1 180px; }
 .edit { list-style: none; counter-reset: place; margin: 14px 0; padding: 0; max-height: 60vh; overflow-y: auto; }
 .edit li { flex-wrap: nowrap; counter-increment: place; }

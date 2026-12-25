@@ -1,5 +1,6 @@
 // The charts people publish: a playlist with a name, readable by everyone.
 import { hasRole, signedIn } from './accounts.js';
+import { note } from './log.js';
 import { body, line, MINUTE, newId, Problem, random } from './tools.js';
 
 const MAX_SONGS = 500;
@@ -26,12 +27,12 @@ function clean(data) {
 }
 
 export async function all(db) {
-  const { results } = await db.prepare('SELECT l.id, l.title, l.about, l.cover, l.count, l.changed, u.name AS author FROM list l JOIN user u ON u.id = l.user ORDER BY l.changed DESC LIMIT 200').all();
+  const { results } = await db.prepare('SELECT l.id, l.title, l.about, l.cover, l.count, l.changed, l.pinned, u.name AS author FROM list l JOIN user u ON u.id = l.user WHERE u.blocked = 0 ORDER BY l.pinned DESC, l.changed DESC LIMIT 200').all();
   return Response.json({ lists: results }, { headers: { 'Cache-Control': 'max-age=60' } });
 }
 
 async function find(db, id) {
-  const list = await db.prepare('SELECT l.*, u.name AS author FROM list l JOIN user u ON u.id = l.user WHERE l.id = ?').bind(id).first();
+  const list = await db.prepare('SELECT l.*, u.name AS author FROM list l JOIN user u ON u.id = l.user WHERE l.id = ? AND u.blocked = 0').bind(id).first();
   if (!list) throw new Problem('missing', 404);
   return { ...list, songs: JSON.parse(list.songs) };
 }
@@ -74,27 +75,42 @@ export async function publish(request, db) {
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT count(*) FROM list WHERE user = ?2) < ?9 RETURNING id`)
     .bind(id, user.id, list.title, list.about, list.cover, JSON.stringify(list.songs), list.songs.length, Date.now(), MAX_LISTS).first();
   if (!done) throw new Problem('many-lists', 409);
+  await note(db, user.name, 'published', list.title);
   return Response.json({ id }, { status: 201 });
 }
 
 async function editable(request, db, id) {
   const user = await signedIn(request, db);
-  const list = await db.prepare('SELECT user FROM list WHERE id = ?').bind(id).first();
+  const list = await db.prepare('SELECT user, title FROM list WHERE id = ?').bind(id).first();
   if (!list) throw new Problem('missing', 404);
   if (list.user !== user.id && !hasRole(user, 'admin')) throw new Problem('forbidden', 403);
+  return { user, title: list.title };
 }
 
 export async function change(request, db, id) {
-  await editable(request, db, id);
+  const { user } = await editable(request, db, id);
   const list = clean(await body(request));
   await db.prepare('UPDATE list SET title = ?, about = ?, cover = ?, songs = ?, count = ?, changed = ? WHERE id = ?')
     .bind(list.title, list.about, list.cover, JSON.stringify(list.songs), list.songs.length, Date.now(), id).run();
+  await note(db, user.name, 'changed', list.title);
   return Response.json({ id });
 }
 
+/** The owner puts charts first on the charts page. */
+export async function pin(request, db, id) {
+  const user = await signedIn(request, db, 'owner');
+  const { pinned } = await body(request);
+  if (typeof pinned !== 'boolean') throw new Problem('request');
+  const list = await db.prepare('UPDATE list SET pinned = ? WHERE id = ? RETURNING title').bind(pinned ? 1 : 0, id).first();
+  if (!list) throw new Problem('missing', 404);
+  await note(db, user.name, pinned ? 'pinned' : 'unpinned', list.title);
+  return new Response(null, { status: 204 });
+}
+
 export async function remove(request, db, id) {
-  await editable(request, db, id);
+  const { user, title } = await editable(request, db, id);
   await db.prepare('DELETE FROM list WHERE id = ?').bind(id).run();
+  await note(db, user.name, 'deleted', title);
   return new Response(null, { status: 204 });
 }
 

@@ -5,6 +5,24 @@ import { addPasskey, hasPasskeys, setPassword, signIn, useDiscord, usePasskey } 
 const $ = (id) => document.getElementById(id);
 const WAYS = { password: t('Passwort', 'password'), passkey: t('Gerät (Fingerabdruck, Gesicht oder PIN)', 'device (fingerprint, face or PIN)'), discord: 'Discord' };
 const ROLES = { owner: t('Inhaber', 'Owner'), admin: 'Admin', partner: 'Partner' };
+/** What stands in the history, see functions/lib/log.js. */
+const ACTIONS = {
+  joined: (about) => t(`ist neu dabei als ${ROLES[about]}`, `joined as ${ROLES[about]}`),
+  invited: (about) => t(`hat einen Einladungslink für ${ROLES[about]} gemacht`, `made an invitation for: ${ROLES[about]}`),
+  reset: (about) => t(`hat ${about} einen neuen Anmeldelink gemacht`, `made a new sign-in link for ${about}`),
+  revoked: (about) => t(`hat eine Einladung für ${ROLES[about]} zurückgezogen`, `withdrew an invitation for: ${ROLES[about]}`),
+  blocked: (about) => t(`hat ${about} gesperrt`, `blocked ${about}`),
+  unblocked: (about) => t(`hat ${about} entsperrt`, `unblocked ${about}`),
+  promoted: (about) => t(`hat ${about} zum Admin gemacht`, `made ${about} an admin`),
+  demoted: (about) => t(`hat ${about} zum Partner gemacht`, `made ${about} a partner`),
+  removed: (about) => t(`hat das Konto ${about} gelöscht`, `deleted the account ${about}`),
+  published: (about) => t(`hat „${about}“ veröffentlicht`, `published “${about}”`),
+  changed: (about) => t(`hat „${about}“ geändert`, `changed “${about}”`),
+  deleted: (about) => t(`hat „${about}“ gelöscht`, `deleted “${about}”`),
+  pinned: (about) => t(`hat „${about}“ angeheftet`, `pinned “${about}”`),
+  unpinned: (about) => t(`hat „${about}“ gelöst`, `unpinned “${about}”`),
+};
+const when = new Intl.DateTimeFormat(t('de-CH', 'en'), { dateStyle: 'medium', timeStyle: 'short' });
 const fragment = new URLSearchParams(location.hash.slice(1));
 let invite = fragment.get('invite');
 let user = null;
@@ -31,7 +49,7 @@ async function run(button, action) {
 const on = (id, action) => $(id).addEventListener('click', () => run($(id), action));
 
 // Tabs. Arrow keys move between them, as in every other row of tabs.
-const TABS = ['charts', 'admin', 'access'];
+const TABS = ['charts', 'admin', 'overview', 'access'];
 function open(name) {
   if (!TABS.includes(name) || $(`tab-${name}`).hidden) name = 'charts';
   for (const tab of TABS) {
@@ -107,18 +125,58 @@ async function fill() {
   $('mine').replaceChildren(...lists.map((list) => entry(list, '', small(t('Bearbeiten', 'Edit'), () => change(list)), small(t('Löschen', 'Delete'), () => remove(list)))));
   if (!lists.length) $('mine').append(element('li', { class: 'soft' }, t('Noch keine. Du kannst sie hier zusammenstellen oder in OpenPulse eine Playlist veröffentlichen.', 'None yet. Put them together here, or publish a playlist in OpenPulse.')));
   if (!isAdmin()) return;
+  const isOwner = user.role === 'owner';
 
   const [{ accounts }, all] = await Promise.all([api('GET', 'accounts'), api('GET', 'lists')]);
   $('accounts').replaceChildren(...accounts.map((account) => element('li', {}, element('div', { class: 'entry' },
     element('span', { class: 'name' }, account.name),
-    element('span', { class: 'soft' }, `${ROLES[account.role]} · ${account.lists} Charts`),
+    element('span', { class: 'soft' }, [ROLES[account.role], `${account.lists} Charts`, account.blocked && t('gesperrt', 'blocked')].filter(Boolean).join(' · ')),
     ...(account.id === user.id ? [element('span', { class: 'soft' }, t('das bist du', 'this is you'))] : !manages(account) ? [] : [
-      ...(user.role === 'owner' ? [small(account.role === 'admin' ? t('Zu Partner machen', 'Make partner') : t('Zu Admin machen', 'Make admin'), () => setRole(account))] : []),
+      ...(isOwner ? [small(account.role === 'admin' ? t('Zu Partner machen', 'Make partner') : t('Zu Admin machen', 'Make admin'), () => setRole(account)),
+        small(account.blocked ? t('Entsperren', 'Unblock') : t('Sperren', 'Block'), () => setBlocked(account))] : []),
       small(t('Neuer Anmeldelink', 'New sign-in link'), () => showInvite({ user: account.id }, t(`Mit diesem Link richtet ${account.name} die Anmeldung neu ein. Er gilt einmal und sieben Tage.`, `With this link ${account.name} sets up signing in again. It works once, for seven days.`))),
       small(t('Löschen', 'Delete'), () => removeAccount(account)),
     ])))));
-  $('everything').replaceChildren(...all.lists.map((list) => entry(list, list.author, small(t('Bearbeiten', 'Edit'), () => change(list)), small(t('Löschen', 'Delete'), () => remove(list)))));
+  $('everything').replaceChildren(...all.lists.map((list) => entry(list, list.author, ...(isOwner ? [small(list.pinned ? t('Lösen', 'Unpin') : t('Anheften', 'Pin'), () => setPinned(list))] : []), small(t('Bearbeiten', 'Edit'), () => change(list)), small(t('Löschen', 'Delete'), () => remove(list)))));
   if (!all.lists.length) $('everything').append(element('li', { class: 'soft' }, t('Noch keine.', 'None yet.')));
+  if (isOwner) await fillOverview(accounts, all.lists);
+}
+
+async function fillOverview(accounts, lists) {
+  const [{ invites }, { log }] = await Promise.all([api('GET', 'invites'), api('GET', 'log')]);
+  const count = (role) => accounts.filter((account) => account.role === role).length;
+  $('numbers').replaceChildren(...[
+    [t('Partner', 'Partners'), count('partner')], ['Admins', count('admin')], [t('Gesperrt', 'Blocked'), accounts.filter((account) => account.blocked).length],
+    ['Charts', lists.length], ['Songs', lists.reduce((sum, list) => sum + list.count, 0)],
+  ].map(([label, number]) => element('div', {}, element('dt', {}, label), element('dd', {}, String(number)))));
+  $('invites').replaceChildren(...invites.map((open) => element('li', {}, element('div', { class: 'entry' },
+    element('span', { class: 'name' }, open.name ? t(`Neue Anmeldung für ${open.name}`, `New sign-in for ${open.name}`) : ROLES[open.role]),
+    element('span', { class: 'soft' }, [open.maker && t(`von ${open.maker}`, `by ${open.maker}`), t(`gilt bis ${when.format(open.until)}`, `until ${when.format(open.until)}`)].filter(Boolean).join(' · ')),
+    small(t('Zurückziehen', 'Withdraw'), () => withdraw(open))))));
+  if (!invites.length) $('invites').append(element('li', { class: 'soft' }, t('Keine.', 'None.')));
+  $('log').replaceChildren(...log.map((entry) => element('li', { class: 'entry' },
+    element('span', { class: 'event' }, element('strong', {}, entry.who), ` ${ACTIONS[entry.what]?.(entry.about) ?? entry.what}`),
+    element('span', { class: 'soft' }, when.format(entry.at)))));
+  if (!log.length) $('log').append(element('li', { class: 'soft' }, t('Noch nichts.', 'Nothing yet.')));
+}
+
+async function withdraw(open) {
+  if (!await ask(t('Diese Einladung zurückziehen? Der Link geht danach nicht mehr.', 'Withdraw this invitation? The link stops working.'), t('Zurückziehen', 'Withdraw'))) return;
+  await api('DELETE', `invites/${open.id}`);
+  $('invitation').hidden = true;
+  await fill();
+}
+
+async function setBlocked(account) {
+  const blocked = !account.blocked;
+  if (blocked && !await ask(t(`${account.name} sperren? Die Anmeldung geht dann nicht mehr und alle Charts sind versteckt. Gelöscht wird nichts, du kannst das Konto wieder entsperren.`, `Block ${account.name}? Signing in stops working and all charts are hidden. Nothing is deleted, you can unblock the account again.`), t('Sperren', 'Block'))) return;
+  await api('PUT', `accounts/${account.id}/blocked`, { blocked });
+  await fill();
+}
+
+async function setPinned(list) {
+  await api('PUT', `lists/${list.id}/pinned`, { pinned: !list.pinned });
+  await fill();
 }
 
 async function setRole(account) {
@@ -140,6 +198,7 @@ async function showInvite(data, text) {
   $('invitelink').value = `${location.origin}/account/#invite=${code}`;
   $('invitation').hidden = false;
   $('invitelink').select();
+  await fill();
 }
 
 /** Shows the page as it is for whoever is signed in now. */
@@ -148,6 +207,7 @@ async function show() {
   $('signin').hidden = !!user;
   $('inside').hidden = !user;
   $('tab-admin').hidden = !isAdmin();
+  $('tab-overview').hidden = user?.role !== 'owner';
   open(user ? sessionStorage.getItem('tab') : 'charts');
   cover();
   $('inviteadmin').hidden = user?.role !== 'owner';

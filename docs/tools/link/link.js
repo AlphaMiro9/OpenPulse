@@ -38,8 +38,9 @@ async function read() {
     element('span', { class: 'soft' }, length(song.durationSeconds))))));
   $('found').hidden = false;
   if (total === null) {
-    say(t(`Spotify zeigt ohne Anmeldung nur die ersten ${found} Songs. Hat deine Playlist mehr, teil sie in Spotify in kleinere auf.`,
-      `Without an account Spotify only shows the first ${found} songs. If your playlist has more, split it into smaller ones in Spotify.`));
+    say(t(`Spotify zeigt bei einem Link nur die ersten ${found} Songs. Hat deine Playlist mehr, nimm das Werkzeug für grosse Playlists: `,
+      `With a link Spotify only shows the first ${found} songs. If your playlist has more, use the tool for large playlists: `));
+    $('status').append(element('a', { href: '../spotify/' }, t('Grosse Spotify-Playlists', 'Large Spotify playlists')));
   } else if (total > found) {
     say(t(`Der Link zeigt nur ${found} von ${total} Songs.`, `The link only shows ${found} of ${total} songs.`));
   } else {

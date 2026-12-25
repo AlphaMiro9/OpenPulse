@@ -42,6 +42,7 @@ input[type=url] { width: 100%; min-height: 48px; padding: 0 16px; border-radius:
 .pick input { width: 20px; height: 20px; accent-color: #8b6dff; flex: none; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status { margin: 12px 0 0; }
+.status a, .steps a { color: #c9bbff; }
 .status:empty { margin: 0; }
 .status.bad { color: #ff9fb6; }
 ol.steps { margin: 0; padding-left: 1.3em; }
@@ -67,5 +68,5 @@ footer { padding: 20px 0 40px; color: var(--soft); font-size: .88rem; }
 footer a { color: inherit; }
 @media (min-width: 700px) { .chips { flex-wrap: wrap; } }
 @media (max-width: 480px) { .card { padding: 18px; } .songs .yt { display: none; } header.top .home span { display: none; } }
-@media (max-width: 370px) { header.top { gap: 0; } header.top a { padding: 9px 8px; font-size: .92rem; } .wrap { width: calc(100% - 24px); } }
+@media (max-width: 430px) { header.top { gap: 0; } header.top a { padding: 9px 8px; font-size: .92rem; } .wrap { width: calc(100% - 24px); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

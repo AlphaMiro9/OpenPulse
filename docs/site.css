@@ -46,7 +46,7 @@ input[type=url] { width: 100%; min-height: 48px; padding: 0 16px; border-radius:
 .status.bad { color: #ff9fb6; }
 ol.steps { margin: 0; padding-left: 1.3em; }
 ol.steps li { margin-bottom: 6px; }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; scrollbar-width: thin; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; scrollbar-width: none; }
 .chips button { flex: none; min-height: 42px; padding: 0 16px; border-radius: 21px; border: 1px solid var(--edge); background: var(--glass);
                 color: var(--text); font: inherit; cursor: pointer; }
 .chips button[aria-pressed=true] { background: var(--brand); border-color: transparent; font-weight: 600; }
@@ -67,4 +67,5 @@ footer { padding: 20px 0 40px; color: var(--soft); font-size: .88rem; }
 footer a { color: inherit; }
 @media (min-width: 700px) { .chips { flex-wrap: wrap; } }
 @media (max-width: 480px) { .card { padding: 18px; } .songs .yt { display: none; } header.top .home span { display: none; } }
+@media (max-width: 370px) { header.top { gap: 0; } header.top a { padding: 9px 8px; font-size: .92rem; } .wrap { width: calc(100% - 24px); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

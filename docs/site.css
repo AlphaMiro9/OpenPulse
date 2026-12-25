@@ -43,8 +43,8 @@ label.btn:focus-within { outline: 2px solid #a893ff; outline-offset: 3px; }
 .eye:hover { color: var(--text); }
 .eye svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .eye[aria-pressed=false] .slash { display: none; }
-.tabs { display: flex; gap: 4px; margin-bottom: 16px; padding: 5px; border-radius: 20px; background: var(--glass); border: 1px solid var(--edge); }
-.tabs button { flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 15px; background: none; color: var(--soft); font: inherit; cursor: pointer; }
+.tabs { display: flex; overflow-x: auto; scrollbar-width: none; gap: 4px; margin-bottom: 16px; padding: 5px; border-radius: 20px; background: var(--glass); border: 1px solid var(--edge); }
+.tabs button { flex: 1 0 auto; white-space: nowrap; min-height: 44px; padding: 0 8px; border: 0; border-radius: 15px; background: none; color: var(--soft); font: inherit; cursor: pointer; }
 .tabs button:hover { color: var(--text); }
 .tabs button[aria-selected=true] { background: rgba(255,255,255,.14); color: var(--text); font-weight: 600; }
 .or { margin: 16px 0; color: var(--soft); }

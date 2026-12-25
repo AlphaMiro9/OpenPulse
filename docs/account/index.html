@@ -29,7 +29,10 @@
         <label for="name" data-en="Name">Name</label>
         <input type="text" id="name" autocomplete="username" maxlength="30" required>
         <label for="secret" data-en="Password">Passwort</label>
-        <input type="password" id="secret" autocomplete="current-password" minlength="10" maxlength="200" required>
+        <div class="secret">
+          <input type="password" id="secret" autocomplete="current-password" minlength="10" maxlength="200" required>
+          <button type="button" class="eye" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+        </div>
         <p class="soft" id="rule" hidden data-en="At least 10 characters. Use one you have nowhere else.">Mindestens 10 Zeichen. Nimm eines, das du sonst nirgends hast.</p>
         <button class="btn main" id="submit" data-en="Sign in">Anmelden</button>
       </form>
@@ -42,6 +45,13 @@
     </section>
 
     <div id="inside" hidden>
+      <div class="tabs" role="tablist" aria-label="Konto">
+        <button type="button" role="tab" id="tab-charts" aria-controls="charts" data-en="My charts">Meine Charts</button>
+        <button type="button" role="tab" id="tab-admin" aria-controls="admin" data-en="Management">Verwaltung</button>
+        <button type="button" role="tab" id="tab-access" aria-controls="access" data-en="Signing in">Anmeldung</button>
+      </div>
+
+      <div id="charts" role="tabpanel" aria-labelledby="tab-charts">
       <section class="card" id="own">
         <div class="row">
           <h2 class="name" data-en="My charts">Meine Charts</h2>
@@ -71,8 +81,10 @@
         </div>
       </section>
 
-      <section class="card" id="admin" hidden>
-        <h2 data-en="Management">Verwaltung</h2>
+      </div>
+
+      <section class="card" id="admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+        <h2 data-en="Invite">Einladen</h2>
         <div class="row">
           <button class="btn main" type="button" id="invite" data-en="Invite a partner">Partner einladen</button>
           <button class="btn" type="button" id="inviteadmin" data-en="Invite an admin">Admin einladen</button>
@@ -90,8 +102,7 @@
         <ul class="pick" id="everything"></ul>
       </section>
 
-      <section class="card">
-        <h2 data-en="Signing in">Anmeldung</h2>
+      <section class="card" id="access" role="tabpanel" aria-labelledby="tab-access" hidden>
         <p class="soft" id="logins"></p>
         <div class="row">
           <button class="btn" type="button" id="addpassword"></button>
@@ -101,7 +112,10 @@
         <form id="newpassword" hidden>
           <input type="text" id="who" autocomplete="username" readonly hidden>
           <label for="newsecret" data-en="New password (at least 10 characters)">Neues Passwort (mindestens 10 Zeichen)</label>
-          <input type="password" id="newsecret" autocomplete="new-password" minlength="10" maxlength="200" required>
+          <div class="secret">
+            <input type="password" id="newsecret" autocomplete="new-password" minlength="10" maxlength="200" required>
+            <button type="button" class="eye" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+          </div>
           <button class="btn main" data-en="Save password">Passwort speichern</button>
         </form>
         <div class="row end">

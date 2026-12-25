@@ -30,6 +30,43 @@ async function run(button, action) {
 }
 const on = (id, action) => $(id).addEventListener('click', () => run($(id), action));
 
+// Tabs. Arrow keys move between them, as in every other row of tabs.
+const TABS = ['charts', 'admin', 'access'];
+function open(name) {
+  if (!TABS.includes(name) || $(`tab-${name}`).hidden) name = 'charts';
+  for (const tab of TABS) {
+    const chosen = tab === name;
+    $(tab).hidden = !chosen;
+    $(`tab-${tab}`).setAttribute('aria-selected', chosen);
+    $(`tab-${tab}`).tabIndex = chosen ? 0 : -1;
+  }
+  sessionStorage.setItem('tab', name);
+}
+for (const tab of TABS) {
+  $(`tab-${tab}`).addEventListener('click', () => { say(''); open(tab); });
+  $(`tab-${tab}`).addEventListener('keydown', (event) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const shown = TABS.filter((name) => !$(`tab-${name}`).hidden);
+    const next = $(`tab-${shown[(shown.indexOf(tab) + step + shown.length) % shown.length]}`);
+    next.click();
+    next.focus();
+  });
+}
+
+/** The eye next to a password shows what was typed. */
+function reveal(eye, shown) {
+  eye.previousElementSibling.type = shown ? 'text' : 'password';
+  eye.setAttribute('aria-pressed', shown);
+  eye.title = shown ? t('Passwort verbergen', 'Hide password') : t('Passwort anzeigen', 'Show password');
+  eye.setAttribute('aria-label', t('Passwort anzeigen', 'Show password'));
+}
+const eyes = document.querySelectorAll('.eye');
+const cover = () => eyes.forEach((eye) => reveal(eye, false));
+eyes.forEach((eye) => eye.addEventListener('click', () => reveal(eye, eye.previousElementSibling.type === 'password')));
+cover();
+
 function ask(question, yes) {
   $('question').textContent = question;
   $('yes').textContent = yes;
@@ -47,7 +84,11 @@ const small = (label, action) => {
   return button;
 };
 
-const change = async (list) => edit(await api('GET', `lists/${list.id}`), published);
+function compose(list) {
+  open('charts');
+  edit(list, published);
+}
+const change = async (list) => compose(await api('GET', `lists/${list.id}`));
 async function remove(list) {
   if (!await ask(t(`„${list.title}“ für alle löschen? Das lässt sich nicht rückgängig machen.`, `Delete “${list.title}” for everyone? This cannot be undone.`), t('Löschen', 'Delete'))) return;
   await api('DELETE', `lists/${list.id}`);
@@ -106,7 +147,9 @@ async function show() {
   user = (await api('GET', 'me')).user;
   $('signin').hidden = !!user;
   $('inside').hidden = !user;
-  $('admin').hidden = !isAdmin();
+  $('tab-admin').hidden = !isAdmin();
+  open(user ? sessionStorage.getItem('tab') : 'charts');
+  cover();
   $('inviteadmin').hidden = user?.role !== 'owner';
   $('invitation').hidden = $('newpassword').hidden = true;
   if (!user) {
@@ -154,7 +197,7 @@ async function openDraft() {
   if (!draft || !user) return;
   fragment.delete('draft');
   history.replaceState(null, '', location.pathname);
-  edit(await api('GET', `drafts/${encodeURIComponent(draft)}`), published);
+  compose(await api('GET', `drafts/${encodeURIComponent(draft)}`));
 }
 
 $('password').addEventListener('submit', (event) => {
@@ -178,7 +221,7 @@ on('discord', async () => {
   if (fragment.get('draft')) sessionStorage.setItem('draft', fragment.get('draft'));
   useDiscord(invite);
 });
-on('new', async () => edit({}, published));
+on('new', async () => compose({}));
 on('invite', () => showInvite({ role: 'partner' }, t('Schick diesen Link deinem Partner. Er gilt einmal und sieben Tage.', 'Send this link to your partner. It works once, for seven days.')));
 on('inviteadmin', () => showInvite({ role: 'admin' }, t('Wer diesen Link öffnet, wird Admin: Er kann Partner einladen und löschen und alle Charts ändern. Der Link gilt einmal und sieben Tage.', 'Whoever opens this link becomes an admin: they can invite and delete partners and change all charts. It works once, for seven days.')));
 on('copy', async () => {

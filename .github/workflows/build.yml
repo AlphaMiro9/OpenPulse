@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+    # Only the website: Cloudflare Pages puts that online on its own. Tags are built regardless.
+    paths-ignore: ['docs/**', 'functions/**', 'scripts/website.mjs']
   pull_request:
   workflow_dispatch:
 

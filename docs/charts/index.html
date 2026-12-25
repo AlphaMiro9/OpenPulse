@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com; connect-src https://openpulse-discord.openpulse-app.workers.dev; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title data-en="Charts – OpenPulse">Charts – OpenPulse</title>
 <meta name="description" content="Die meistgehörten Songs, weltweit und nach Land.">
@@ -16,12 +16,23 @@
     <a class="home" href="https://github.com/AlphaMiro9/OpenPulse" aria-label="OpenPulse"><img src="../icon.png" alt=""><span>OpenPulse</span></a>
     <a href="../charts/" aria-current="page" data-en="Charts">Charts</a>
     <a href="../tools/" data-en="Tools">Tools</a>
-    <a href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
+    <a href="../account/" data-en="Account">Konto</a>
+    <a class="download" href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
   </header>
   <main>
-    <h1>OpenPulse Charts</h1>
-    <p class="lead" data-en="The most played songs right now. Tap a song to find it in OpenPulse.">Die Songs, die gerade am meisten gehört werden. Tippe auf einen Song, um ihn in OpenPulse zu finden.</p>
-    <div class="chips" id="countries" role="group" aria-label="Land"></div>
+    <h1 id="heading">OpenPulse Charts</h1>
+    <p class="lead" id="lead" data-en="The most played songs right now. Tap a song to find it in OpenPulse.">Die Songs, die gerade am meisten gehört werden. Tippe auf einen Song, um ihn in OpenPulse zu finden.</p>
+    <div class="row actions" id="actions" hidden>
+      <a class="btn main" id="open" data-en="Open in OpenPulse">In OpenPulse öffnen</a>
+      <button class="btn" type="button" id="file" data-en="Save as file">Als Datei speichern</button>
+      <a class="btn" href="./" data-en="All charts">Alle Charts</a>
+    </div>
+    <section id="published" hidden>
+      <h2 data-en="From OpenPulse and partners">Von OpenPulse und Partnern</h2>
+      <div class="covers" id="lists"></div>
+      <h2 data-en="Most played">Meistgehört</h2>
+    </section>
+    <div class="chips" id="countries" role="group" aria-label="Land" hidden></div>
     <p class="status" id="status" role="status"></p>
     <ol class="songs" id="songs" hidden></ol>
   </main>

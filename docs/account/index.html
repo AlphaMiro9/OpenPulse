@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com https://*.scdn.co https://*.spotifycdn.com; connect-src 'self'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title data-en="Account – OpenPulse">Konto – OpenPulse</title>
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="home" href="https://github.com/AlphaMiro9/OpenPulse" aria-label="OpenPulse"><img src="../icon.png" alt=""><span>OpenPulse</span></a>
+    <a href="../charts/" data-en="Charts">Charts</a>
+    <a href="../tools/" data-en="Tools">Tools</a>
+    <a href="../account/" aria-current="page" data-en="Account">Konto</a>
+    <a class="download" href="https://github.com/AlphaMiro9/OpenPulse/releases/latest" data-en="Download">Herunterladen</a>
+  </header>
+  <main>
+    <h1 id="heading" data-en="Account">Konto</h1>
+    <p class="lead" id="lead"></p>
+    <p class="status" id="status" role="status"></p>
+
+    <section class="card" id="signin" hidden>
+      <form id="password">
+        <label for="name" data-en="Name">Name</label>
+        <input type="text" id="name" autocomplete="username" maxlength="30" required>
+        <label for="secret" data-en="Password">Passwort</label>
+        <input type="password" id="secret" autocomplete="current-password" minlength="10" maxlength="200" required>
+        <p class="soft" id="rule" hidden data-en="At least 10 characters. Use one you have nowhere else.">Mindestens 10 Zeichen. Nimm eines, das du sonst nirgends hast.</p>
+        <button class="btn main" id="submit" data-en="Sign in">Anmelden</button>
+      </form>
+      <p class="or" data-en="or">oder</p>
+      <div class="row">
+        <button class="btn" type="button" id="passkey" data-en="Fingerprint, face or PIN">Fingerabdruck, Gesicht oder PIN</button>
+        <button class="btn" type="button" id="discord" data-en="With Discord">Mit Discord</button>
+      </div>
+      <p class="soft" id="how" data-en="New accounts need an invitation. Forgot your password? An admin can send you a new link.">Für ein neues Konto brauchst du eine Einladung. Passwort vergessen? Ein Admin kann dir einen neuen Link schicken.</p>
+    </section>
+
+    <div id="inside" hidden>
+      <section class="card" id="own">
+        <div class="row">
+          <h2 class="name" data-en="My charts">Meine Charts</h2>
+          <button class="btn main" type="button" id="new" data-en="New charts">Neue Charts</button>
+        </div>
+        <ul class="pick" id="mine"></ul>
+      </section>
+
+      <section class="card" id="editor" hidden>
+        <h2 id="editing"></h2>
+        <label for="title" data-en="Name">Name</label>
+        <input type="text" id="title" maxlength="80">
+        <label for="about" data-en="Description (optional)">Beschreibung (freiwillig)</label>
+        <input type="text" id="about" maxlength="300">
+        <label for="add" data-en="Add songs">Songs hinzufügen</label>
+        <div class="row">
+          <input type="text" id="add" autocomplete="off" spellcheck="false">
+          <button class="btn" type="button" id="adding" data-en="Add">Hinzufügen</button>
+          <label class="btn"><input type="file" id="import" accept=".json,application/json"><span data-en="From a file">Aus Datei</span></label>
+        </div>
+        <p class="soft" data-en="A link to a Spotify or Apple Music playlist, or a single song as “Artist - Title”. A file is one you made with our tools.">Ein Link zu einer Playlist von Spotify oder Apple Music, oder ein einzelner Song als „Künstler - Titel“. Eine Datei hast du mit unseren Tools gemacht.</p>
+        <ol class="edit" id="songs"></ol>
+        <p class="status" id="editstatus" role="status"></p>
+        <div class="row">
+          <button class="btn main" type="button" id="publish" data-en="Publish">Veröffentlichen</button>
+          <button class="btn" type="button" id="cancel" data-en="Cancel">Abbrechen</button>
+        </div>
+      </section>
+
+      <section class="card" id="admin" hidden>
+        <h2 data-en="Admin">Admin</h2>
+        <div class="row">
+          <button class="btn main" type="button" id="invite" data-en="Invite a partner">Partner einladen</button>
+          <button class="btn" type="button" id="inviteadmin" data-en="Invite an admin">Admin einladen</button>
+        </div>
+        <div id="invitation" hidden>
+          <p class="soft" id="invitetext"></p>
+          <div class="row">
+            <input type="text" id="invitelink" readonly>
+            <button class="btn" type="button" id="copy" data-en="Copy">Kopieren</button>
+          </div>
+        </div>
+        <h3 data-en="Accounts">Konten</h3>
+        <ul class="pick" id="accounts"></ul>
+        <h3 data-en="All published charts">Alle veröffentlichten Charts</h3>
+        <ul class="pick" id="everything"></ul>
+      </section>
+
+      <section class="card">
+        <h2 data-en="Signing in">Anmeldung</h2>
+        <p class="soft" id="logins"></p>
+        <div class="row">
+          <button class="btn" type="button" id="addpassword"></button>
+          <button class="btn" type="button" id="addpasskey" data-en="Add this device">Dieses Gerät hinzufügen</button>
+          <button class="btn" type="button" id="adddiscord" data-en="Connect Discord">Discord verbinden</button>
+        </div>
+        <form id="newpassword" hidden>
+          <input type="text" id="who" autocomplete="username" readonly hidden>
+          <label for="newsecret" data-en="New password (at least 10 characters)">Neues Passwort (mindestens 10 Zeichen)</label>
+          <input type="password" id="newsecret" autocomplete="new-password" minlength="10" maxlength="200" required>
+          <button class="btn main" data-en="Save password">Passwort speichern</button>
+        </form>
+        <div class="row end">
+          <button class="btn" type="button" id="signout" data-en="Sign out">Abmelden</button>
+          <button class="btn" type="button" id="leave" data-en="Delete account">Konto löschen</button>
+        </div>
+      </section>
+    </div>
+
+    <dialog id="ask">
+      <p id="question"></p>
+      <form method="dialog" class="row">
+        <button class="btn" value="" data-en="Cancel">Abbrechen</button>
+        <button class="btn main" value="yes" id="yes"></button>
+      </form>
+    </dialog>
+  </main>
+  <footer>
+    <p data-en="We keep your name, your charts and what is needed to sign you in: never your password itself, and of Discord only the number of your account. One cookie keeps you signed in. No ads, no tracking.">Wir speichern deinen Namen, deine Charts und was zum Anmelden nötig ist: nie dein Passwort selbst, und von Discord nur die Nummer deines Kontos. Ein Cookie hält dich angemeldet. Keine Werbung, kein Tracking.</p>
+  </footer>
+</div>
+<script type="module" src="account.js"></script>
+</body>
+</html>

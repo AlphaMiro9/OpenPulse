@@ -1,11 +1,6 @@
-import { element, save, say, SERVICE, t } from '../../site.js';
+import { api, element, explain, save, say, t } from '../../site.js';
 
 const $ = (id) => document.getElementById(id);
-const PROBLEMS = {
-  link: t('Das ist kein Link zu einer Playlist oder einem Album von Spotify oder Apple Music.', 'That is not a link to a playlist or an album on Spotify or Apple Music.'),
-  'not-found': t('Unter diesem Link sind keine Songs zu finden. Ist die Playlist öffentlich?', 'There are no songs at this link. Is the playlist public?'),
-  unreachable: t('Die Seite antwortet gerade nicht. Versuch es in ein paar Minuten noch einmal.', 'The page is not answering right now. Try again in a few minutes.'),
-};
 let file = null;
 let reading = 0;
 
@@ -17,16 +12,16 @@ async function read() {
   $('found').hidden = $('next').hidden = true;
   // Shared text often carries words around the link.
   const link = ($('link').value.match(/https:\/\/\S+/) || [''])[0];
-  if (!link) return say(PROBLEMS.link, true);
+  if (!link) return say(explain('link'), true);
   say(t('Songs werden gelesen …', 'Reading songs …'));
   let answer;
   try {
-    answer = await (await fetch(`${SERVICE}/songs?link=${encodeURIComponent(link)}`)).json();
-  } catch {
-    answer = { error: 'unreachable' };
+    answer = await api('GET', `songs?link=${encodeURIComponent(link)}`);
+  } catch (error) {
+    if (mine === reading) say(error.message, true);
+    return;
   }
   if (mine !== reading) return;
-  if (!answer.songs) return say(PROBLEMS[answer.error] || PROBLEMS.unreachable, true);
 
   const { songs, playlists, total } = answer;
   file = { songs, playlists };

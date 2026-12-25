@@ -1,0 +1,10 @@
+-- The database behind functions/api (Cloudflare D1, bound as DB). Run once in its console.
+-- user.handle is the lower-case name, so two people cannot take the same one.
+CREATE TABLE user (id TEXT PRIMARY KEY, name TEXT NOT NULL, handle TEXT NOT NULL UNIQUE, role TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE TABLE login (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE, kind TEXT NOT NULL, secret TEXT, fails INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE session (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE, until INTEGER NOT NULL);
+CREATE TABLE invite (id TEXT PRIMARY KEY, role TEXT NOT NULL, user TEXT REFERENCES user(id) ON DELETE CASCADE, until INTEGER NOT NULL);
+CREATE TABLE challenge (id TEXT PRIMARY KEY, until INTEGER NOT NULL);
+CREATE TABLE list (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE, title TEXT NOT NULL, about TEXT NOT NULL, cover TEXT, songs TEXT NOT NULL, count INTEGER NOT NULL, changed INTEGER NOT NULL);
+CREATE TABLE draft (id TEXT PRIMARY KEY, data TEXT NOT NULL, until INTEGER NOT NULL);
+CREATE TABLE chart (country TEXT PRIMARY KEY, at INTEGER NOT NULL, songs TEXT NOT NULL);

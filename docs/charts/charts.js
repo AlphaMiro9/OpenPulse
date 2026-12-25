@@ -45,9 +45,22 @@ function row(song, place) {
       element('span', { class: 'rank' }, String(place + 1)),
       element('img', { src: (song.picture || '../icon.png').replace('100x100', '200x200'), alt: '', loading: place < 8 ? 'eager' : 'lazy', width: 52, height: 52 }),
       element('span', { class: 'text' }, element('strong', {}, song.title), element('span', { class: 'soft' }, song.artist))),
-    element('a', { class: 'yt', href: onYouTube, target: '_blank', rel: 'noopener noreferrer',
-      'aria-label': t(`${song.title} auf YouTube Music`, `${song.title} on YouTube Music`) }, 'YouTube Music'));
+    // One name for all, so opening one menu closes the others.
+    element('details', { class: 'more', name: 'more' },
+      element('summary', { 'aria-label': t(`Mehr zu ${song.title}`, `More about ${song.title}`) }, '⋮'),
+      element('a', { href: onYouTube, target: '_blank', rel: 'noopener noreferrer' }, 'YouTube Music')));
 }
+
+const closeMenu = () => document.querySelector('.more[open]')?.removeAttribute('open');
+document.addEventListener('click', ({ target }) => {
+  if (!target.closest('.more summary')) closeMenu();
+});
+document.addEventListener('keydown', ({ key }) => {
+  const open = key === 'Escape' && document.querySelector('.more[open]');
+  if (!open) return;
+  closeMenu();
+  open.querySelector('summary').focus();
+});
 
 async function show(country) {
   shown = country;

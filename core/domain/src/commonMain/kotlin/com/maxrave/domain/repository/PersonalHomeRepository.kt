@@ -1,9 +1,11 @@
 package com.maxrave.domain.repository
 
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.personal.HiddenTaste
 import com.maxrave.domain.data.model.personal.LearnedTaste
 import com.maxrave.domain.data.model.personal.PersonalShelf
 import com.maxrave.domain.data.model.personal.PersonalTasteState
+import com.maxrave.domain.data.model.personal.RadioTurn
 import com.maxrave.domain.data.model.personal.TasteArtist
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +18,34 @@ interface PersonalHomeRepository {
     val enabled: Flow<Boolean>
 
     suspend fun setEnabled(enabled: Boolean)
+
+    /** Whether shuffling and radios follow the listener's taste. */
+    val listeningEnabled: Flow<Boolean>
+
+    suspend fun setListeningEnabled(enabled: Boolean)
+
+    /** Works out again what the shuffle goes by. */
+    suspend fun refreshShuffle()
+
+    /** [tracks] without what is hidden, keeps being skipped or is [queued]; no artist twice in a row. */
+    suspend fun polishRadio(
+        tracks: List<Track>,
+        queued: List<Track>,
+        last: Track?,
+    ): List<Track>
+
+    /** A song the listener is sure to like, by none of the [skippedArtists]. */
+    suspend fun favourite(
+        skippedArtists: Set<String>,
+        queued: List<Track>,
+    ): Track?
+
+    /** Another way for a radio to go on; [enjoyed] is the last song in it that was heard. */
+    suspend fun otherDirection(
+        skippedArtists: Set<String>,
+        queued: List<Track>,
+        enjoyed: String?,
+    ): RadioTurn?
 
     val state: Flow<PersonalTasteState>
 

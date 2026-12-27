@@ -854,6 +854,9 @@
     <string name="op_personal_title">Suggerimenti personali</string>
     <string name="op_personal_enable">Pagina iniziale secondo i tuoi gusti</string>
     <string name="op_personal_enable_description">Calcolata solo su questo dispositivo, da ciò che ascolti, ti piace e salti. L’analisi non viene mai inviata da nessuna parte.</string>
+    <string name="op_personal_listening">Adattarsi mentre ascolti</string>
+    <string name="op_personal_listening_description">La riproduzione casuale anticipa i preferiti e distanzia gli artisti. Se salti dei brani, la radio cambia direzione. Playlist e album mantengono il loro ordine.</string>
+    <string name="op_radio_other_direction">La radio cambia direzione</string>
     <string name="op_personal_artists_description">Scegli gli artisti su cui si basa la tua pagina iniziale</string>
     <string name="op_personal_learned_description">Guarda e togli ciò che non va</string>
     <string name="op_personal_reset">Reimposta suggerimenti</string>

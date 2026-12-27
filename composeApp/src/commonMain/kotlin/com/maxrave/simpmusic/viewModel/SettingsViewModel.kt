@@ -125,6 +125,13 @@ class SettingsViewModel(
     private val streamRepository: StreamRepository by inject()
     private val personalHomeRepository: PersonalHomeRepository by inject()
 
+    val personalListeningEnabled: StateFlow<Boolean> =
+        personalHomeRepository.listeningEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setPersonalListeningEnabled(enabled: Boolean) {
+        viewModelScope.launch { personalHomeRepository.setListeningEnabled(enabled) }
+    }
+
     val personalHomeEnabled: StateFlow<Boolean> =
         personalHomeRepository.enabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 

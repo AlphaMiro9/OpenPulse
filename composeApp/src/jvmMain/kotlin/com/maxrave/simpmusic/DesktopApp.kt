@@ -102,6 +102,7 @@ import simpmusic.composeapp.generated.resources.app_icon_option_glass_dark
 import simpmusic.composeapp.generated.resources.circle_app_icon
 import simpmusic.composeapp.generated.resources.close_miniplayer
 import simpmusic.composeapp.generated.resources.explicit_content_blocked
+import simpmusic.composeapp.generated.resources.op_radio_other_direction
 import simpmusic.composeapp.generated.resources.open_app
 import simpmusic.composeapp.generated.resources.open_miniplayer
 import simpmusic.composeapp.generated.resources.quit_app
@@ -280,6 +281,10 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             when (type) {
                 ToastType.ExplicitContent -> {
                     runBlocking { getString(Res.string.explicit_content_blocked) }
+                }
+
+                ToastType.OtherDirection -> {
+                    runBlocking { getString(Res.string.op_radio_other_direction) }
                 }
 
                 is ToastType.PlayerError -> {

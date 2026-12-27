@@ -656,6 +656,9 @@
     <string name="op_personal_title">Kişisel öneriler</string>
     <string name="op_personal_enable">Zevkine göre ana sayfa</string>
     <string name="op_personal_enable_description">Yalnızca bu cihazda, dinlediklerinden, beğendiklerinden ve atladıklarından hesaplanır. Analiz hiçbir yere gönderilmez.</string>
+    <string name="op_personal_listening">Dinlerken uyum sağla</string>
+    <string name="op_personal_listening_description">Karıştırma favorilerini öne alır ve aynı sanatçıyı art arda çalmaz. Şarkıları atlarsan radyo yön değiştirir. Çalma listelerin ve albümlerin sırası değişmez.</string>
+    <string name="op_radio_other_direction">Radyo yön değiştiriyor</string>
     <string name="op_personal_artists_description">Ana sayfanın dayanacağı sanatçıları seç</string>
     <string name="op_personal_learned_description">Gör ve uymayanı çıkar</string>
     <string name="op_personal_reset">Önerileri sıfırla</string>

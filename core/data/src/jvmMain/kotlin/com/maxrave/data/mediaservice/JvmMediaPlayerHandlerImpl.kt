@@ -26,6 +26,7 @@ import com.maxrave.data.mediaservice.mac.NowPlayingInfo
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.model.mediaService.SponsorSkipSegments
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
@@ -67,6 +68,7 @@ import com.maxrave.domain.mediaservice.player.MediaPlayerListener
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.DiscordRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.FilterState
@@ -244,6 +246,12 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override val player: MediaPlayerInterface = getKoin().get()
+
+    private val personalListening: PersonalListening by lazy { getKoin().get() }
+
+    // The song before the current one: going back to it is no skip of the one in between.
+    @Volatile
+    private var playedBefore: String? = null
 
     @Volatile
     private var discordRPC: RichPresenceClient? = null
@@ -440,6 +448,7 @@ class JvmMediaPlayerHandlerImpl(
     //
     init {
         player.addListener(this)
+        backgroundScope.launch { getKoin().get<PersonalHomeRepository>().refreshShuffle() }
         progressJob = Job()
         bufferedJob = Job()
         sleepTimerJob = Job()
@@ -1575,13 +1584,20 @@ class JvmMediaPlayerHandlerImpl(
                 // The playlist's real rows, one per copy of a song, minus the one already playing.
                 // Not positions: they keep a gap after a removal and stop matching `tracks` after a
                 // move, so a list of positions left songs out or played the first one twice.
+                val rows = localPlaylistRepository.getPlaylistRows(longId).filter { it.id != firstRowId }
+                val songs =
+                    rows
+                        .map { it.songId }
+                        .distinct()
+                        .chunked(900)
+                        .flatMap { songRepository.getSongsByListVideoId(it).lastOrNull().orEmpty() }
+                        .associateBy { it.videoId }
                 val rowIds =
-                    localPlaylistRepository.getPlaylistRows(longId).map { it.id }.toMutableList().apply {
-                        remove(firstRowId)
-                    }
+                    SmartShuffle
+                        .order(rows, { it.songId }, { songs[it.songId]?.artistName?.firstOrNull() }, firstPlayedTrack.artists?.firstOrNull()?.name)
+                        .map { it.id }
                 Logger.d(TAG, "shufflePlaylist: ${rowIds.size} rows left to shuffle")
                 if (rowIds.isEmpty()) return@launch
-                rowIds.shuffle()
                 _queueData.update {
                     it.copy(
                         // After the prefix: the batch offset, then the shuffled row ids
@@ -1799,7 +1815,7 @@ class JvmMediaPlayerHandlerImpl(
                             val list = response?.first
                             if (list != null) {
                                 Logger.d(TAG, "Check loadMore response: ${list.size} tracks")
-                                loadMoreCatalog(list)
+                                loadMoreCatalog(personalListening.polish(queueData.value.data, list).toCollection(arrayListOf()))
                                 _queueData.update {
                                     it.copy(
                                         data =
@@ -1880,7 +1896,8 @@ class JvmMediaPlayerHandlerImpl(
             songRepository.getRelatedData(videoId).collect { response ->
                 when (response) {
                     is Resource.Success -> {
-                        loadMoreCatalog(response.data?.first?.toCollection(arrayListOf()) ?: arrayListOf())
+                        val songs = personalListening.polish(queueData.value.data, response.data?.first.orEmpty())
+                        loadMoreCatalog(songs.toCollection(arrayListOf()))
                         _queueData.update {
                             it.copy(
                                 data =
@@ -1907,6 +1924,13 @@ class JvmMediaPlayerHandlerImpl(
                 }
             }
         }
+    }
+
+    override fun continueRadio(
+        radioId: String,
+        continuation: String?,
+    ) = _queueData.update {
+        it.copy(data = it.data.copy(playlistId = radioId, continuation = continuation))
     }
 
     override fun setQueueData(queueData: QueueData.Data) {
@@ -2926,8 +2950,9 @@ class JvmMediaPlayerHandlerImpl(
         val listenedMs = reachedPosition?.takeIf { it.first == lastPlayed?.videoId }?.second ?: 0L
         reachedPosition = null
         if (lastPlayed != null && lastPlayed.durationSeconds > 0 && listenedMs > 0) {
-            mayBeTrackingListeningLocal(lastPlayed, listenedMs)
+            mayBeTrackingListeningLocal(lastPlayed, listenedMs, nextId = mediaItem?.mediaId)
         }
+        if (lastPlayed != null && lastPlayed.videoId != mediaItem?.mediaId) playedBefore = lastPlayed.videoId
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()
         Logger.w(TAG, "REASON onMediaItemTransition: $reason")
@@ -2972,7 +2997,10 @@ class JvmMediaPlayerHandlerImpl(
     private fun mayBeTrackingListeningLocal(
         song: SongEntity,
         currentPositionMillis: Long,
+        nextId: String?,
     ) {
+        // Starting over, going back and closing the player all leave a song early without a verdict on it.
+        val leftBehind = nextId != null && nextId != song.videoId && nextId != playedBefore
         coroutineScope.launch {
             val trackingEnabled = dataStoreManager.localTrackingEnabled.first() == TRUE
             if (!trackingEnabled) {
@@ -2982,8 +3010,11 @@ class JvmMediaPlayerHandlerImpl(
             Logger.w(TAG, "${song.title} - $currentPositionMillis ms listened, duration: ${song.durationSeconds * 1000} ms, percent: $percent")
             if (percent < 0.2f) {
                 // The position comes from playing, so a song that failed to load never counts as skipped.
-                Logger.d(TAG, "Not enough listening time for ${song.title}, kept as a skip")
-                analyticsRepository.insertSongSkip(song.videoId, song.durationSeconds.toLong(), currentPositionMillis / 1000)
+                Logger.d(TAG, "Not enough listening time for ${song.title}, a skip: $leftBehind")
+                if (leftBehind) {
+                    analyticsRepository.insertSongSkip(song.videoId, song.durationSeconds.toLong(), currentPositionMillis / 1000)
+                    personalListening.skipped(this@JvmMediaPlayerHandlerImpl, song)
+                }
                 return@launch
             }
             Logger.d(TAG, "Tracking listening for ${song.title} at position $currentPositionMillis ms")
@@ -3002,6 +3033,7 @@ class JvmMediaPlayerHandlerImpl(
                 ).collect {
                     Logger.d(TAG, "Inserted playback event for ${song.title}: $it")
                 }
+            personalListening.heard(song, percent.toDouble())
         }
     }
 

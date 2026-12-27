@@ -1184,6 +1184,9 @@
     <string name="op_personal_title">Persönliche Vorschläge</string>
     <string name="op_personal_enable">Startseite nach deinem Geschmack</string>
     <string name="op_personal_enable_description">Wird nur auf diesem Gerät berechnet, aus dem, was du hörst, magst und überspringst. Die Analyse wird nie irgendwohin gesendet.</string>
+    <string name="op_personal_listening">Beim Hören mitdenken</string>
+    <string name="op_personal_listening_description">Mischen bringt Lieblinge früher und trennt gleiche Künstler. Überspringst du Songs, ändert das Radio die Richtung. Deine Playlists und Alben behalten ihre Reihenfolge.</string>
+    <string name="op_radio_other_direction">Das Radio schlägt eine andere Richtung ein</string>
     <string name="op_personal_artists_description">Künstler wählen, auf denen deine Startseite aufbaut</string>
     <string name="op_personal_learned_description">Ansehen und herausnehmen, was nicht passt</string>
     <string name="op_personal_reset">Vorschläge zurücksetzen</string>

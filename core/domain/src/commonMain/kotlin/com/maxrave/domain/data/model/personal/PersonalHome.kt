@@ -51,6 +51,13 @@ sealed interface PersonalShelf {
     ) : PersonalShelf
 }
 
+/** Where a radio goes on after songs were skipped: what plays next, and the radio that follows. */
+class RadioTurn(
+    val tracks: List<Track>,
+    val radioId: String,
+    val continuation: String?,
+)
+
 /** What the suggestions build on, strongest first, for the page that shows it. */
 data class LearnedTaste(
     val artists: List<TasteArtist>,

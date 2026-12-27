@@ -1008,6 +1008,9 @@
     <string name="op_personal_title">Suggestions personnelles</string>
     <string name="op_personal_enable">Page d’accueil selon vos goûts</string>
     <string name="op_personal_enable_description">Calculé uniquement sur cet appareil, à partir de ce que vous écoutez, aimez et passez. L’analyse n’est jamais envoyée nulle part.</string>
+    <string name="op_personal_listening">S’adapter pendant l’écoute</string>
+    <string name="op_personal_listening_description">La lecture aléatoire joue vos favoris plus tôt et espace les artistes. Si vous passez des titres, la radio change de direction. Vos playlists et albums gardent leur ordre.</string>
+    <string name="op_radio_other_direction">La radio change de direction</string>
     <string name="op_personal_artists_description">Choisir les artistes sur lesquels s’appuie votre page d’accueil</string>
     <string name="op_personal_learned_description">Voir et retirer ce qui ne convient pas</string>
     <string name="op_personal_reset">Réinitialiser les suggestions</string>

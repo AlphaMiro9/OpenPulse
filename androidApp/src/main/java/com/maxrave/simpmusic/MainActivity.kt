@@ -309,6 +309,10 @@ class MainActivity : AppCompatActivity() {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.EXPLICIT_CONTENT_BLOCKED) }
                     }
 
+                    is ToastType.OtherDirection -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.OTHER_DIRECTION) }
+                    }
+
                     is ToastType.PlayerError -> {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.TIME_OUT_ERROR, type.error) }
                     }

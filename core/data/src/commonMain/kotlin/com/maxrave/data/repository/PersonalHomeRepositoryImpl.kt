@@ -10,6 +10,9 @@ import com.maxrave.domain.data.model.personal.HiddenTaste
 import com.maxrave.domain.data.model.personal.LearnedTaste
 import com.maxrave.domain.data.model.personal.PersonalShelf
 import com.maxrave.domain.data.model.personal.PersonalTasteState
+import com.maxrave.domain.data.model.personal.RadioTurn
+import com.maxrave.domain.data.model.personal.ShuffleTaste
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.model.personal.SongTaste
 import com.maxrave.domain.data.model.personal.TasteArtist
 import com.maxrave.domain.data.model.personal.TasteScore
@@ -55,6 +58,8 @@ private const val TAG = "PersonalHome"
 private const val STATE_KEY = "personal_taste_state"
 private const val ENABLED_KEY = "personal_home_enabled"
 
+private const val LISTENING_KEY = "personal_listening_enabled"
+
 private const val HISTORY_DAYS = 365
 private const val QUICK_PICKS = 24
 
@@ -82,7 +87,7 @@ internal class PersonalHomeRepositoryImpl(
 
     // A few requests at a time, so opening the start page does not hit YouTube with twenty at once.
     private val requests = Semaphore(4)
-    private val related = Answers<List<Track>>()
+    private val related = Answers<Pair<List<Track>, String?>>()
     private val artists = Answers<ArtistBrowse>()
     private var seed = Random.nextInt()
 
@@ -91,6 +96,18 @@ internal class PersonalHomeRepositoryImpl(
 
     override suspend fun setEnabled(enabled: Boolean) =
         dataStoreManager.putString(ENABLED_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+
+    override val listeningEnabled: Flow<Boolean> =
+        dataStoreManager.getString(LISTENING_KEY).map { it != DataStoreManager.FALSE }.distinctUntilChanged()
+
+    override suspend fun setListeningEnabled(enabled: Boolean) {
+        dataStoreManager.putString(LISTENING_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        refreshShuffle()
+    }
+
+    override suspend fun refreshShuffle() {
+        SmartShuffle.taste = if (listeningEnabled.first()) taste().forShuffle() else null
+    }
 
     override val state: Flow<PersonalTasteState> =
         dataStoreManager.getString(STATE_KEY).distinctUntilChanged().map { stored ->
@@ -104,21 +121,27 @@ internal class PersonalHomeRepositoryImpl(
 
     override suspend fun saveArtists(artists: List<TasteArtist>) = update { it.copy(picked = artists, asked = true) }
 
-    override suspend fun hide(item: HiddenTaste) =
+    override suspend fun hide(item: HiddenTaste) {
         update { state ->
             state.copy(
                 hidden = state.hidden.filterNot { it.id == item.id } + item,
                 picked = state.picked.filterNot { it.channelId == item.id },
             )
         }
+        refreshShuffle()
+    }
 
-    override suspend fun unhide(id: String) = update { state -> state.copy(hidden = state.hidden.filterNot { it.id == id }) }
+    override suspend fun unhide(id: String) {
+        update { state -> state.copy(hidden = state.hidden.filterNot { it.id == id }) }
+        refreshShuffle()
+    }
 
     override suspend fun reset() {
         related.clear()
         artists.clear()
         localDataSource.deleteAllSongSkips()
         update { PersonalTasteState(since = now()) }
+        refreshShuffle()
     }
 
     override suspend fun learned(): LearnedTaste =
@@ -174,6 +197,8 @@ internal class PersonalHomeRepositoryImpl(
         val avoided: Set<String>,
         /** Skipped today: nowhere on the page until tomorrow. */
         val resting: Set<String>,
+        val songTastes: Map<String, SongTaste>,
+        val names: Map<String, TasteArtist>,
         val openness: Double,
     ) {
         val isEmpty get() = songs.isEmpty() && artists.isEmpty()
@@ -240,6 +265,8 @@ internal class PersonalHomeRepositoryImpl(
                 artistScores = artistScores,
                 avoided = avoided,
                 resting = known.filterValues { it.lastSkipped != null && TasteScore.rested(it, now) == 0.0 }.keys,
+                songTastes = known,
+                names = names,
                 openness = TasteScore.openness(plays.filter { it.videoId in entities }, state.since),
             )
         }
@@ -250,6 +277,104 @@ internal class PersonalHomeRepositoryImpl(
     private fun SongEntity.isMusic() =
         MusicVideoType.isAudio(videoType) || videoType == MUSIC_VIDEO_TYPE_OMV || albumId != null ||
             (liked && !videoType.contains("PODCAST"))
+
+    // ===== While listening =====
+
+    private fun Taste.forShuffle(): ShuffleTaste? {
+        if (isEmpty) return null
+        val now = now()
+        return ShuffleTaste(
+            songs =
+                songTastes.mapValues { (id, song) ->
+                    // Shuffling leaves nothing out, so what does not suit now only moves back.
+                    val fits = if (id in avoided) 0.2 else TasteScore.rested(song, now).coerceAtLeast(0.15)
+                    (1 + ln(1 + song.value)) * fits
+                },
+            artists =
+                artistScores.entries
+                    .mapNotNull { (id, score) ->
+                        SmartShuffle.artistKey(names[id]?.name)?.let { it to if (id in avoided) 0.2 else liftedBy(score) }
+                    }.toMap(),
+        )
+    }
+
+    /** Around 1: above for an artist who is liked, below for one who tends to be skipped. */
+    private fun liftedBy(artistScore: Double) = if (artistScore >= 0) 1 + ln(1 + artistScore) / 2 else 1 / (1 - artistScore)
+
+    override suspend fun polishRadio(
+        tracks: List<Track>,
+        queued: List<Track>,
+        last: Track?,
+    ): List<Track> =
+        withContext(Dispatchers.IO) {
+            val taste = taste()
+            val fitting = tracks.filter { taste.allows(it) }.notIn(queued)
+            // A radio that would dry up is worse than one that repeats itself.
+            if (fitting.size < minOf(5, tracks.size)) tracks else apart(fitting, last)
+        }
+
+    override suspend fun favourite(
+        skippedArtists: Set<String>,
+        queued: List<Track>,
+    ): Track? = withContext(Dispatchers.IO) { favourites(taste(), skippedArtists, queued).firstOrNull() }
+
+    /** Known songs that suit now, in a new order each time, the best liked tending to come first. */
+    private fun favourites(
+        taste: Taste,
+        skippedArtists: Set<String>,
+        queued: List<Track>,
+    ): List<Track> {
+        val now = now()
+        val fitting =
+            taste.songs.filter { song ->
+                song.taste.value >= 0.5 && song.artistIds.none { it in skippedArtists }
+            }
+        return TasteScore
+            .draw(fitting.take(POOL), Random.nextInt(), { it.track.videoId }) { it.taste.value * TasteScore.rested(it.taste, now) }
+            .map { it.track }
+            .notIn(queued)
+    }
+
+    override suspend fun otherDirection(
+        skippedArtists: Set<String>,
+        queued: List<Track>,
+        enjoyed: String?,
+    ): RadioTurn? =
+        withContext(Dispatchers.IO) {
+            val taste = taste()
+            val favourites = favourites(taste, skippedArtists, queued)
+            // What was enjoyed in this very radio shows the mood best; without it, a favourite does.
+            val seed = enjoyed ?: favourites.firstOrNull()?.videoId ?: return@withContext null
+            val (songs, continuation) = relatedPage(seed) ?: return@withContext null
+            val fresh =
+                TasteScore.atMost(
+                    2,
+                    songs.filter { track ->
+                        track.videoId != seed && taste.allows(track) && track.artists.orEmpty().none { it.id in skippedArtists }
+                    }.notIn(queued),
+                ) { it.artists?.firstOrNull()?.id }
+            if (fresh.size < 3) return@withContext null
+            // A favourite first to win the listener back, another a few songs on.
+            val tracks = favourites.take(1) + fresh.take(3) + favourites.drop(1).take(1) + fresh.drop(3).take(5)
+            RadioTurn(apart(tracks.notIn(emptyList()), null), "RDAMVM$seed", continuation)
+        }
+
+    /** Album version, single and video are different ids of the same song. */
+    private fun Track.song() = title.substringBefore(" (").trim().lowercase() to firstArtist()
+
+    /** Each song once, and none that is [queued] already in any of its versions. */
+    private fun List<Track>.notIn(queued: List<Track>): List<Track> {
+        val ids = queued.mapTo(HashSet()) { it.videoId }
+        val songs = queued.mapTo(HashSet()) { it.song() }
+        return filter { ids.add(it.videoId) && songs.add(it.song()) }
+    }
+
+    private fun apart(
+        tracks: List<Track>,
+        last: Track?,
+    ) = SmartShuffle.apart(tracks, { it.firstArtist() }, last?.firstArtist())
+
+    private fun Track.firstArtist() = SmartShuffle.artistKey(artists?.firstOrNull()?.name)
 
     // ===== The shelves =====
 
@@ -294,9 +419,7 @@ internal class PersonalHomeRepositoryImpl(
                 }
             // A song's album version, single and video are different ids of the same song.
             val mixed =
-                TasteScore.inTurn(listOf(familiar.map { it.track }, fresh)) { track ->
-                    track.title.substringBefore(" (").lowercase() to track.artists?.firstOrNull()?.name?.lowercase()
-                }
+                TasteScore.inTurn(listOf(familiar.map { it.track }, fresh)) { it.song() }
             val tracks =
                 TasteScore
                     .atMost(3, mixed) { track -> track.artists?.firstOrNull()?.let { it.id ?: it.name } }
@@ -368,10 +491,15 @@ internal class PersonalHomeRepositoryImpl(
 
     // ===== YouTube Music, asked about one song or one artist at a time =====
 
-    private suspend fun related(videoId: String): List<Track>? =
+    private suspend fun related(videoId: String): List<Track>? = relatedPage(videoId)?.first
+
+    /** What goes with a song, and where that radio goes on. */
+    private suspend fun relatedPage(videoId: String): Pair<List<Track>, String?>? =
         related.get(videoId) {
             request { songRepository.getRelatedData(videoId).firstOrNull() }?.let { answer ->
-                (answer as? Resource.Success)?.data?.first?.filter { !it.artists.isNullOrEmpty() }
+                (answer as? Resource.Success)?.data?.let { (tracks, continuation) ->
+                    tracks.filter { !it.artists.isNullOrEmpty() } to continuation
+                }
             }
         }
 

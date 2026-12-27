@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.domain.data.model.personal.smartShuffled
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.browse.artist.ResultAlbum
@@ -228,7 +229,7 @@ class AlbumViewModel(
             makeToast(getString(Res.string.playlist_is_empty))
             return
         }
-        val shuffleList = uiState.value.listTrack.shuffled()
+        val shuffleList = uiState.value.listTrack.smartShuffled()
         val randomIndex = shuffleList.indices.random()
         setQueueData(
             QueueData.Data(

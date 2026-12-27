@@ -22,6 +22,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import com.maxrave.common.MERGING_DATA_TYPE
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.AudioOutput
 import com.maxrave.domain.data.player.EightDEffect
@@ -3534,14 +3535,17 @@ internal class CrossfadeExoPlayerAdapter(
             return
         }
 
-        val indices = playlist.indices.toMutableList()
+        var indices = playlist.indices.toMutableList()
 
         val currentIndex = localCurrentMediaItemIndex
         if (currentIndex in indices) {
             indices.removeAt(currentIndex)
         }
 
-        indices.shuffle()
+        indices =
+            SmartShuffle
+                .order(indices, { playlist[it].mediaId }, { playlist[it].metadata.artist }, playlist.getOrNull(currentIndex)?.metadata?.artist)
+                .toMutableList()
 
         if (currentIndex in playlist.indices) {
             indices.add(0, currentIndex)

@@ -11,6 +11,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.player.GenericMediaItem
 import com.maxrave.domain.data.player.GenericMediaMetadata
 import com.maxrave.domain.data.player.GenericPlaybackParameters
@@ -426,7 +427,7 @@ class ExoPlayerAdapter(
         }
 
         // Create list of all indices
-        val indices = (0..<mediaItemCount).toMutableList()
+        var indices = (0..<mediaItemCount).toMutableList()
 
         // If we have a current track, keep it at current position
         val currentIndex = currentMediaItemIndex
@@ -435,7 +436,14 @@ class ExoPlayerAdapter(
         }
 
         // Shuffle the remaining indices
-        indices.shuffle()
+        indices =
+            SmartShuffle
+                .order(
+                    indices,
+                    { exoPlayer.getMediaItemAt(it).mediaId },
+                    { exoPlayer.getMediaItemAt(it).mediaMetadata.artist?.toString() },
+                    currentMediaItem?.metadata?.artist,
+                ).toMutableList()
 
         // If we have a current track, insert it at the beginning
         if (currentIndex in (0..<mediaItemCount)) {

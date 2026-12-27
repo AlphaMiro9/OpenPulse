@@ -1214,6 +1214,9 @@
     <string name="op_personal_title">Personal suggestions</string>
     <string name="op_personal_enable">Build the start page from your taste</string>
     <string name="op_personal_enable_description">Worked out on this device only, from what you hear, like and skip. The analysis is never sent anywhere.</string>
+    <string name="op_personal_listening">Let listening learn along</string>
+    <string name="op_personal_listening_description">Shuffle brings favourites early and keeps artists apart. When you skip songs, a radio changes direction. Your playlists and albums keep their order.</string>
+    <string name="op_radio_other_direction">The radio takes another direction</string>
     <string name="op_personal_artists_description">Pick artists your start page should build on</string>
     <string name="op_personal_learned_description">See it and take out what doesn't fit</string>
     <string name="op_personal_reset">Reset suggestions</string>

@@ -5,6 +5,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
+import com.maxrave.domain.data.model.personal.smartShuffled
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADED
 import com.maxrave.domain.data.entities.DownloadState.STATE_DOWNLOADING
 import com.maxrave.domain.data.entities.PlaylistEntity
@@ -455,7 +456,7 @@ class PlaylistViewModel(
 
     /** Plays the songs already loaded in a random order, for when YouTube cannot be asked; false when there are none. */
     private fun playLoadedTracksShuffled(data: PlaylistState): Boolean {
-        val shuffled = tracks.value.shuffled()
+        val shuffled = tracks.value.smartShuffled()
         val first = shuffled.firstOrNull() ?: return false
         setQueueData(
             QueueData.Data(

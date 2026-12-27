@@ -219,6 +219,8 @@ import simpmusic.composeapp.generated.resources.op_personal_reset_button
 import simpmusic.composeapp.generated.resources.op_personal_reset
 import simpmusic.composeapp.generated.resources.op_personal_learned_description
 import simpmusic.composeapp.generated.resources.op_personal_enable_description
+import simpmusic.composeapp.generated.resources.op_personal_listening
+import simpmusic.composeapp.generated.resources.op_personal_listening_description
 import simpmusic.composeapp.generated.resources.op_personal_enable
 import simpmusic.composeapp.generated.resources.op_personal_artists_description
 import simpmusic.composeapp.generated.resources.op_learned_title
@@ -640,6 +642,7 @@ fun SettingScreen(
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val personalHomeEnabled by viewModel.personalHomeEnabled.collectAsStateWithLifecycle()
+    val personalListeningEnabled by viewModel.personalListeningEnabled.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
     val wrappedViewModel: WrappedViewModel = koinViewModel()
     val wrappedOverview by wrappedViewModel.overview.collectAsStateWithLifecycle()
@@ -2031,6 +2034,11 @@ fun SettingScreen(
                         title = stringResource(Res.string.op_personal_enable),
                         subtitle = stringResource(Res.string.op_personal_enable_description),
                         switch = (personalHomeEnabled to { viewModel.setPersonalHomeEnabled(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.op_personal_listening),
+                        subtitle = stringResource(Res.string.op_personal_listening_description),
+                        switch = (personalListeningEnabled to { viewModel.setPersonalListeningEnabled(it) }),
                     )
                     SettingItem(
                         title = stringResource(Res.string.op_artists_title),

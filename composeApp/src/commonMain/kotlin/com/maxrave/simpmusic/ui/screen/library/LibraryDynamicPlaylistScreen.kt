@@ -42,6 +42,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.common.Config
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.extension.now
@@ -679,7 +680,7 @@ fun LibraryDynamicPlaylistScreen(
                             if (type is LibraryDynamicPlaylistType.TopTracks) {
                                 val data = analyticsUIState.topTracks.data
                                 if (!data.isNullOrEmpty()) {
-                                    val shuffled = data.shuffled()
+                                    val shuffled = SmartShuffle.order(data, { it.second.videoId }, { it.second.artistName?.firstOrNull() })
                                     val first = shuffled.first().second
                                     sharedViewModel.setQueueData(
                                         QueueData.Data(

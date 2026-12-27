@@ -86,6 +86,12 @@ interface MediaPlayerHandler {
 
     fun getRelated(videoId: String)
 
+    /** The queue goes on with this radio once its songs run out. */
+    fun continueRadio(
+        radioId: String,
+        continuation: String?,
+    )
+
     fun setQueueData(queueData: QueueData.Data)
 
     fun getCurrentMediaItem(): GenericMediaItem?
@@ -405,6 +411,9 @@ sealed class ToastType(
     extra: String? = null,
 ) {
     data object ExplicitContent : ToastType()
+
+    /** The radio changed after songs were skipped. */
+    data object OtherDirection : ToastType()
 
     data class PlayerError(
         val error: String,

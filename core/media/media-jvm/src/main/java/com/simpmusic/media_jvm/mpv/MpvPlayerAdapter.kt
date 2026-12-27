@@ -1,6 +1,7 @@
 package com.simpmusic.media_jvm.mpv
 
 import com.maxrave.common.MERGING_DATA_TYPE
+import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.player.AppOnScreen
 import com.maxrave.domain.data.player.AudioEffects
 import com.maxrave.domain.data.player.AudioOutput
@@ -3241,13 +3242,16 @@ class MpvPlayerAdapter(
             return
         }
 
-        val indices = playlist.indices.toMutableList()
+        var indices = playlist.indices.toMutableList()
         val currentIndex = localCurrentMediaItemIndex
         if (currentIndex in indices) {
             indices.removeAt(currentIndex)
         }
 
-        indices.shuffle()
+        indices =
+            SmartShuffle
+                .order(indices, { playlist[it].mediaId }, { playlist[it].metadata.artist }, playlist.getOrNull(currentIndex)?.metadata?.artist)
+                .toMutableList()
 
         if (currentIndex in playlist.indices) {
             indices.add(0, currentIndex)

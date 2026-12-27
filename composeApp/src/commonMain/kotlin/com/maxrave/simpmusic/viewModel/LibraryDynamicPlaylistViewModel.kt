@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
+import com.maxrave.domain.data.model.personal.smartShuffledSongs
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.entities.SongEntity
@@ -360,7 +361,7 @@ class LibraryDynamicPlaylistViewModel(
     fun shuffle(type: LibraryDynamicPlaylistType) {
         val targetList = getSongList(type)
         if (targetList.isEmpty()) return
-        val shuffledList = targetList.shuffled()
+        val shuffledList = targetList.smartShuffledSongs()
         val firstTrack = shuffledList.first()
         setQueueData(
             QueueData.Data(

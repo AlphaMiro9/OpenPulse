@@ -190,6 +190,22 @@ jobs:
             dist/OpenPulse-Desktop-macOS-*/**/*.dmg
             dist/OpenPulse-Desktop-Linux-*/**/*.AppImage
 
+  # Lists the new release on zapstore.dev. Runs after the GitHub release, which zsp reads the APK from.
+  zapstore:
+    needs: release
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish to Zapstore
+        env:
+          SIGN_WITH: ${{ secrets.ZAPSTORE_SIGN_WITH }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: bash tools/store/zapstore.sh publish -q
+
   # OpenPulse Dev: every push to main replaces the pre-release "dev" with the new build, which the
   # dev app's updater follows. Pre-releases never count as "latest", so normal users don't see it.
   # Like the release, a failed desktop build (no free Mac) only leaves its installer out.

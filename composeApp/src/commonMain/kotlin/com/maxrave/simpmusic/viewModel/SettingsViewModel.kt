@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.domain.data.model.personal.SOUND_PER_OUTPUT_KEY
 import com.maxrave.simpmusic.ui.theme.toAppScale
 import com.maxrave.simpmusic.ui.theme.AppScale
 import androidx.lifecycle.viewModelScope
@@ -48,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -130,6 +132,25 @@ class SettingsViewModel(
 
     fun setPersonalListeningEnabled(enabled: Boolean) {
         viewModelScope.launch { personalHomeRepository.setListeningEnabled(enabled) }
+    }
+
+    val personalOrderEnabled: StateFlow<Boolean> =
+        personalHomeRepository.orderEnabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setPersonalOrderEnabled(enabled: Boolean) {
+        viewModelScope.launch { personalHomeRepository.setOrderEnabled(enabled) }
+    }
+
+    val soundPerOutput: StateFlow<Boolean> =
+        dataStoreManager
+            .getString(SOUND_PER_OUTPUT_KEY)
+            .map { it != DataStoreManager.FALSE }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setSoundPerOutput(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(SOUND_PER_OUTPUT_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+        }
     }
 
     val personalHomeEnabled: StateFlow<Boolean> =
@@ -1500,6 +1521,7 @@ class SettingsViewModel(
                     // it — has already dropped every cached playlist, album and artist and left the
                     // songs behind. Nothing resumes it afterwards, so it has to run to the end.
                     withContext(NonCancellable) {
+                        personalHomeRepository.forgetOpened()
                         // Paired: leave the pairing first, so nothing synced lands after the wipe and
                         // the wipe itself never reaches the other device. The wipe goes on regardless.
                         try {

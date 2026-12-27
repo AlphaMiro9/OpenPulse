@@ -13,6 +13,8 @@ data class AudioOutput(
     val name: String,
     val kind: AudioOutputKind,
     val isActive: Boolean,
+    /** Names the same headphones or speaker again after unplugging or a restart, unlike [id]. Empty while unknown. */
+    val soundId: String = "$kind|$name",
 )
 
 enum class AudioOutputKind {

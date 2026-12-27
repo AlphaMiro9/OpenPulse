@@ -1,6 +1,11 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.maxrave.domain.data.model.personal.Likings
+import com.maxrave.domain.data.model.personal.OwnMatches
+import com.maxrave.domain.data.model.personal.PersonalOrder
+import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
 import com.maxrave.domain.data.entities.SearchHistory
@@ -19,6 +24,7 @@ import com.maxrave.domain.utils.toQueryList
 import com.maxrave.logger.LogLevel
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -96,6 +102,7 @@ class SearchViewModel(
     private val dataStoreManager: DataStoreManager,
     private val searchRepository: SearchRepository,
     private val homeRepository: HomeRepository,
+    private val personalHomeRepository: PersonalHomeRepository,
 ) : BaseViewModel() {
     private val _searchScreenUIState = MutableStateFlow<SearchScreenUIState>(SearchScreenUIState.Empty)
     val searchScreenUIState: StateFlow<SearchScreenUIState> get() = _searchScreenUIState.asStateFlow()
@@ -219,8 +226,9 @@ class SearchViewModel(
                 when (values) {
                     is Resource.Success -> {
                         values.data?.let { songsList ->
+                            val likings = personalHomeRepository.likings()
                             _searchScreenState.update { state ->
-                                state.copy(searchSongsResult = songsList)
+                                state.copy(searchSongsResult = songsList.likedFirst(likings))
                             }
                         }
                         _searchScreenUIState.value = SearchScreenUIState.Success
@@ -366,12 +374,13 @@ class SearchViewModel(
                             .map { it.value }
                     }
 
+                val likings = personalHomeRepository.likings()
                 _searchScreenState.update { state ->
                     state.copy(
                         searchType = SearchType.ALL,
-                        searchAllResult = ArrayList(ranked),
-                        searchSongsResult = song,
-                        searchArtistsResult = artist,
+                        searchAllResult = ranked.likedFirst(likings),
+                        searchSongsResult = song.likedFirst(likings),
+                        searchArtistsResult = artist.likedFirst(likings),
                         searchAlbumsResult = album,
                         searchPlaylistsResult = playlist,
                         searchVideosResult = video,
@@ -387,8 +396,14 @@ class SearchViewModel(
         }
     }
 
+    private var suggestJob: Job? = null
+
+    /** The listener's own artists and songs at once, YouTube's suggestions behind them when they come. */
     fun suggestQuery(query: String) {
-        viewModelScope.launch {
+        suggestJob?.cancel()
+        suggestJob = viewModelScope.launch {
+            val own = personalHomeRepository.ownMatches(query).toResults()
+            _searchScreenState.update { it.copy(suggestYTItems = own) }
             searchRepository.getSuggestQuery(query).collect { values ->
                 when (values) {
                     is Resource.Success -> {
@@ -396,7 +411,7 @@ class SearchViewModel(
                             _searchScreenState.update { state ->
                                 state.copy(
                                     suggestQueries = suggestData.queries,
-                                    suggestYTItems = suggestData.recommendedItems,
+                                    suggestYTItems = (own + suggestData.recommendedItems).distinctBy { it.rankingId() ?: it },
                                 )
                             }
                         }
@@ -567,6 +582,54 @@ class SearchViewModel(
         }
     }
 }
+
+private fun OwnMatches.toResults(): List<SearchResultType> =
+    artists.map { artist ->
+        ArtistsResult(
+            artist = artist.name,
+            browseId = artist.channelId,
+            category = "",
+            radioId = "",
+            resultType = "artist",
+            shuffleId = "",
+            thumbnails = listOfNotNull(artist.thumbnail?.let { Thumbnail(544, it, 544) }),
+        )
+    } +
+        songs.map { song ->
+            SongsResult(
+                album = song.album,
+                artists = song.artists,
+                category = null,
+                duration = song.duration,
+                durationSeconds = song.durationSeconds,
+                feedbackTokens = song.feedbackTokens,
+                isExplicit = song.isExplicit,
+                resultType = "song",
+                thumbnails = song.thumbnails,
+                title = song.title,
+                videoId = song.videoId,
+                videoType = song.videoType,
+                year = song.year.orEmpty(),
+            )
+        }
+
+/** What the listener likes moved up in YouTube Music's own order. */
+private fun <T : SearchResultType> List<T>.likedFirst(likings: Likings?): ArrayList<T> =
+    if (likings == null) {
+        ArrayList(this)
+    } else {
+        ArrayList(
+            PersonalOrder.ranked(this) { item ->
+                when (item) {
+                    is SongsResult -> likings.of(item.videoId, item.artists.orEmpty().map { it.id })
+                    is VideosResult -> likings.of(item.videoId, item.artists.orEmpty().map { it.id })
+                    is AlbumsResult -> likings.of(null, item.artists.map { it.id })
+                    is ArtistsResult -> likings.of(null, listOf(item.browseId))
+                    else -> 0.0
+                }
+            },
+        )
+    }
 
 /** The id YouTube Music's search ranking knows this result by. */
 private fun SearchResultType.rankingId(): String? =

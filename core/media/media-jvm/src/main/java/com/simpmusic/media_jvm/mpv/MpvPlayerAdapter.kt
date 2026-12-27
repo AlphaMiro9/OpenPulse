@@ -101,6 +101,8 @@ class MpvPlayerAdapter(
             Logger.e(TAG, "libmpv not available — playback will fail until mpv is installed.")
         }
 
+        watchSystemOutput()
+
         // Load crossfade settings
         coroutineScope.launch {
             dataStoreManager.crossfadeEnabled.collect { enabled ->
@@ -1384,6 +1386,8 @@ class MpvPlayerAdapter(
     private val _audioOutputs = MutableStateFlow<List<AudioOutput>>(emptyList())
     override val audioOutputs: StateFlow<List<AudioOutput>> = _audioOutputs.asStateFlow()
 
+    override val systemKeepsVolume: Boolean = false
+
     /** The mpv device the user picked, or null for mpv's `auto` (the system default). */
     @Volatile
     private var preferredAudioDevice: String? = null
@@ -1477,8 +1481,47 @@ class MpvPlayerAdapter(
         handle.currentAudioOutputDriver()?.let { audioOutputDriver = it }
         val driver = audioOutputDriver ?: return
         val json = handle.audioDeviceListJson() ?: return
-        _audioOutputs.value = parseAudioOutputs(json, driver, handle.audioDevice())
+        _audioOutputs.value = parseAudioOutputs(json, driver, handle.audioDevice(), systemOutput)
     }
+
+    /** Where the system sends the sound while this app leaves the choice to it. Empty until Linux has said so. */
+    @Volatile
+    private var systemOutput: String = if (com.sun.jna.Platform.isLinux()) "" else MPV_AUTO_DEVICE
+
+    // mpv follows the system from the speaker to a headset without a word, so Linux is asked itself.
+    private fun watchSystemOutput() {
+        if (!com.sun.jna.Platform.isLinux()) return
+        coroutineScope.launch(Dispatchers.IO) {
+            var misses = 0
+            while (isActive && misses < 3) {
+                if (internalState == InternalState.PLAYING) {
+                    val output = readSystemOutput()
+                    if (output == null) misses++ else misses = 0
+                    if (output != null && output != systemOutput) {
+                        systemOutput = output
+                        refreshAudioOutputs()
+                    }
+                }
+                delay(SYSTEM_OUTPUT_CHECK_MS)
+            }
+            // Neither PipeWire nor PulseAudio answers: the system's choice counts as one output.
+            if (isActive && systemOutput.isEmpty()) {
+                systemOutput = MPV_AUTO_DEVICE
+                refreshAudioOutputs()
+            }
+        }
+    }
+
+    private fun readSystemOutput(): String? =
+        ask("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@")?.let { NODE_NAME.find(it)?.groupValues?.get(1) }
+            ?: ask("pactl", "get-default-sink")?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun ask(vararg command: String): String? =
+        runCatching {
+            val process = ProcessBuilder(*command).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+            val answer = process.inputStream.bufferedReader().readText()
+            answer.takeIf { process.waitFor() == 0 }
+        }.getOrNull()
 
     // ========== Listener Management ==========
 
@@ -3558,6 +3601,8 @@ private const val MPV_AUTO_DEVICE = "auto"
 // The lyrics background's bass: how long a failed load waits (a failed decode re-runs the whole
 // track), and how many tracks stay in memory.
 private const val BASS_RETRY_MS = 30_000L
+private const val SYSTEM_OUTPUT_CHECK_MS = 5_000L
+private val NODE_NAME = Regex("""node\.name\s*=\s*"([^"]+)"""")
 private const val MAX_BASS_ENVELOPES = 8
 
 /**
@@ -3573,6 +3618,7 @@ internal fun parseAudioOutputs(
     json: String?,
     driver: String?,
     activeDevice: String?,
+    systemOutput: String = MPV_AUTO_DEVICE,
 ): List<AudioOutput> {
     if (json == null || driver == null) return emptyList()
     val entries = runCatching { Json.parseToJsonElement(json).jsonArray }.getOrNull() ?: return emptyList()
@@ -3588,6 +3634,7 @@ internal fun parseAudioOutputs(
                 // mpv says nothing about what a device is, so the type is left open.
                 kind = AudioOutputKind.OTHER,
                 isActive = name == active,
+                soundId = name.substringAfter('/'),
             )
         }
     val systemDefault =
@@ -3596,6 +3643,7 @@ internal fun parseAudioOutputs(
             name = "",
             kind = AudioOutputKind.DEVICE_SPEAKER,
             isActive = active == MPV_AUTO_DEVICE || devices.none { it.isActive },
+            soundId = systemOutput,
         )
     return listOf(systemDefault) + devices
 }

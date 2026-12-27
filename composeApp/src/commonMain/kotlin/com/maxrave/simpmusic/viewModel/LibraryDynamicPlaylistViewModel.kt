@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.common.Config.REMOVED_SONG_DATE_TIME
+import com.maxrave.domain.data.model.personal.HiddenTaste
 import com.maxrave.domain.data.model.personal.smartShuffledSongs
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.DownloadState
@@ -14,9 +15,11 @@ import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.ArtistRepository
 import com.maxrave.domain.repository.CacheRepository
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.toArrayListTrack
+import com.maxrave.domain.utils.toSongEntity
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.simpmusic.ui.screen.home.analytics.monthFullNameResource
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
@@ -40,6 +43,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import org.koin.core.component.inject
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_home_hidden_done
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.removed_download
 import simpmusic.composeapp.generated.resources.wrapped_recap_month
@@ -50,6 +54,7 @@ class LibraryDynamicPlaylistViewModel(
     private val artistRepository: ArtistRepository,
     private val analyticsRepository: AnalyticsRepository,
     private val cacheRepository: CacheRepository,
+    private val personalHomeRepository: PersonalHomeRepository,
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
 
@@ -107,6 +112,10 @@ class LibraryDynamicPlaylistViewModel(
     /** The local Replay Mix, loaded on demand like the recap: see [loadReplayMixSongs]. */
     private val _listReplayMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
     val listReplayMixSong: StateFlow<List<SongEntity>> get() = _listReplayMixSong
+
+    /** One of the app's own mixes, the same songs as on its card. */
+    private val _listPersonalMixSong: MutableStateFlow<List<SongEntity>> = MutableStateFlow(emptyList())
+    val listPersonalMixSong: StateFlow<List<SongEntity>> get() = _listPersonalMixSong
 
     init {
         getFavoriteSong()
@@ -222,6 +231,27 @@ class LibraryDynamicPlaylistViewModel(
         }
     }
 
+    fun getPersonalMix(type: LibraryDynamicPlaylistType.Personal) {
+        viewModelScope.launch {
+            val songs = personalHomeRepository.mix(type.kind)?.tracks.orEmpty().map { it.toSongEntity() }
+            _listPersonalMixSong.value = songs
+            // Stored like a radio's songs: adding several of them to a playlist only finds songs
+            // that are in the database.
+            songs.forEach { songRepository.insertSong(it.copy(inLibrary = REMOVED_SONG_DATE_TIME)).firstOrNull() }
+        }
+    }
+
+    /** Never suggested again, and gone from the list at once. */
+    fun hide(item: HiddenTaste) {
+        _listPersonalMixSong.update { songs ->
+            songs.filterNot { if (item.isArtist) item.id in it.artistId.orEmpty() else it.videoId == item.id }
+        }
+        viewModelScope.launch {
+            personalHomeRepository.hide(item)
+            makeToast(getString(Res.string.op_home_hidden_done))
+        }
+    }
+
     /**
      * Removes the downloads behind the Downloaded list's multi-select action, the same way the
      * song menu's Download toggle does.
@@ -282,7 +312,7 @@ class LibraryDynamicPlaylistViewModel(
                 else -> getString(type.name())
             }
         // A mix is named on its own, as YouTube's mixes are: "Replay Mix", not "Playlist Replay Mix".
-        if (type == LibraryDynamicPlaylistType.ReplayMix) return name
+        if (type == LibraryDynamicPlaylistType.ReplayMix || type is LibraryDynamicPlaylistType.Personal) return name
         return "${getString(Res.string.playlist)} $name"
     }
 
@@ -300,6 +330,7 @@ class LibraryDynamicPlaylistViewModel(
                 LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value to listDownloadedSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Cached -> listCachedSong.value to listCachedSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.ReplayMix -> listReplayMixSong.value to listReplayMixSong.value.find { it.videoId == videoId }
+                is LibraryDynamicPlaylistType.Personal -> listPersonalMixSong.value to listPersonalMixSong.value.find { it.videoId == videoId }
                 LibraryDynamicPlaylistType.Followed -> return
                 LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value to listMostPlayedSong.value.find { it.videoId == videoId }
                 is LibraryDynamicPlaylistType.MonthlyRecap ->
@@ -332,6 +363,7 @@ class LibraryDynamicPlaylistViewModel(
             LibraryDynamicPlaylistType.Downloaded -> listDownloadedSong.value
             LibraryDynamicPlaylistType.Cached -> listCachedSong.value
             LibraryDynamicPlaylistType.ReplayMix -> listReplayMixSong.value
+            is LibraryDynamicPlaylistType.Personal -> listPersonalMixSong.value
             LibraryDynamicPlaylistType.MostPlayed -> listMostPlayedSong.value
             is LibraryDynamicPlaylistType.MonthlyRecap -> listMonthlyRecapSong.value
             is LibraryDynamicPlaylistType.ArtistLiked -> listArtistLikedSong.value

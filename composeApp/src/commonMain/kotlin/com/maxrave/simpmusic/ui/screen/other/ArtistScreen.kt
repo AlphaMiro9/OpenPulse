@@ -85,6 +85,7 @@ import com.kyant.backdrop.highlight.Highlight
 import com.maxrave.common.Config
 import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.Content
+import com.maxrave.domain.data.model.personal.OpenedPlace
 import com.maxrave.domain.data.model.searchResult.songs.Artist
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
@@ -113,6 +114,7 @@ import com.maxrave.simpmusic.ui.component.AddToPlaylistModalBottomSheet
 import com.maxrave.simpmusic.ui.component.BarEnter
 import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.CenterLoadingBox
+import com.maxrave.simpmusic.ui.component.RememberOpened
 import com.maxrave.simpmusic.ui.component.rememberHolderPainter
 import com.maxrave.simpmusic.ui.component.DescriptionView
 import com.maxrave.simpmusic.ui.component.EndOfPage
@@ -190,6 +192,7 @@ fun ArtistScreen(
     navController: NavController,
 ) {
     val artistScreenState by viewModel.artistScreenState.collectAsStateWithLifecycle()
+    (artistScreenState as? ArtistScreenState.Success)?.data?.let { RememberOpened(OpenedPlace.Kind.ARTIST, channelId, it.title, it.imageUrl) }
     val isFollowed by viewModel.followed.collectAsStateWithLifecycle()
     val artistMotion by viewModel.artistMotion.collectAsStateWithLifecycle()
     // Header plays the artist's animated artwork by default; the top-right toggle swaps it for

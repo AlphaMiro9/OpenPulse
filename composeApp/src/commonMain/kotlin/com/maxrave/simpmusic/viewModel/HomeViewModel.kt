@@ -3,10 +3,12 @@ package com.maxrave.simpmusic.viewModel
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
+import com.maxrave.domain.data.model.browse.album.Track
 import com.maxrave.domain.data.model.home.HomeDataCombine
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.mood.Mood
 import com.maxrave.domain.data.model.personal.HiddenTaste
+import com.maxrave.domain.data.model.personal.PersonalMix
 import com.maxrave.domain.data.model.personal.PersonalShelf
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.manager.DataStoreManager
@@ -18,6 +20,7 @@ import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
+import com.maxrave.simpmusic.ui.component.title
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -39,6 +42,7 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
 import simpmusic.composeapp.generated.resources.op_home_hidden_done
+import simpmusic.composeapp.generated.resources.op_home_mixes
 import simpmusic.composeapp.generated.resources.op_home_new_from_artists
 import simpmusic.composeapp.generated.resources.op_home_quick_picks
 import simpmusic.composeapp.generated.resources.op_home_similar_to
@@ -337,6 +341,9 @@ class HomeViewModel(
             is PersonalShelf.QuickPicks ->
                 HomeItem(contents = cards, title = getString(Res.string.op_home_quick_picks), itemsPerColumn = 4, isPersonal = true)
 
+            is PersonalShelf.Mixes ->
+                HomeItem(contents = emptyList(), title = getString(Res.string.op_home_mixes), isPersonal = true, mixes = mixes)
+
             is PersonalShelf.SimilarTo ->
                 HomeItem(
                     contents = contents,
@@ -367,14 +374,22 @@ class HomeViewModel(
     /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs, or a personal shelf's own. */
     fun playAll(item: HomeItem) {
         item.playAllEndpoint?.let { return playFromEndpoint(it, item.title) }
-        val tracks = item.contents.filter { !it?.videoId.isNullOrEmpty() }.mapNotNullTo(arrayListOf()) { it?.toTrack() }
+        play(item.contents.filter { !it?.videoId.isNullOrEmpty() }.mapNotNull { it?.toTrack() }, item.title)
+    }
+
+    fun playMix(mix: PersonalMix) = play(mix.tracks, getString(mix.kind.title()))
+
+    private fun play(
+        tracks: List<Track>,
+        name: String,
+    ) {
         val first = tracks.firstOrNull() ?: return
         setQueueData(
             QueueData.Data(
-                listTracks = tracks,
+                listTracks = ArrayList(tracks),
                 firstPlayedTrack = first,
                 playlistId = null,
-                playlistName = item.title,
+                playlistName = name,
                 playlistType = PlaylistType.PLAYLIST,
                 continuation = null,
             ),

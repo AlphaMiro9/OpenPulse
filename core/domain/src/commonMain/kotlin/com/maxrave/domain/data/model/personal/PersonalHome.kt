@@ -41,6 +41,10 @@ sealed interface PersonalShelf {
         val cards: List<Content>,
     ) : PersonalShelf
 
+    data class Mixes(
+        val mixes: List<PersonalMix>,
+    ) : PersonalShelf
+
     data class SimilarTo(
         val artist: TasteArtist,
         val contents: List<Content>,

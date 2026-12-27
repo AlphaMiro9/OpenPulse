@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import com.maxrave.domain.data.model.personal.OpenedPlace
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.barBlurStyle
@@ -53,6 +54,7 @@ import com.maxrave.simpmusic.ui.component.BarEnter
 import com.maxrave.simpmusic.ui.component.BarExit
 import com.maxrave.simpmusic.ui.component.DownloadingIndicator
 import com.maxrave.simpmusic.ui.component.GlassAlertDialog
+import com.maxrave.simpmusic.ui.component.RememberOpened
 import com.maxrave.simpmusic.ui.icon.Search
 import com.maxrave.simpmusic.ui.icon.Close
 import androidx.compose.runtime.CompositionLocalProvider
@@ -231,6 +233,8 @@ fun LocalPlaylistScreen(
 ) {
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.id == id) RememberOpened(OpenedPlace.Kind.LOCAL_PLAYLIST, id.toString(), uiState.title, uiState.thumbnail)
 
     val aiPainter = rememberVectorPainter(SimpIcons.TipsAndUpdates)
     val limit = 1.5f

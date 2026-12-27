@@ -225,6 +225,9 @@ interface MediaPlayerInterface {
     val audioOutputs: StateFlow<List<AudioOutput>>
         get() = NO_AUDIO_OUTPUTS
 
+    /** Whether the system keeps a volume for each output itself, as Android does. */
+    val systemKeepsVolume: Boolean get() = true
+
     /**
      * Route playback to the output with [id], or back to the system's own choice when [id] is null.
      *

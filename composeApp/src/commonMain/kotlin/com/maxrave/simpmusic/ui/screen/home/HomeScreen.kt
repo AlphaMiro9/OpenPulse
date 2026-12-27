@@ -148,6 +148,7 @@ import com.maxrave.simpmusic.ui.component.LocalUserStarted
 import com.maxrave.simpmusic.ui.component.MoodMomentAndGenreHomeItem
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
+import com.maxrave.simpmusic.ui.component.PersonalMixesRow
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
@@ -883,7 +884,9 @@ fun HomeScreen(
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
                                     if (getPlatform() != Platform.Android) Spacer(modifier = Modifier.height(8.dp))
-                                    if (item.isPersonal && item.itemsPerColumn != null) {
+                                    if (item.mixes.isNotEmpty()) {
+                                        PersonalMixesRow(item.title, item.mixes, navController, onPlay = viewModel::playMix)
+                                    } else if (item.isPersonal && item.itemsPerColumn != null) {
                                         QuickPicks(homeItem = item, navController = navController, viewModel = viewModel)
                                     } else if (item.title == stringResource(Res.string.quick_picks)) {
                                         AnimatedVisibility(

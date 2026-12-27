@@ -5,6 +5,7 @@ import com.eygraber.uri.Uri
 import com.maxrave.common.Config
 import com.maxrave.common.VIDEO_QUEUE_ID
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.personal.PersonalOrder
 import com.maxrave.domain.data.model.pulse.PulseChannel
 import com.maxrave.domain.data.model.pulse.PulseChannelRef
 import com.maxrave.domain.data.model.pulse.PulseExplore
@@ -15,8 +16,10 @@ import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.PlaylistType
 import com.maxrave.domain.mediaservice.handler.QueueData
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.VideoRepository
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -64,6 +67,7 @@ private const val START_TRENDING_PER_LIST = 8
 class VideosViewModel(
     private val videoRepository: VideoRepository,
     private val dataStoreManager: DataStoreManager,
+    private val personalHomeRepository: PersonalHomeRepository,
 ) : BaseViewModel() {
     private val _tab = MutableStateFlow(VideosTab.FEED)
     val tab: StateFlow<VideosTab> = _tab.asStateFlow()
@@ -139,10 +143,15 @@ class VideosViewModel(
                 (0 until START_TRENDING_PER_LIST)
                     .flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }
                     .distinctBy { it.id }
+                    .byTaste()
             // Nothing at all: the next visit tries again.
             if (_startTrending.value.isEmpty()) startLoaded = false
         }
     }
+
+    /** Channels watched to the end first, what was seen already last. */
+    private suspend fun List<PulseVideo>.byTaste(): List<PulseVideo> =
+        personalHomeRepository.videoLikings()?.let { PersonalOrder.videos(this, it, Clock.System.now().toEpochMilliseconds()) } ?: this
 
     /** Loads the feed the first time the video home is shown. */
     fun ensureFeed() {
@@ -171,7 +180,7 @@ class VideosViewModel(
                 _explore.value = VideoListState(loading = true)
                 videoRepository
                     .explore(_exploreKind.value)
-                    .onSuccess { _explore.value = VideoListState(items = it) }
+                    .onSuccess { _explore.value = VideoListState(items = it.byTaste()) }
                     .onFailure { e -> _explore.value = VideoListState(error = e.message ?: e.toString()) }
             }
     }
@@ -192,7 +201,7 @@ class VideosViewModel(
             _feed.update { it.copy(loading = true, error = null) }
             videoRepository
                 .subscriptionFeed()
-                .onSuccess { list -> _feed.value = VideoListState(items = list) }
+                .onSuccess { list -> _feed.value = VideoListState(items = list.byTaste()) }
                 .onFailure { e -> _feed.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
         }
     }

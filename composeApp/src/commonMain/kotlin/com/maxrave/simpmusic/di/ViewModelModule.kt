@@ -61,6 +61,7 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
@@ -71,7 +72,7 @@ val viewModelModule =
         }
         // Only one of these resolves on a given platform: Desktop binds the host repository, Android the
         // sender. Koin resolves dependencies when a ViewModel is created, not when it is declared.
-        viewModel { VideosViewModel(get(), get()) }
+        viewModel { VideosViewModel(get(), get(), get()) }
         viewModel { LoginSyncHostViewModel(get()) }
         viewModel { LoginSyncSenderViewModel(get(), get()) }
         viewModel { LibrarySyncHostViewModel(get()) }
@@ -100,10 +101,12 @@ val viewModelModule =
                 get(),
                 get(),
                 get(),
+                get(),
             )
         }
         viewModel {
             LibraryDynamicPlaylistViewModel(
+                get(),
                 get(),
                 get(),
                 get(),

@@ -56,6 +56,11 @@ object TasteScore {
     private const val SKIPPED = 0.2
     private const val ABANDONED = 0.5
 
+    private const val FINISHED = 0.85
+
+    /** So many plays' worth of doubt before a song counts as one for a certain time of day. */
+    private const val LEANING_DOUBT = 1.5
+
     /** Skips this close together are a search for something else, not that many verdicts. */
     private const val SEARCHING_MILLIS = 5L * 60 * 1000
 
@@ -173,6 +178,40 @@ object TasteScore {
     ): Boolean =
         !song.unwanted && song.lasting >= 3 && song.lastHeard != null &&
             now.millis() - song.lastHeard.millis() > 30 * MILLIS_PER_DAY
+
+    /**
+     * How much more than usual each song is heard at the time [moment] stands for: 1 is no more than
+     * the rest of the music, 3 three times as much. A single play moves it only a little.
+     */
+    fun leanings(
+        plays: List<SongPlaySample>,
+        moment: PersonalMixKind,
+        now: LocalDateTime,
+        since: LocalDateTime? = null,
+    ): Map<String, Double> {
+        val weighed =
+            plays
+                .filter { it.share() >= SKIPPED && (since == null || it.timestamp >= since) }
+                .map { it to it.share() * faded(it.timestamp, now, LASTING_HALF_LIFE_DAYS) }
+        val all = weighed.sumOf { it.second }
+        val usual = if (all > 0) weighed.filter { moment.covers(it.first.timestamp) }.sumOf { it.second } / all else 0.0
+        if (usual <= 0) return emptyMap()
+        return weighed
+            .groupBy { it.first.videoId }
+            .mapValues { (_, events) ->
+                val then = events.filter { moment.covers(it.first.timestamp) }.sumOf { it.second }
+                ((then + usual * LEANING_DOUBT) / (events.sumOf { it.second } + LEANING_DOUBT) / usual).coerceIn(0.2, 4.0)
+            }
+    }
+
+    /** What was heard or watched to its end, or nearly. */
+    fun finished(plays: List<SongPlaySample>): Set<String> = plays.filter { it.share() >= FINISHED }.mapTo(HashSet()) { it.videoId }
+
+    /** Whole weeks since [at]. */
+    fun weeksSince(
+        at: LocalDateTime,
+        now: LocalDateTime,
+    ): Int = ((now.millis() - at.millis()) / MILLIS_PER_DAY / 7).toInt()
 
     /**
      * A draw in which the heavier entries tend to come first, so the page changes without becoming

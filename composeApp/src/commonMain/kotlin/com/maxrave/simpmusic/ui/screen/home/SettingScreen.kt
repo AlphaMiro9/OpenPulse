@@ -212,6 +212,8 @@ import com.maxrave.simpmusic.viewModel.RecentSearchStyle
 import com.maxrave.simpmusic.viewModel.SearchViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_personal_order
+import simpmusic.composeapp.generated.resources.op_personal_order_description
 import simpmusic.composeapp.generated.resources.op_personal_title
 import simpmusic.composeapp.generated.resources.op_personal_reset_description
 import simpmusic.composeapp.generated.resources.op_personal_reset_confirm
@@ -256,6 +258,8 @@ import simpmusic.composeapp.generated.resources.ai_api_key
 import simpmusic.composeapp.generated.resources.back_to_list
 import simpmusic.composeapp.generated.resources.op_analytics_description
 import simpmusic.composeapp.generated.resources.op_back
+import simpmusic.composeapp.generated.resources.op_sound_per_output
+import simpmusic.composeapp.generated.resources.op_sound_per_output_description
 import simpmusic.composeapp.generated.resources.op_wrapped_enable
 import simpmusic.composeapp.generated.resources.op_recent_searches
 import simpmusic.composeapp.generated.resources.op_recent_searches_buttons
@@ -643,6 +647,8 @@ fun SettingScreen(
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
     val personalHomeEnabled by viewModel.personalHomeEnabled.collectAsStateWithLifecycle()
     val personalListeningEnabled by viewModel.personalListeningEnabled.collectAsStateWithLifecycle()
+    val personalOrderEnabled by viewModel.personalOrderEnabled.collectAsStateWithLifecycle()
+    val soundPerOutput by viewModel.soundPerOutput.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
     val wrappedViewModel: WrappedViewModel = koinViewModel()
     val wrappedOverview by wrappedViewModel.overview.collectAsStateWithLifecycle()
@@ -1858,6 +1864,12 @@ fun SettingScreen(
                             }
                         }
                     }
+                    SettingItem(
+                        title = stringResource(Res.string.op_sound_per_output),
+                        subtitle = stringResource(Res.string.op_sound_per_output_description),
+                        smallSubtitle = true,
+                        switch = (soundPerOutput to { viewModel.setSoundPerOutput(it) }),
+                    )
                     // Beside the equalizer rather than in its own group: all three are the same kind of
                     // thing — one stored setting reshaping the audio on both backends — and a user
                     // hunting for "reverb" looks wherever the sound settings are, not under a heading
@@ -2039,6 +2051,11 @@ fun SettingScreen(
                         title = stringResource(Res.string.op_personal_listening),
                         subtitle = stringResource(Res.string.op_personal_listening_description),
                         switch = (personalListeningEnabled to { viewModel.setPersonalListeningEnabled(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.op_personal_order),
+                        subtitle = stringResource(Res.string.op_personal_order_description),
+                        switch = (personalOrderEnabled to { viewModel.setPersonalOrderEnabled(it) }),
                     )
                     SettingItem(
                         title = stringResource(Res.string.op_artists_title),

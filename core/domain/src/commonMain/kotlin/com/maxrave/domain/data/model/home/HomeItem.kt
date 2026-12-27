@@ -1,5 +1,6 @@
 package com.maxrave.domain.data.model.home
 
+import com.maxrave.domain.data.model.personal.PersonalMix
 import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.data.model.streams.YouTubeWatchEndpoint
 
@@ -23,6 +24,8 @@ data class HomeItem(
     val playAllEndpoint: YouTubeWatchEndpoint? = null,
     /** Put together on this device from the listener's own history, not sent by YouTube. */
     val isPersonal: Boolean = false,
+    /** Set on the one shelf that shows the app's own mixes instead of [contents]. */
+    val mixes: List<PersonalMix> = emptyList(),
 ) {
     /**
      * Where the section's "More" button leads on YouTube Music — a browse page, not a play action.

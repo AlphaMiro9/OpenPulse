@@ -131,6 +131,8 @@ import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.maxrave.data.io.readLocalImageBytes
+import com.maxrave.domain.data.model.personal.SuggestionReason
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.data.entities.DownloadState
 import com.maxrave.domain.data.model.browse.album.Track
@@ -198,6 +200,7 @@ import com.maxrave.simpmusic.ui.icon.Speed
 import com.maxrave.simpmusic.ui.icon.Sync
 import com.maxrave.simpmusic.ui.icon.SyncDisabled
 import com.maxrave.simpmusic.ui.icon.ThumbDownOutline
+import com.maxrave.simpmusic.ui.icon.TipsAndUpdates
 import com.maxrave.simpmusic.ui.icon.Tune
 import com.maxrave.simpmusic.ui.icon.TrendingUp
 import com.maxrave.simpmusic.ui.icon.Update
@@ -299,6 +302,7 @@ import simpmusic.composeapp.generated.resources.op_pitch_up
 import simpmusic.composeapp.generated.resources.op_selected
 import simpmusic.composeapp.generated.resources.op_speed_down
 import simpmusic.composeapp.generated.resources.op_speed_up
+import simpmusic.composeapp.generated.resources.op_why_title
 import simpmusic.composeapp.generated.resources.pitch
 import simpmusic.composeapp.generated.resources.play_next
 import simpmusic.composeapp.generated.resources.playback_speed
@@ -1430,7 +1434,7 @@ fun NowPlayingBottomSheet(
     onYouTubeDislike: (videoId: String) -> Unit = {},
     /** Set while a video plays (the fullscreen player): adds the video quality row. */
     showVideoQuality: Boolean = false,
-    /** Set when opened from a personal shelf: adds the rows that keep this song or its artist out of it. */
+    /** Set when opened from a personal shelf: says why the song is there and adds the rows that keep this song or its artist out of it. */
     onHide: ((HiddenTaste) -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
@@ -1769,6 +1773,8 @@ fun NowPlayingBottomSheet(
                         },
                     )
                     if (onHide != null && song != null) {
+                        val personal = koinInject<PersonalHomeRepository>()
+                        remember(song.videoId) { personal.reason(song.videoId) }?.let { SuggestionReasonRow(it) }
                         ActionButton(icon = SimpIcons.ThumbDownOutline, text = Res.string.op_home_hide_song) {
                             hideModalBottomSheet()
                             onHide(HiddenTaste(song.videoId, song.title, isArtist = false))
@@ -2164,6 +2170,21 @@ private const val SheetLightOverDarkTint = 0.75f
  * The top of a sheet that acts on one item — artwork, title and a subtitle line — and the divider
  * under it. Every sheet that names its item uses this, so they all read the same.
  */
+/** "Why am I seeing this?", answered above the two rows that would change it. */
+@Composable
+private fun SuggestionReasonRow(reason: SuggestionReason) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(SimpIcons.TipsAndUpdates, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        Column(Modifier.padding(start = 22.dp)) {
+            Text(stringResource(Res.string.op_why_title), style = typo().bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(reason.text(), style = typo().labelSmall, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
 @Composable
 fun SheetItemHeader(
     thumbnail: String?,

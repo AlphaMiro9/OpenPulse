@@ -1,6 +1,13 @@
 package com.maxrave.domain.repository
 
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.personal.Likings
+import com.maxrave.domain.data.model.personal.OpenedPlace
+import com.maxrave.domain.data.model.personal.OwnMatches
+import com.maxrave.domain.data.model.personal.PersonalMix
+import com.maxrave.domain.data.model.personal.PersonalMixKind
+import com.maxrave.domain.data.model.personal.SuggestionReason
+import com.maxrave.domain.data.model.personal.VideoLikings
 import com.maxrave.domain.data.model.personal.HiddenTaste
 import com.maxrave.domain.data.model.personal.LearnedTaste
 import com.maxrave.domain.data.model.personal.PersonalShelf
@@ -57,6 +64,35 @@ interface PersonalHomeRepository {
 
     /** Empty while nothing is known about the listener. [refresh] mixes a new selection. */
     suspend fun shelves(refresh: Boolean): List<PersonalShelf>
+
+    /** One of the app's own mixes, the same as on its card; null when there is too little for it yet. */
+    suspend fun mix(kind: PersonalMixKind): PersonalMix?
+
+    /** Why the song was suggested, or null when it was not. */
+    fun reason(videoId: String): SuggestionReason?
+
+    /** Whether search, library and videos follow the listener's taste. */
+    val orderEnabled: Flow<Boolean>
+
+    suspend fun setOrderEnabled(enabled: Boolean)
+
+    /** The listener's own artists and songs that match [query], the best liked first. */
+    suspend fun ownMatches(query: String): OwnMatches
+
+    /** For putting search results in order; null while that is switched off or nothing is known. */
+    suspend fun likings(): Likings?
+
+    /** For putting videos in order; null while that is switched off or nothing was watched. */
+    suspend fun videoLikings(): VideoLikings?
+
+    /** Notes that a playlist, an album or an artist was opened, for [usualPlaces]. */
+    suspend fun opened(place: OpenedPlace)
+
+    /** What the listener usually opens around this time. */
+    val usualPlaces: Flow<List<OpenedPlace>>
+
+    /** Forgets when what was opened, along with the listening history. */
+    suspend fun forgetOpened()
 
     suspend fun learned(): LearnedTaste
 

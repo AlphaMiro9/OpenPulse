@@ -42,6 +42,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.maxrave.common.Config
+import com.maxrave.domain.data.model.personal.PersonalMixKind
 import com.maxrave.domain.data.model.personal.SmartShuffle
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.SongEntity
@@ -68,6 +69,8 @@ import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionAction
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
 import com.maxrave.simpmusic.ui.component.selection.rememberSongSelectionState
+import com.maxrave.simpmusic.ui.component.subtitle
+import com.maxrave.simpmusic.ui.component.title
 import com.maxrave.simpmusic.ui.icon.ArrowBackIosNew
 import com.maxrave.simpmusic.ui.icon.Close
 import com.maxrave.simpmusic.ui.icon.Delete
@@ -155,6 +158,8 @@ fun LibraryDynamicPlaylistScreen(
     var tempCached by remember { mutableStateOf(emptyList<SongEntity>()) }
     val replayMix by viewModel.listReplayMixSong.collectAsStateWithLifecycle()
     var tempReplayMix by remember { mutableStateOf(emptyList<SongEntity>()) }
+    val personalMix by viewModel.listPersonalMixSong.collectAsStateWithLifecycle()
+    var tempPersonalMix by remember { mutableStateOf(emptyList<SongEntity>()) }
     val monthlyRecap by viewModel.listMonthlyRecapSong.collectAsStateWithLifecycle()
     var tempMonthlyRecap by remember { mutableStateOf(emptyList<SongEntity>()) }
     val artistLiked by viewModel.listArtistLikedSong.collectAsStateWithLifecycle()
@@ -183,6 +188,9 @@ fun LibraryDynamicPlaylistScreen(
         if (parsed == LibraryDynamicPlaylistType.Cached) {
             viewModel.getCachedSong()
         }
+        if (parsed is LibraryDynamicPlaylistType.Personal) {
+            viewModel.getPersonalMix(parsed)
+        }
         // Read on every visit too: the mix changes once a day.
         if (parsed == LibraryDynamicPlaylistType.ReplayMix) {
             viewModel.getReplayMixSong()
@@ -195,13 +203,14 @@ fun LibraryDynamicPlaylistScreen(
 
     // Keyed on the downloaded list as well: a download removed while searching has to leave the
     // filtered list too, not only the full one.
-    LaunchedEffect(query, downloaded) {
+    LaunchedEffect(query, downloaded, personalMix) {
         tempFavorite = favorite.filter { it.matches(query) }
         tempFollowed = followed.filter { it.name.contains(query, ignoreCase = true) }
         tempMostPlayed = mostPlayed.filter { it.matches(query) }
         tempDownloaded = downloaded.filter { it.matches(query) }
         tempCached = cached.filter { it.matches(query) }
         tempReplayMix = replayMix.filter { it.matches(query) }
+        tempPersonalMix = personalMix.filter { it.matches(query) }
         tempMonthlyRecap = monthlyRecap.filter { it.matches(query) }
         tempArtistLiked = artistLiked.filter { it.matches(query) }
         tempTopTracks =
@@ -437,6 +446,14 @@ fun LibraryDynamicPlaylistScreen(
                         }
                     }
 
+                    is LibraryDynamicPlaylistType.Personal -> {
+                        if (query.isNotEmpty() && showSearchBar) {
+                            tempPersonalMix
+                        } else {
+                            personalMix
+                        }
+                    }
+
                     // Kept as an explicit branch rather than an `else`: the three cases above are
                     // reachable only because the `if` chain around this block has already ruled
                     // out every other object, and an `else` here would silently swallow the next
@@ -560,6 +577,7 @@ fun LibraryDynamicPlaylistScreen(
             },
             navController = navController,
             song = song,
+            onHide = if (LibraryDynamicPlaylistType.toType(type) is LibraryDynamicPlaylistType.Personal) viewModel::hide else null,
             onRemoveFromCache =
                 if (LibraryDynamicPlaylistType.toType(type) == LibraryDynamicPlaylistType.Cached) {
                     { viewModel.removeFromCache(song.videoId) }
@@ -590,6 +608,8 @@ fun LibraryDynamicPlaylistScreen(
                     stringResource(Res.string.album_length, cached.size.toString(), "")
                 LibraryDynamicPlaylistType.ReplayMix ->
                     stringResource(Res.string.replay_mix_subtitle)
+                is LibraryDynamicPlaylistType.Personal ->
+                    stringResource(type.kind.subtitle())
                 LibraryDynamicPlaylistType.Followed ->
                     "${followed.size} ${stringResource(Res.string.artists)}"
                 is LibraryDynamicPlaylistType.MonthlyRecap ->
@@ -760,6 +780,10 @@ fun LibraryDynamicPlaylistScreen(
                                     (if (query.isNotEmpty() && showSearchBar) tempReplayMix else replayMix)
                                         .map { it.videoId }
 
+                                is LibraryDynamicPlaylistType.Personal ->
+                                    (if (query.isNotEmpty() && showSearchBar) tempPersonalMix else personalMix)
+                                        .map { it.videoId }
+
                                 is LibraryDynamicPlaylistType.ArtistLiked ->
                                     (if (query.isNotEmpty() && showSearchBar) tempArtistLiked else artistLiked)
                                         .map { it.videoId }
@@ -833,6 +857,11 @@ sealed class LibraryDynamicPlaylistType {
      */
     data object ReplayMix : LibraryDynamicPlaylistType()
 
+    /** One of the mixes the app puts together from what is heard on this device. */
+    data class Personal(
+        val kind: PersonalMixKind,
+    ) : LibraryDynamicPlaylistType()
+
     /**
      * The three top lists carry the period they were opened for, so the list on screen is the one
      * the user was looking at rather than whatever period this screen's own view model starts on.
@@ -903,6 +932,7 @@ sealed class LibraryDynamicPlaylistType {
             Downloaded -> Res.string.downloaded
             Cached -> Res.string.cached
             ReplayMix -> Res.string.replay_mix
+            is Personal -> kind.title()
             is TopAlbums -> Res.string.your_top_albums
             is TopArtists -> Res.string.your_top_artists
             is TopTracks -> Res.string.your_top_tracks
@@ -975,6 +1005,7 @@ sealed class LibraryDynamicPlaylistType {
             Downloaded -> "downloaded"
             Cached -> "cached"
             ReplayMix -> "replay_mix"
+            is Personal -> PERSONAL_PREFIX + kind.name.lowercase()
             is TopAlbums -> TOP_ALBUMS + periodSuffix()
             is TopArtists -> TOP_ARTISTS + periodSuffix()
             is TopTracks -> TOP_TRACKS + periodSuffix()
@@ -985,6 +1016,7 @@ sealed class LibraryDynamicPlaylistType {
         }
 
     companion object {
+        private const val PERSONAL_PREFIX = "personal_mix_"
         private const val RECAP_PREFIX = "recap_"
         private const val ARTIST_LIKED_PREFIX = "artist_liked_"
         private const val TOP_TRACKS = "top_tracks"
@@ -1003,7 +1035,8 @@ sealed class LibraryDynamicPlaylistType {
                 TOP_ARTISTS -> TopArtists()
                 TOP_TRACKS -> TopTracks()
                 else ->
-                    parseTopList(input)
+                    PersonalMixKind.entries.firstOrNull { input == PERSONAL_PREFIX + it.name.lowercase() }?.let { Personal(it) }
+                        ?: parseTopList(input)
                         ?: parseMonthlyRecap(input)
                         ?: parseArtistLiked(input)
                         ?: throw IllegalArgumentException("Unknown type: $input")

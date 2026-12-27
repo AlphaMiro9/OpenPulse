@@ -8,7 +8,15 @@ import com.maxrave.domain.data.model.browse.artist.ArtistBrowse
 import com.maxrave.domain.data.model.home.Content
 import com.maxrave.domain.data.model.personal.HiddenTaste
 import com.maxrave.domain.data.model.personal.LearnedTaste
+import com.maxrave.domain.data.model.personal.Likings
+import com.maxrave.domain.data.model.personal.OpenedPlace
+import com.maxrave.domain.data.model.personal.OwnMatches
+import com.maxrave.domain.data.model.personal.PersonalMix
+import com.maxrave.domain.data.model.personal.PersonalMixKind
+import com.maxrave.domain.data.model.personal.PersonalOrder
 import com.maxrave.domain.data.model.personal.PersonalShelf
+import com.maxrave.domain.data.model.personal.SuggestionReason
+import com.maxrave.domain.data.model.personal.VideoLikings
 import com.maxrave.domain.data.model.personal.PersonalTasteState
 import com.maxrave.domain.data.model.personal.RadioTurn
 import com.maxrave.domain.data.model.personal.ShuffleTaste
@@ -31,10 +39,13 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -45,8 +56,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.hours
@@ -59,6 +74,22 @@ private const val STATE_KEY = "personal_taste_state"
 private const val ENABLED_KEY = "personal_home_enabled"
 
 private const val LISTENING_KEY = "personal_listening_enabled"
+
+private const val ORDER_KEY = "personal_order_enabled"
+private const val PLACES_KEY = "personal_opened_places"
+private const val NEW_MIX_KEY = "personal_new_mix"
+
+/** How many known songs a mix for a time of day takes, and how many new ones go in between. */
+private const val MOMENT_KNOWN = 24
+private const val MOMENT_FRESH = 16
+private const val MOMENT_LEAST_KNOWN = 5
+private const val MOMENT_SEEDS = 4
+private const val REDISCOVER_SONGS = 30
+private const val REDISCOVER_LEAST = 6
+private const val NEW_SONGS = 30
+private const val NEW_LEAST = 10
+private const val NEW_SEEDS = 8
+private const val USUAL_PLACES = 6
 
 private const val HISTORY_DAYS = 365
 private const val QUICK_PICKS = 24
@@ -90,6 +121,14 @@ internal class PersonalHomeRepositoryImpl(
     private val related = Answers<Pair<List<Track>, String?>>()
     private val artists = Answers<ArtistBrowse>()
     private var seed = Random.nextInt()
+
+    // Outlives the page that asked: the weekly mix is worth finishing even when nobody waits for it.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mixes = HashMap<String, PersonalMix>()
+    private val mixLock = Mutex()
+    private val weekly = Mutex()
+    private var reasons: Map<String, SuggestionReason> = emptyMap()
+    private var kept: Pair<TimeMark, Taste>? = null
 
     override val enabled: Flow<Boolean> =
         dataStoreManager.getString(ENABLED_KEY).map { it != DataStoreManager.FALSE }.distinctUntilChanged()
@@ -128,6 +167,7 @@ internal class PersonalHomeRepositoryImpl(
                 picked = state.picked.filterNot { it.channelId == item.id },
             )
         }
+        kept = null
         refreshShuffle()
     }
 
@@ -140,6 +180,11 @@ internal class PersonalHomeRepositoryImpl(
         related.clear()
         artists.clear()
         localDataSource.deleteAllSongSkips()
+        mixLock.withLock { mixes.clear() }
+        dataStoreManager.putString(NEW_MIX_KEY, "")
+        forgetOpened()
+        kept = null
+        reasons = emptyMap()
         update { PersonalTasteState(since = now()) }
         refreshShuffle()
     }
@@ -175,7 +220,8 @@ internal class PersonalHomeRepositoryImpl(
                 val quickPicks = async { quickPicks(taste) }
                 val similar = rowArtists.map { async { similarTo(it, taste) } }
                 val fresh = async { newReleases(taste) }
-                listOfNotNull(quickPicks.await()) + similar.awaitAll().filterNotNull().let { rows ->
+                val mixes = async { mixShelf(taste) }
+                listOfNotNull(quickPicks.await(), mixes.await()) + similar.awaitAll().filterNotNull().let { rows ->
                     rows.take(1) + listOfNotNull(fresh.await()) + rows.drop(1)
                 }
             }
@@ -200,11 +246,18 @@ internal class PersonalHomeRepositoryImpl(
         val songTastes: Map<String, SongTaste>,
         val names: Map<String, TasteArtist>,
         val openness: Double,
+        /** For each part of the day it is now: how much more than usual a song is heard then. */
+        val leanings: Map<PersonalMixKind, Map<String, Double>>,
     ) {
         val isEmpty get() = songs.isEmpty() && artists.isEmpty()
 
         fun allows(track: Track) = track.videoId !in avoided && track.videoId !in resting && track.artists.orEmpty().none { it.id in avoided }
     }
+
+    /** The taste as of a moment ago, for what asks again with every letter typed. */
+    private suspend fun recentTaste(): Taste =
+        kept?.takeIf { it.first.elapsedNow() < 30.seconds }?.second
+            ?: taste().also { kept = TimeSource.Monotonic.markNow() to it }
 
     private suspend fun taste(): Taste =
         withContext(Dispatchers.IO) {
@@ -268,6 +321,10 @@ internal class PersonalHomeRepositoryImpl(
                 songTastes = known,
                 names = names,
                 openness = TasteScore.openness(plays.filter { it.videoId in entities }, state.since),
+                leanings =
+                    PersonalMixKind.momentsAt(now).associateWith { moment ->
+                        TasteScore.leanings(plays.filter { it.videoId in entities }, moment, now, state.since)
+                    },
             )
         }
 
@@ -424,6 +481,10 @@ internal class PersonalHomeRepositoryImpl(
                 TasteScore
                     .atMost(3, mixed) { track -> track.artists?.firstOrNull()?.let { it.id ?: it.name } }
                     .take(QUICK_PICKS)
+            explain(
+                familiar.associate { it.track.videoId to reasonFor(it, taste) } +
+                    freshReasons(fresh, (seeds + extraSeeds).distinct().take(SEEDS).zip(radios), fromArtists, taste),
+            )
             val cards = tracks.mapNotNull { it.toCard() }
             if (cards.isEmpty()) null else PersonalShelf.QuickPicks(cards)
         }
@@ -459,6 +520,7 @@ internal class PersonalHomeRepositoryImpl(
                     ) { track -> track.artists?.firstOrNull()?.id }
                     .take(10)
                     .mapNotNull { it.toCard() }
+            explain(songCards.mapNotNull { it.videoId }.associateWith { SuggestionReason.SimilarTo(artist.name) })
             val artistCards = alike.take(6).map { artistCard(it.browseId, it.title, it.thumbnails) }
             val cards = TasteScore.inTurn(listOf(songCards, artistCards, albums.awaitAll().filterNotNull())) { it.videoId ?: it.browseId ?: it }
             if (cards.size < 4) null else PersonalShelf.SimilarTo(artist.copy(thumbnail = page.thumbnails?.lastOrNull()?.url), cards)
@@ -488,6 +550,279 @@ internal class PersonalHomeRepositoryImpl(
             val cards = TasteScore.inTurn(perArtist) { it.browseId ?: it }.take(20)
             if (cards.isEmpty()) null else PersonalShelf.NewFromArtists(cards)
         }
+
+    // ===== The mixes =====
+
+    private suspend fun mixShelf(taste: Taste): PersonalShelf? =
+        coroutineScope {
+            val moments = PersonalMixKind.momentsAt(now()).map { async { mix(it, taste) } }
+            val forgotten = async { mix(PersonalMixKind.REDISCOVER, taste) }
+            // New once a week with quite a few questions to YouTube Music: the page does not wait for it.
+            val new = scope.async { mix(PersonalMixKind.NEW_FOR_YOU, taste) }
+            val found = moments.awaitAll() + withTimeoutOrNull(3.seconds) { new.await() } + forgotten.await()
+            found.filterNotNull().ifEmpty { null }?.let { PersonalShelf.Mixes(it) }
+        }
+
+    override suspend fun mix(kind: PersonalMixKind): PersonalMix? = withContext(Dispatchers.IO) { mix(kind, taste()) }
+
+    /** The same mix all day, or all week, so what was on the card is what opens. */
+    private suspend fun mix(
+        kind: PersonalMixKind,
+        taste: Taste,
+    ): PersonalMix? {
+        if (taste.isEmpty) return null
+        val today = now().date
+        val monday = today.minus(today.dayOfWeek.ordinal, DateTimeUnit.DAY).toString()
+        val key = kind.name + if (kind.isMoment) today.toString() else monday
+        val mix =
+            mixLock.withLock { mixes[key] } ?: when (kind) {
+                PersonalMixKind.REDISCOVER -> rediscover(taste, key.hashCode())
+                PersonalMixKind.NEW_FOR_YOU -> weekly.withLock { newForYou(taste, monday, key.hashCode()) }
+                else -> momentMix(kind, taste, key.hashCode())
+            }?.let { tracks -> PersonalMix(kind, tracks) }
+                ?.also { mixLock.withLock { mixes[key] = it } }
+        // Hidden or skipped again and again since then.
+        return mix?.copy(tracks = mix.tracks.filter { it.isWanted(taste) })?.takeIf { it.tracks.isNotEmpty() }
+    }
+
+    private fun Track.isWanted(taste: Taste) = videoId !in taste.avoided && artists.orEmpty().none { it.id in taste.avoided }
+
+    private suspend fun momentMix(
+        moment: PersonalMixKind,
+        taste: Taste,
+        seed: Int,
+    ): List<Track>? {
+        val now = now()
+        val leanings = taste.leanings[moment].orEmpty()
+
+        fun leaning(song: KnownSong) = leanings[song.track.videoId] ?: 1.0
+        val drawn =
+            TasteScore.draw(taste.songs.take(POOL * 3), seed, { it.track.videoId }) { song ->
+                song.taste.value * leaning(song).pow(1.5) * TasteScore.rested(song.taste, now)
+            }
+        val known = TasteScore.atMost(3, drawn) { it.artistIds.firstOrNull() }.take(MOMENT_KNOWN)
+        if (known.size < MOMENT_LEAST_KNOWN) return null
+        val seeds = TasteScore.atMost(1, known) { it.artistIds.firstOrNull() }.take(MOMENT_SEEDS).map { it.track.videoId }
+        val radios = radiosOf(seeds)
+        val fresh = TasteScore.atMost(2, unknown(radios, taste)) { it.artists?.firstOrNull()?.id }.take(MOMENT_FRESH)
+        explain(
+            known.associate { song ->
+                song.track.videoId to if (leaning(song) > 1.2) SuggestionReason.FitsMoment(moment) else reasonFor(song, taste)
+            } + freshReasons(fresh, seeds.zip(radios), emptyList(), taste),
+        )
+        // Three songs in five are known ones, so the mix feels like home and still brings something new.
+        val tracks = known.map { it.track }.chunked(3).zipLongest(fresh.chunked(2))
+        return apart(tracks.notIn(emptyList()), null)
+    }
+
+    private fun <T> List<List<T>>.zipLongest(other: List<List<T>>): List<T> =
+        (0 until maxOf(size, other.size)).flatMap { getOrNull(it).orEmpty() + other.getOrNull(it).orEmpty() }
+
+    private suspend fun rediscover(
+        taste: Taste,
+        seed: Int,
+    ): List<Track>? {
+        val now = now()
+        val songs =
+            TasteScore
+                .atMost(
+                    3,
+                    TasteScore.draw(taste.songs.filter { TasteScore.forgotten(it.taste, now) }, seed, { it.track.videoId }) { it.taste.lasting },
+                ) { it.artistIds.firstOrNull() }
+                .take(REDISCOVER_SONGS)
+        if (songs.size < REDISCOVER_LEAST) return null
+        explain(songs.associate { it.track.videoId to reasonFor(it, taste) })
+        return apart(songs.map { it.track }.notIn(emptyList()), null)
+    }
+
+    @Serializable
+    private class StoredMix(
+        val week: String,
+        val tracks: List<Track>,
+        /** For each song the one it goes with. */
+        val because: Map<String, String> = emptyMap(),
+    )
+
+    private suspend fun newForYou(
+        taste: Taste,
+        week: String,
+        seed: Int,
+    ): List<Track>? {
+        val stored =
+            dataStoreManager
+                .getString(NEW_MIX_KEY)
+                .first()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { json.decodeFromString<StoredMix>(it) }.getOrNull() }
+        if (stored?.week == week) {
+            explain(stored.because.mapValues { SuggestionReason.GoesWith(it.value) })
+            return stored.tracks
+        }
+        val drawn = TasteScore.draw(taste.songs.take(POOL), seed, { it.track.videoId }) { it.taste.value }
+        val seeds = TasteScore.atMost(1, drawn) { it.artistIds.firstOrNull() }.take(NEW_SEEDS).map { it.track.videoId }
+        val radios = radiosOf(seeds)
+        // Too few answers, offline for one: asked again next time instead of keeping a thin mix all week.
+        if (radios.count { it.isNotEmpty() } * 2 < seeds.size) return null
+        val tracks =
+            TasteScore.atMost(2, unknown(radios, taste)) { it.artists?.firstOrNull()?.id }.take(NEW_SONGS)
+        if (tracks.size < NEW_LEAST) return null
+        val why = freshReasons(tracks, seeds.zip(radios), emptyList(), taste)
+        explain(why)
+        val mix = apart(tracks, null)
+        dataStoreManager.putString(
+            NEW_MIX_KEY,
+            json.encodeToString(StoredMix(week, mix, why.mapNotNull { (id, reason) -> (reason as? SuggestionReason.GoesWith)?.let { id to it.title } }.toMap())),
+        )
+        return mix
+    }
+
+    private suspend fun radiosOf(seeds: List<String>): List<List<Track>> =
+        coroutineScope { seeds.map { async { related(it).orEmpty() } }.awaitAll() }
+
+    /** Songs from [radios] the listener has never met in any version, what several of them name first. */
+    private fun unknown(
+        radios: List<List<Track>>,
+        taste: Taste,
+    ): List<Track> {
+        val met = taste.songTastes.keys
+        return TasteScore
+            .agree(radios, { it.videoId }) { track ->
+                if (track.videoId in met || !taste.allows(track)) {
+                    0.0
+                } else {
+                    liftedBy(track.artists?.firstOrNull()?.id?.let { taste.artistScores[it] } ?: 0.0)
+                }
+            }.notIn(taste.songs.map { it.track })
+    }
+
+    // ===== Why it is suggested =====
+
+    override fun reason(videoId: String): SuggestionReason? = reasons[videoId]
+
+    private suspend fun explain(more: Map<String, SuggestionReason>) = mixLock.withLock { reasons = reasons + more }
+
+    private fun reasonFor(
+        song: KnownSong,
+        taste: Taste,
+    ): SuggestionReason {
+        val now = now()
+        val moment = taste.leanings.entries.firstOrNull { (it.value[song.track.videoId] ?: 0.0) > 1.4 }?.key
+        val lastHeard = song.taste.lastHeard
+        return when {
+            lastHeard != null && TasteScore.forgotten(song.taste, now) -> SuggestionReason.LongAgo(TasteScore.weeksSince(lastHeard, now))
+            song.taste.liking >= 3 -> SuggestionReason.HeardOften
+            moment != null -> SuggestionReason.FitsMoment(moment)
+            else -> SuggestionReason.HeardGladly
+        }
+    }
+
+    /** A new song is there because of the first radio that names it, or as one of a liked artist's best. */
+    private fun freshReasons(
+        tracks: List<Track>,
+        radios: List<Pair<String, List<Track>>>,
+        fromArtists: List<List<Track>>,
+        taste: Taste,
+    ): Map<String, SuggestionReason> {
+        val because = HashMap<String, SuggestionReason>()
+        val titles = taste.songs.associate { it.track.videoId to it.track.title } + fromArtists.flatten().associate { it.videoId to it.title }
+        radios.forEach { (seed, songs) ->
+            val title = titles[seed] ?: return@forEach
+            songs.forEach { song -> if (song.videoId !in because) because[song.videoId] = SuggestionReason.GoesWith(title) }
+        }
+        fromArtists.flatten().forEach { song ->
+            song.artists?.firstOrNull()?.name?.let { because[song.videoId] = SuggestionReason.ByArtist(it) }
+        }
+        return tracks.mapNotNull { track -> because[track.videoId]?.let { track.videoId to it } }.toMap()
+    }
+
+    // ===== Search, videos and library =====
+
+    override val orderEnabled: Flow<Boolean> =
+        dataStoreManager.getString(ORDER_KEY).map { it != DataStoreManager.FALSE }.distinctUntilChanged()
+
+    override suspend fun setOrderEnabled(enabled: Boolean) =
+        dataStoreManager.putString(ORDER_KEY, if (enabled) DataStoreManager.TRUE else DataStoreManager.FALSE)
+
+    override suspend fun ownMatches(query: String): OwnMatches =
+        withContext(Dispatchers.IO) {
+            if (query.isBlank() || !orderEnabled.first()) return@withContext OwnMatches()
+            val taste = recentTaste()
+            val found =
+                taste.songs.map { it.track }.filter { track ->
+                    PersonalOrder.matches(query, track.title + " " + track.artists.orEmpty().joinToString(" ") { it.name })
+                }
+            OwnMatches(
+                artists =
+                    taste.artists
+                        .filter { PersonalOrder.matches(query, it.name) }
+                        .take(2)
+                        .map { artist -> artist.copy(thumbnail = artist.thumbnail ?: artists.kept(artist.channelId)?.thumbnails?.lastOrNull()?.url) },
+                songs = found.notIn(emptyList()).take(3),
+            )
+        }
+
+    override suspend fun likings(): Likings? =
+        withContext(Dispatchers.IO) {
+            if (!orderEnabled.first()) return@withContext null
+            val taste = recentTaste()
+            // Typed by name, so nothing hidden or skipped is pushed down here, only what is liked goes up.
+            if (taste.isEmpty) null else Likings(taste.songTastes.mapValues { it.value.value }, taste.artistScores.filterValues { it > 0 })
+        }
+
+    override suspend fun videoLikings(): VideoLikings? =
+        withContext(Dispatchers.IO) {
+            if (!orderEnabled.first()) return@withContext null
+            val now = now()
+            val since = state.first().since
+            val from = now.beforeXDays(HISTORY_DAYS)
+            val plays = (localDataSource.getAllSongPlaysSince(from) + localDataSource.getSongSkipsSince(from)).filter { since == null || it.timestamp >= since }
+            val videos =
+                plays
+                    .map { it.videoId }
+                    .distinct()
+                    .chunked(IN_CHUNK)
+                    .flatMap { localDataSource.getSongByListVideoIdFull(it) }
+                    .filter { !MusicVideoType.isAudio(it.videoType) }
+                    .associateBy { it.videoId }
+            if (videos.isEmpty()) return@withContext null
+            val watched = plays.filter { it.videoId in videos }
+            val channels =
+                TasteScore.artists(
+                    songs = TasteScore.songs(watched, emptyMap(), now, since),
+                    artistsOf = { videos.getValue(it).channelIds() },
+                    picked = emptyList(),
+                    followed = emptyList(),
+                )
+            val byName =
+                videos.values
+                    .mapNotNull { video ->
+                        val score = channels[video.channelIds().firstOrNull()] ?: return@mapNotNull null
+                        video.artistName?.firstOrNull()?.lowercase()?.let { it to score }
+                    }.toMap()
+            VideoLikings(channels + byName, TasteScore.finished(watched))
+        }
+
+    private val places: Flow<List<OpenedPlace>> =
+        dataStoreManager.getString(PLACES_KEY).distinctUntilChanged().map { stored ->
+            stored?.takeIf { it.isNotEmpty() }?.let { runCatching { json.decodeFromString<List<OpenedPlace>>(it) }.getOrNull() }.orEmpty()
+        }
+
+    override suspend fun opened(place: OpenedPlace) {
+        // Part of the listening history: without that, nothing about opening is kept either.
+        if (!orderEnabled.first() || dataStoreManager.localTrackingEnabled.first() != DataStoreManager.TRUE) return
+        writes.withLock {
+            val before = places.first()
+            val after = PersonalOrder.opened(before, place, now())
+            if (after != before) dataStoreManager.putString(PLACES_KEY, json.encodeToString(after))
+        }
+    }
+
+    override val usualPlaces: Flow<List<OpenedPlace>> =
+        combine(orderEnabled, places) { enabled, places ->
+            if (enabled) PersonalOrder.usualNow(places, now(), USUAL_PLACES) else emptyList()
+        }
+
+    override suspend fun forgetOpened() = writes.withLock { dataStoreManager.putString(PLACES_KEY, "") }
 
     // ===== YouTube Music, asked about one song or one artist at a time =====
 

@@ -9,6 +9,7 @@ import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
+import com.maxrave.domain.data.model.personal.OpenedPlace
 import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.data.type.ChartItem
 import com.maxrave.domain.data.type.MonthlyRecapItem
@@ -21,6 +22,7 @@ import com.maxrave.domain.repository.AnalyticsRepository
 import com.maxrave.domain.repository.CacheRepository
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LocalPlaylistRepository
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.PlaylistRepository
 import com.maxrave.domain.repository.PodcastRepository
 import com.maxrave.domain.repository.SongRepository
@@ -68,6 +70,7 @@ class LibraryViewModel(
     private val albumRepository: AlbumRepository,
     private val podcastRepository: PodcastRepository,
     private val cacheRepository: CacheRepository,
+    private val personalHomeRepository: PersonalHomeRepository,
 ) : BaseViewModel() {
     private val _currentScreen: MutableStateFlow<LibraryChipType> = MutableStateFlow(LibraryChipType.YOUR_LIBRARY)
     val currentScreen: StateFlow<LibraryChipType> get() = _currentScreen.asStateFlow()
@@ -307,6 +310,20 @@ class LibraryViewModel(
             songRepository.getCanvasSong(max = 5).collect { data ->
                 _listCanvasSong.value = LocalResource.Success(data)
             }
+        }
+    }
+
+    private val _usualPlaces: MutableStateFlow<List<OpenedPlace>> = MutableStateFlow(emptyList())
+
+    /** What is usually opened around this time, read each time the screen is shown. */
+    val usualPlaces: StateFlow<List<OpenedPlace>> get() = _usualPlaces.asStateFlow()
+
+    fun refreshUsualPlaces() {
+        viewModelScope.launch {
+            val places = personalHomeRepository.usualPlaces.first()
+            // A playlist deleted since would open an empty page.
+            val playlists = localPlaylistRepository.getAllLocalPlaylists().first().mapTo(HashSet()) { it.id.toString() }
+            _usualPlaces.value = places.filter { it.kind != OpenedPlace.Kind.LOCAL_PLAYLIST || it.id in playlists }
         }
     }
 

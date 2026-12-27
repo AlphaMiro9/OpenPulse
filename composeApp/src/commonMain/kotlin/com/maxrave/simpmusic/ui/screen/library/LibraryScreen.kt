@@ -81,6 +81,7 @@ import com.maxrave.simpmusic.ui.component.LibraryTilingBox
 import com.maxrave.simpmusic.ui.component.ListenTogetherIconButton
 import com.maxrave.simpmusic.ui.component.TopBarBackWidth
 import com.maxrave.simpmusic.ui.component.TopSearch
+import com.maxrave.simpmusic.ui.component.UsualPlaces
 import com.maxrave.simpmusic.ui.component.topSearchSlot
 import com.maxrave.simpmusic.ui.component.selection.SelectedSongsBottomSheet
 import com.maxrave.simpmusic.ui.component.selection.SongSelectionTopAppBar
@@ -150,6 +151,8 @@ fun LibraryScreen(
     if (getPlatform() == Platform.Android) {
         LaunchedEffect(Unit) { viewModel.refreshCachedPreview() }
     }
+    val usualPlaces by viewModel.usualPlaces.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refreshUsualPlaces() }
     val replayMixPreview by viewModel.replayMixPreview.collectAsStateWithLifecycle()
     LaunchedEffect(localTrackingEnabled) {
         if (localTrackingEnabled) viewModel.refreshReplayMixPreview()
@@ -276,6 +279,7 @@ fun LibraryScreen(
                             ),
                         state = state,
                     ) {
+                        item { UsualPlaces(usualPlaces, navController) }
                         item {
                             // Replay Mix is ranked from playback_event, which local tracking fills.
                             LibraryTilingBox(

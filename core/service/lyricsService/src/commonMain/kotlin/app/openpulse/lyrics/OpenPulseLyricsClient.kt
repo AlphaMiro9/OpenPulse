@@ -159,14 +159,16 @@ class OpenPulseLyricsClient {
         q_artist: String,
         durationSeconds: Int?,
     ) = runCatching {
-        val rs =
+        val response =
             lyricsService
                 .searchBetterLyrics(
                     q_track = q_track,
                     q_artist = q_artist,
                     durationSeconds = durationSeconds,
-                ).body<BetterLyricsResponse>()
-        rs.ttml
+                )
+        // Without a key the server only hands out songs it already holds, and answers 401 for the rest.
+        if (response.status.value !in 200..299) error("BetterLyrics answered ${response.status.value}")
+        response.body<BetterLyricsResponse>().ttml
     }
 
     suspend fun searchAMArtist(

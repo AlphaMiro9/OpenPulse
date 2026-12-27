@@ -86,6 +86,7 @@ fun GlassSearchField(
     onOpen: () -> Unit = {},
     onFocusChange: (Boolean) -> Unit = {},
     onEscape: () -> Unit = {},
+    onClear: () -> Unit = { onTextChange("") },
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val focusManager = LocalFocusManager.current
@@ -154,7 +155,7 @@ fun GlassSearchField(
         }
         if (text.isNotEmpty()) {
             Box(
-                Modifier.size(32.dp).clip(CircleShape).clickable { onTextChange("") },
+                Modifier.size(32.dp).clip(CircleShape).clickable { onClear() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(SimpIcons.Close, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))

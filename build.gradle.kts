@@ -46,11 +46,12 @@ subprojects {
     // PipePipe and Brave both depend on com.github.TeamNewPipe:nanojson with different commit
     // hashes. Gradle's default resolver picks PipePipe's older 1d9e1aea... commit which lacks
     // JsonArray.streamAsJsonObjects(), causing NoSuchMethodError when Brave's fallback runs at
-    // runtime. Force the latest upstream commit (newer than both libs ship) across every module
-    // so the merged APK/JAR carries a nanojson with the API both extractors expect.
+    // runtime. Force the commit Brave is built against, which has every method either one calls.
+    // Not a newer one: from 3e5bd698 on, JsonObject.get() hands out lazy strings, which Brave's
+    // JsonUtils.getString() rejects as "Wrong data type" - every channel page came up without videos.
     configurations.all {
         resolutionStrategy {
-            force("com.github.TeamNewPipe:nanojson:c7a6c1c08d16b6d5ecded34758e6415e07be2166")
+            force("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
 
             // Kotaml retains Kaml's com.charleskorn.kaml package. Different Maven coordinates
             // otherwise let both copies reach DEX. Align root and platform-specific modules.

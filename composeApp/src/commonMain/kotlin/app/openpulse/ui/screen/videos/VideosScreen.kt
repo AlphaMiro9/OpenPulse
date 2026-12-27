@@ -249,6 +249,10 @@ fun VideosScreen(
                         query = query,
                         onQuery = viewModel::setQuery,
                         onSearch = { if (query.isNotBlank()) viewModel.search() },
+                        onClear = {
+                            viewModel.setQuery("")
+                            closeSearch()
+                        },
                         canGoBack = tab == VideosTab.SEARCH || navController.previousBackStackEntry != null,
                         onBack = { if (tab == VideosTab.SEARCH) closeSearch() else navController.navigateUp() },
                         onRefresh = refresh,
@@ -492,6 +496,7 @@ private fun VideosDesktopBar(
     query: String,
     onQuery: (String) -> Unit,
     onSearch: () -> Unit,
+    onClear: () -> Unit,
     canGoBack: Boolean,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
@@ -530,6 +535,7 @@ private fun VideosDesktopBar(
                         focus.clearFocus()
                         onSearch()
                     },
+                    onClear = onClear,
                     modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
                 )
             }

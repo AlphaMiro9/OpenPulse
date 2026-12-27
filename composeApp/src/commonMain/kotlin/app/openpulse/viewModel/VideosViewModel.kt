@@ -1,7 +1,6 @@
 package app.openpulse.viewModel
 
 import androidx.lifecycle.viewModelScope
-import com.eygraber.uri.Uri
 import app.openpulse.common.Config
 import app.openpulse.common.VIDEO_QUEUE_ID
 import app.openpulse.domain.data.model.browse.album.Track
@@ -19,25 +18,31 @@ import app.openpulse.domain.mediaservice.handler.QueueData
 import app.openpulse.domain.repository.PersonalHomeRepository
 import app.openpulse.domain.repository.VideoRepository
 import app.openpulse.viewModel.base.BaseViewModel
+import com.eygraber.uri.Uri
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getString
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.op_exported
 import openpulse.composeapp.generated.resources.op_import_failed
 import openpulse.composeapp.generated.resources.op_imported_channels
+import org.jetbrains.compose.resources.getString
 
 enum class VideosTab { FEED, EXPLORE, SEARCH, CHANNELS, WATCH_LATER, HISTORY }
 
@@ -119,6 +124,21 @@ class VideosViewModel(
     private var searchJob: Job? = null
 
     private var feedLoaded = false
+    private var feedJob: Job? = null
+
+    init {
+        // Channels are followed in other places too: on the page of a playing video, by an import, by sync.
+        viewModelScope.launch {
+            videoRepository.subscriptions
+                .map { list -> list.map { it.id }.toSet() }
+                .distinctUntilChanged()
+                .drop(1)
+                .collectLatest {
+                    delay(300)
+                    if (feedLoaded) refreshFeed()
+                }
+        }
+    }
 
     private val _startTrending = MutableStateFlow<List<PulseVideo>>(emptyList())
 
@@ -197,13 +217,19 @@ class VideosViewModel(
     }
 
     fun refreshFeed() {
-        viewModelScope.launch {
-            _feed.update { it.copy(loading = true, error = null) }
-            videoRepository
-                .subscriptionFeed()
-                .onSuccess { list -> _feed.value = VideoListState(items = list.byTaste()) }
-                .onFailure { e -> _feed.update { it.copy(loading = false, error = e.message ?: e.toString()) } }
-        }
+        feedJob?.cancel()
+        feedJob =
+            viewModelScope.launch {
+                _feed.update { it.copy(loading = true, error = null) }
+                videoRepository
+                    .subscriptionFeed()
+                    .onSuccess { list -> _feed.value = VideoListState(items = list.byTaste()) }
+                    .onFailure { e ->
+                        // A newer refresh took over: its result counts, not this one's cancellation.
+                        ensureActive()
+                        _feed.update { it.copy(loading = false, error = e.message ?: e.toString()) }
+                    }
+            }
     }
 
     fun setQuery(text: String) {
@@ -260,7 +286,6 @@ class VideosViewModel(
             } else {
                 videoRepository.subscribe(channel)
             }
-            refreshFeed()
         }
     }
 
@@ -318,7 +343,6 @@ class VideosViewModel(
                     onSuccess = { count -> getString(Res.string.op_imported_channels, count) },
                     onFailure = { e -> getString(Res.string.op_import_failed, e.message ?: e.toString()) },
                 )
-            if (result.isSuccess) refreshFeed()
         }
     }
 

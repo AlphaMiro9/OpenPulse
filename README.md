@@ -28,6 +28,7 @@
 | Windows mit ARM-Prozessor | `OpenPulse-…-arm64.msi` |
 | Mac (Intel und Apple-Chip) | `OpenPulse-….dmg` |
 | Linux | `OpenPulse-…-x86_64.AppImage` |
+| Linux mit ARM-Prozessor | `OpenPulse-…-aarch64.AppImage` |
 | Android | `OpenPulse-…-android-universal.apk` (passt auf jedes Gerät) |
 
 **Mac:** Die App ist nicht bei Apple registriert. Beim ersten Start musst du sie unter Systemeinstellungen → Datenschutz & Sicherheit mit „Dennoch öffnen“ erlauben.

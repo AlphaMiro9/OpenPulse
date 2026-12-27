@@ -37,6 +37,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.loader.loadAllModules
+import com.maxrave.domain.data.player.SoftwareRendering
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.mediaservice.handler.MediaPlayerHandler
 import com.maxrave.domain.mediaservice.handler.ToastType
@@ -70,6 +71,7 @@ import io.sentry.protocol.User
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -87,6 +89,7 @@ import org.koin.core.context.loadKoinModules
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.inject
 import org.koin.mp.KoinPlatform.getKoin
+import org.jetbrains.skiko.GraphicsApi
 import org.simpmusic.discord.configDiscord
 import org.simpmusic.lastfm.configLastfm
 import simpmusic.composeapp.generated.resources.Res
@@ -114,6 +117,8 @@ import java.security.MessageDigest
 import javax.swing.Timer
 
 private const val SENTRY_APP_OPEN = "app.open"
+
+private val SOFTWARE_RENDERERS = setOf(GraphicsApi.SOFTWARE_FAST, GraphicsApi.SOFTWARE_COMPAT)
 
 /**
  * Any `scheme://…` command-line argument. RFC 3986 §3.1 allows ALPHA followed by
@@ -440,6 +445,15 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             },
         ) {
             LaunchedEffect(window, WindowIcon.style) { WindowIcon.applyTo(window) }
+            // Skiko only falls back to the processor while drawing the first frames, so look again for a while.
+            LaunchedEffect(window) {
+                repeat(20) {
+                    val software = window.renderApi in SOFTWARE_RENDERERS
+                    SoftwareRendering.set(software)
+                    if (software) return@LaunchedEffect
+                    delay(250)
+                }
+            }
             DisposableEffect(window, windowState) {
                 DesktopFullscreen.attach(window, windowState)
                 onDispose { DesktopFullscreen.detach() }

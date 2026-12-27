@@ -98,7 +98,7 @@ RUN git clone --depth 1 --branch n7.1.1 https://github.com/FFmpeg/FFmpeg.git ffm
 # ---------------------------------------------------------------------------
 RUN git clone --depth 1 --branch v0.41.0 https://github.com/mpv-player/mpv.git && \
     cd mpv && \
-    PKG_CONFIG_PATH=/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig \
+    PKG_CONFIG_PATH=/usr/local/lib/$(uname -m)-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig \
     meson setup build \
         --prefix=/usr/local \
         --buildtype=release \

@@ -48,6 +48,7 @@ private fun forceLinuxWmClass(
 }
 
 fun main(args: Array<String>) {
+    applyLinuxDisplayScale()
     forceLinuxWmClass()
     runDesktopApp(args)
 }

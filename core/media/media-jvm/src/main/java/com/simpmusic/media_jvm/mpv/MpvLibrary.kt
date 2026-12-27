@@ -334,7 +334,7 @@ interface MpvLibrary : Library {
                 when {
                     osName.contains("win") -> if (osArch.contains("aarch64")) "windows-arm64" else "windows-x64"
                     osName.contains("mac") -> if (osArch.contains("aarch64")) "macos-arm64" else "macos-x64"
-                    else -> "linux-x64"
+                    else -> if (osArch.contains("aarch64")) "linux-arm64" else "linux-x64"
                 }
             candidates += java.io.File("mpv-natives/$subDir")
 
@@ -424,24 +424,24 @@ interface MpvLibrary : Library {
                     //   The specified module could not be found.
                     // Windows has no RTLD_GLOBAL leakage to guard against anyway — DLL exports are
                     // never published process-wide — so the default flags are already correct.
-                    val lib =
-                        Native.load(
-                            name,
-                            MpvLibrary::class.java,
-                            if (com.sun.jna.Platform.isWindows()) {
-                                emptyMap<String, Any>()
-                            } else {
-                                mapOf<String, Any>(com.sun.jna.Library.OPTION_OPEN_FLAGS to 2)
-                            },
-                        )
+                    val options =
+                        if (com.sun.jna.Platform.isWindows()) {
+                            emptyMap<String, Any>()
+                        } else {
+                            mapOf<String, Any>(com.sun.jna.Library.OPTION_OPEN_FLAGS to 2)
+                        }
+                    val lib = Native.load(name, MpvLibrary::class.java, options)
                     val version = lib.mpv_client_api_version()
                     // Log the file that was ACTUALLY opened, not just the name we asked for.
                     // On a dev machine with libmpv installed system-wide both a working bundle
                     // and a broken one load fine — the only way to tell them apart is to see
                     // whether this points inside the app or at /usr/lib.
+                    // With the same options: without them JNA opens libmpv a second time, with
+                    // RTLD_GLOBAL. The tray library then finds libsixel's stbi_* functions instead
+                    // of its own, and the app aborts at the start.
                     val resolved =
                         runCatching {
-                            com.sun.jna.NativeLibrary.getInstance(name).file?.absolutePath
+                            com.sun.jna.NativeLibrary.getInstance(name, options).file?.absolutePath
                         }.getOrNull() ?: "<unknown>"
                     Logger.d(
                         TAG,

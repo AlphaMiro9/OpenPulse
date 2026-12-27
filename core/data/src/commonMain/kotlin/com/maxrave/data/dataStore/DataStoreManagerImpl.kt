@@ -16,6 +16,7 @@ import com.maxrave.domain.data.model.network.ProxyConfiguration
 import com.maxrave.domain.data.player.ReverbPreset
 import com.maxrave.domain.data.player.EightDDirection
 import com.maxrave.domain.data.player.EightDEffect
+import com.maxrave.domain.data.player.SoftwareRendering
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.AI_PROVIDER_GEMINI
 import com.maxrave.domain.manager.DataStoreManager.Values.FALSE
@@ -32,6 +33,7 @@ import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -1663,8 +1665,9 @@ internal class DataStoreManagerImpl(
 
     override val enableLiquidGlass: Flow<String>
         get() =
-            settingsDataStore.data.map { preferences ->
-                preferences[LIQUID_GLASS] ?: TRUE
+            // Never chosen: on, except where the processor draws everything (see SoftwareRendering).
+            settingsDataStore.data.combine(SoftwareRendering.active) { preferences, software ->
+                preferences[LIQUID_GLASS] ?: if (software) FALSE else TRUE
             }
 
     override suspend fun setEnableLiquidGlass(enable: Boolean) {

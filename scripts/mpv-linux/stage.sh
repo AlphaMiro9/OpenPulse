@@ -15,7 +15,7 @@ mkdir -p "$OUT/lib"
 # libav*/libplacebo as "not found" and they silently miss the closure — the
 # staged slice then looks complete but cannot load.
 echo "/usr/local/lib" > /etc/ld.so.conf.d/local.conf
-echo "/usr/local/lib/x86_64-linux-gnu" >> /etc/ld.so.conf.d/local.conf
+echo "/usr/local/lib/$(uname -m)-linux-gnu" >> /etc/ld.so.conf.d/local.conf
 ldconfig
 
 # libbz2 is bundled, not listed: Debian/Ubuntu name it libbz2.so.1.0 while
@@ -30,7 +30,7 @@ ldconfig
 # for the whole process (on Fedora 44 that left Skia drawing a black window).
 SYSTEM_LIBS="
 libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0 librt.so.1 libutil.so.1
-ld-linux-x86-64.so.2 libgcc_s.so.1 libstdc++.so.6 libresolv.so.2
+ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 libgcc_s.so.1 libstdc++.so.6 libresolv.so.2
 libz.so.1 liblzma.so.5 libglib-2.0.so.0
 libfontconfig.so.1 libfreetype.so.6 libharfbuzz.so.0 libexpat.so.1 libfribidi.so.0
 libX11.so.6 libX11-xcb.so.1 libxcb.so.1 libXau.so.6 libXdmcp.so.6

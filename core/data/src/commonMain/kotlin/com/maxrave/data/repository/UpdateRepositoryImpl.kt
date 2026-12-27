@@ -53,7 +53,7 @@ internal class UpdateRepositoryImpl(
         val version = tag.removePrefix("v")
         val files =
             listOf("arm64-v8a", "armeabi-v7a", "x86_64", "universal").map { "OpenPulse-$version-android-$it.apk" } +
-                listOf("OpenPulse-$version.msi", "OpenPulse-$version-arm64.msi", "OpenPulse-$version-x86_64.AppImage")
+                listOf("OpenPulse-$version.msi", "OpenPulse-$version-arm64.msi", "OpenPulse-$version-x86_64.AppImage", "OpenPulse-$version-aarch64.AppImage")
         return UpdateData(
             tagName = tag,
             releaseTime = "",

@@ -129,7 +129,8 @@ function downloads(rel) {
     ['Windows', pick(/^OpenPulse-[\d.]+\.msi$/)],
     ['Windows ARM', pick(/arm64\.msi$/)],
     ['macOS', pick(/\.dmg$/)],
-    ['Linux', pick(/\.AppImage$/)],
+    ['Linux', pick(/x86_64\.AppImage$/)],
+    ['Linux ARM', pick(/aarch64\.AppImage$/)],
   ].filter(([, a]) => a).map(([label, a]) => [label, a.browser_download_url]);
   return linkButtons([...links, ['Alle Dateien', rel.html_url]]);
 }

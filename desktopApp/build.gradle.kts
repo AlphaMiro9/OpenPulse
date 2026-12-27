@@ -339,7 +339,7 @@ afterEvaluate {
                     if (osArch.contains("aarch64")) "windows-arm64" else "windows-x64"
                 }
                 else -> {
-                    "linux-x64"
+                    if (osArch.contains("aarch64")) "linux-arm64" else "linux-x64"
                 }
             }
         // libmpv is staged by `./gradlew :composeApp:mpvSetupAll`.
@@ -448,15 +448,17 @@ fun Task.wrapAsAppImage(
             throw GradleException("No app in $appFolder, build it first.")
         }
 
+        // The app folder holds this machine's Java runtime, so the AppImage is for its processor.
+        val arch = if (System.getProperty("os.arch").lowercase() == "aarch64") "aarch64" else "x86_64"
         val appimagetool =
             layout.buildDirectory
                 .dir("tmp")
                 .get()
                 .asFile
-                .resolve("appimagetool-x86_64.AppImage")
+                .resolve("appimagetool-$arch.AppImage")
         if (!appimagetool.exists()) {
             downloadFile(
-                "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage",
+                "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage",
                 appimagetool,
             )
         }
@@ -576,7 +578,7 @@ fun Task.wrapAsAppImage(
 
         val outputAppImage =
             layout.buildDirectory
-                .file("compose/binaries/main/appimage/OpenPulse-${installerVersion()}-x86_64.AppImage")
+                .file("compose/binaries/main/appimage/OpenPulse-${installerVersion()}-$arch.AppImage")
                 .get()
                 .asFile
         outputAppImage.parentFile.mkdirs()
@@ -587,7 +589,7 @@ fun Task.wrapAsAppImage(
                 outputAppImage.path,
             ).directory(appDir.parentFile)
                 .apply {
-                    environment()["ARCH"] = "x86_64"
+                    environment()["ARCH"] = arch
                     // The tool is an AppImage itself; this way it needs no FUSE on the build machine.
                     environment()["APPIMAGE_EXTRACT_AND_RUN"] = "1"
                 }

@@ -983,13 +983,19 @@ class YouTube {
 
     /**
      * The latest release without GitHub's API, which answers only 60 requests an hour per connection
-     * (a whole mobile network can share one): its tag and notes. Not for OpenPulse Dev, whose tag never changes.
+     * (a whole mobile network can share one): its tag and notes. For OpenPulse Dev see [devReleaseFromPage].
      */
     suspend fun latestGithubReleaseFromPage(): Result<Pair<String, String>> =
         runCatching {
             val url = ytMusic.latestGithubReleasePage().request.url.toString()
             val tag = checkNotNull(Regex("/releases/tag/(v[0-9][^/?#]*)").find(url)) { "No release in $url" }.groupValues[1]
             tag to runCatching { ytMusic.githubReleaseNotes(tag).bodyAsText() }.getOrDefault("")
+        }
+
+    /** OpenPulse Dev's newest build without GitHub's API: its version ("1.0.6-dev.42") and its files with their links. */
+    suspend fun devReleaseFromPage(): Result<Pair<String, Map<String, String>>> =
+        runCatching {
+            checkNotNull(parseDevReleaseFiles(ytMusic.devReleaseFilesPage().bodyAsText())) { "No dev build on the page" }
         }
 
     suspend fun checkForFdroidUpdate(): Result<FdroidResponse> =

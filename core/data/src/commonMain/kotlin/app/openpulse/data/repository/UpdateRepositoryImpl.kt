@@ -34,16 +34,32 @@ internal class UpdateRepositoryImpl(
                         ),
                     )
                 }.onFailure { error ->
-                    val fromPage = if (dev) null else youTube.latestGithubReleaseFromPage().getOrNull()
+                    val fromPage =
+                        if (dev) {
+                            youTube.devReleaseFromPage().getOrNull()?.let { (version, files) -> devReleaseFromPage(version, files) }
+                        } else {
+                            youTube.latestGithubReleaseFromPage().getOrNull()?.let { (tag, notes) -> releaseFromPage(tag, notes) }
+                        }
                     emit(
                         if (fromPage != null) {
-                            Resource.Success(releaseFromPage(tag = fromPage.first, notes = fromPage.second))
+                            Resource.Success(fromPage)
                         } else {
                             Resource.Error<UpdateData>(error.localizedMessage ?: "Unknown error")
                         },
                     )
                 }
         }.flowOn(Dispatchers.IO)
+
+    private fun devReleaseFromPage(
+        version: String,
+        files: Map<String, String>,
+    ) = UpdateData(
+        tagName = "OpenPulse Dev $version",
+        releaseTime = "",
+        body = "",
+        assets = files,
+        htmlUrl = "https://github.com/AlphaMiro9/OpenPulse/releases/tag/dev",
+    )
 
     /** The release job always names its files the same way. The macOS file carries a date instead: there the release page opens. */
     private fun releaseFromPage(

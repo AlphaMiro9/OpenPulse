@@ -729,6 +729,9 @@ class Ytmusic {
     /** The releases page forwards to the latest release. Unlike the API it has no limit of 60 requests an hour. */
     suspend fun latestGithubReleasePage() = httpClient.get("https://github.com/AlphaMiro9/OpenPulse/releases/latest")
 
+    /** The list of files the page of the dev release loads. Not limited either. */
+    suspend fun devReleaseFilesPage() = httpClient.get("https://github.com/AlphaMiro9/OpenPulse/releases/expanded_assets/dev")
+
     suspend fun githubReleaseNotes(tag: String) =
         httpClient.get("https://raw.githubusercontent.com/AlphaMiro9/OpenPulse/$tag/.github/release-notes/$tag.md")
 

@@ -412,18 +412,6 @@ fun App(
                         }
                     }
 
-                    // simpmusic://taste — the AI taste card, which sits on Your library. A link of its
-                    // own rather than library?tab=your_library, so it can say that the card exists only
-                    // while local tracking is on.
-                    "taste" -> {
-                        if (isAppLinkAvailable(appPath, null, localTrackingOn, youTubeLoggedIn)) {
-                            viewModel.requestLibraryTab(LibraryChipType.YOUR_LIBRARY)
-                            navController.navigate(LibraryDestination)
-                        } else {
-                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
-                        }
-                    }
-
                     // simpmusic://listen-together?code=ROOMCODE — a room's QR code, read by the phone's
                     // camera app. It only fills in the form: joining a room stays the user's tap.
                     LISTEN_TOGETHER_APP_PATH -> {

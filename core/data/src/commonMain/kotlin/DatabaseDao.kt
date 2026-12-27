@@ -34,6 +34,7 @@ import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.entities.YourYouTubePlaylistList
 import com.maxrave.domain.data.entities.analytics.EventArtistEntity
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
+import com.maxrave.domain.data.entities.analytics.SongSkipEntity
 import com.maxrave.domain.data.entities.analytics.query.DecadeCount
 import com.maxrave.domain.data.entities.analytics.query.PlaybackSample
 import com.maxrave.domain.data.entities.analytics.query.SongPlaySample
@@ -1196,6 +1197,18 @@ interface DatabaseDao {
     suspend fun insertPlaybackEvent(playbackEventEntity: PlaybackEventEntity): Long
 
     @Insert
+    suspend fun insertSongSkip(skip: SongSkipEntity)
+
+    @Query("SELECT videoId, timestamp, durationSecond, listenedSecond FROM song_skip WHERE timestamp >= :from")
+    suspend fun getSongSkipsSince(from: LocalDateTime): List<SongPlaySample>
+
+    @Query("DELETE FROM song_skip WHERE timestamp < :cutoffTimestamp")
+    suspend fun deleteSongSkipsBefore(cutoffTimestamp: LocalDateTime)
+
+    @Query("DELETE FROM song_skip")
+    suspend fun deleteAllSongSkips()
+
+    @Insert
     suspend fun insertEventArtist(eventArtist: EventArtistEntity)
 
     @Transaction
@@ -1585,6 +1598,10 @@ interface DatabaseDao {
             "WHERE timestamp >= :from AND deviceId IS NULL",
     )
     suspend fun getSongPlaysSince(from: LocalDateTime): List<SongPlaySample>
+
+    /** Every play since [from] on all paired devices, for the personal start page: one listener, one taste. */
+    @Query("SELECT videoId, timestamp, durationSecond, listenedSecond FROM playback_event WHERE timestamp >= :from")
+    suspend fun getAllSongPlaysSince(from: LocalDateTime): List<SongPlaySample>
 
     @Query(
         "SELECT COUNT(DISTINCT videoId) FROM playback_event" +

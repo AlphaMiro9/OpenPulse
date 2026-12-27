@@ -2981,7 +2981,9 @@ class JvmMediaPlayerHandlerImpl(
             val percent = (currentPositionMillis / (song.durationSeconds * 1000f))
             Logger.w(TAG, "${song.title} - $currentPositionMillis ms listened, duration: ${song.durationSeconds * 1000} ms, percent: $percent")
             if (percent < 0.2f) {
-                Logger.d(TAG, "Not enough listening time for ${song.title}, skipping tracking")
+                // The position comes from playing, so a song that failed to load never counts as skipped.
+                Logger.d(TAG, "Not enough listening time for ${song.title}, kept as a skip")
+                analyticsRepository.insertSongSkip(song.videoId, song.durationSeconds.toLong(), currentPositionMillis / 1000)
                 return@launch
             }
             Logger.d(TAG, "Tracking listening for ${song.title} at position $currentPositionMillis ms")

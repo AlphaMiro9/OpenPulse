@@ -94,11 +94,8 @@
     <string name="let_s_pick_a_playlist_for_you">VALITAAN SOITTOLISTA SINULLE</string>
     <string name="moods_amp_moment"><![CDATA[Tunnelmat & hetki]]></string>
     <string name="genre">Tyylilaji</string>
-    <string name="what_is_best_choice_today">PÄIVÄN PARAS VALINTA</string>
-    <string name="chart">Lista</string>
     <string name="global">Globaali</string>
     <string name="top_tracks">Suosituimmat kappaleet</string>
-    <string name="top_artists">Suosituimmat artistit</string>
     <string name="your_playlist">Soittolistasi</string>
     <string name="lyrics">Sanoitukset</string>
     <string name="all">Kaikki</string>

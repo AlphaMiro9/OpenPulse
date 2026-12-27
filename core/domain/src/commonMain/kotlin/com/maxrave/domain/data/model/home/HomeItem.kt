@@ -21,6 +21,8 @@ data class HomeItem(
      * queue of the shelf's songs.
      */
     val playAllEndpoint: YouTubeWatchEndpoint? = null,
+    /** Put together on this device from the listener's own history, not sent by YouTube. */
+    val isPersonal: Boolean = false,
 ) {
     /**
      * Where the section's "More" button leads on YouTube Music — a browse page, not a play action.

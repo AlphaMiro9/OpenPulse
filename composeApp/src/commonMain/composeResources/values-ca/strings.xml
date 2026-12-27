@@ -99,11 +99,8 @@
     <string name="let_s_pick_a_playlist_for_you">ESCOLLIM UNA LLISTA DE REPRODUCCIÓ PER A TU</string>
     <string name="moods_amp_moment"><![CDATA[Estat d'ànim i moment]]></string>
     <string name="genre">Gènere</string>
-    <string name="what_is_best_choice_today">QUÈ ÉS LA MILLOR ELECCIÓ AVUI</string>
-    <string name="chart">Gràfic</string>
     <string name="global">Global</string>
     <string name="top_tracks">Cançons destacades</string>
-    <string name="top_artists">Millors artistes</string>
     <string name="your_playlist">Llistes de reproducció</string>
     <string name="lyrics">Lletra</string>
     <string name="all">Tot</string>

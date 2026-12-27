@@ -99,11 +99,8 @@
     <string name="let_s_pick_a_playlist_for_you">มาเลือกเพลย์ลิสต์สำหรับคุณกันดีกว่า</string>
     <string name="moods_amp_moment"><![CDATA[อารมณ์และช่วงเวลา]]></string>
     <string name="genre">ประเภท</string>
-    <string name="what_is_best_choice_today">ทางเลือกที่ดีที่สุดของวันนี้คือ</string>
-    <string name="chart">แผนภูมิ</string>
     <string name="global">ทั่วโลก</string>
     <string name="top_tracks">เพลงยอดนิยม</string>
-    <string name="top_artists">ศิลปินชั้นนำ</string>
     <string name="your_playlist">เพลย์ลิสต์ของคุณ</string>
     <string name="lyrics">เนื้อเพลง</string>
     <string name="all">ทั้งหมด</string>

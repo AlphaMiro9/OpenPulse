@@ -165,6 +165,8 @@ import com.maxrave.simpmusic.ui.icon.SimpIcons
 import com.maxrave.simpmusic.ui.navigation.destination.home.AnalyticsDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.AppLogDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.CreditDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.FavoriteArtistsDestination
+import com.maxrave.simpmusic.ui.navigation.destination.home.LearnedTasteDestination
 import com.maxrave.simpmusic.ui.navigation.destination.home.WrappedDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.DiscordLoginDestination
 import com.maxrave.simpmusic.ui.navigation.destination.login.LastfmLoginDestination
@@ -210,6 +212,17 @@ import com.maxrave.simpmusic.viewModel.RecentSearchStyle
 import com.maxrave.simpmusic.viewModel.SearchViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_personal_title
+import simpmusic.composeapp.generated.resources.op_personal_reset_description
+import simpmusic.composeapp.generated.resources.op_personal_reset_confirm
+import simpmusic.composeapp.generated.resources.op_personal_reset_button
+import simpmusic.composeapp.generated.resources.op_personal_reset
+import simpmusic.composeapp.generated.resources.op_personal_learned_description
+import simpmusic.composeapp.generated.resources.op_personal_enable_description
+import simpmusic.composeapp.generated.resources.op_personal_enable
+import simpmusic.composeapp.generated.resources.op_personal_artists_description
+import simpmusic.composeapp.generated.resources.op_learned_title
+import simpmusic.composeapp.generated.resources.op_artists_title
 import simpmusic.composeapp.generated.resources.analytics
 import simpmusic.composeapp.generated.resources.app_icon_close_warning
 import simpmusic.composeapp.generated.resources.app_icon_liquid_glass
@@ -626,6 +639,7 @@ fun SettingScreen(
     val smartDownloadsCount by viewModel.smartDownloadsCount.collectAsStateWithLifecycle()
     val videoDownloadQuality by viewModel.videoDownloadQuality.collectAsStateWithLifecycle()
     val keepYoutubePlaylistOffline by viewModel.keepYouTubePlaylistOffline.collectAsStateWithLifecycle()
+    val personalHomeEnabled by viewModel.personalHomeEnabled.collectAsStateWithLifecycle()
     val localTrackingEnabled by viewModel.localTrackingEnabled.collectAsStateWithLifecycle(initialValue = true)
     val wrappedViewModel: WrappedViewModel = koinViewModel()
     val wrappedOverview by wrappedViewModel.overview.collectAsStateWithLifecycle()
@@ -2009,6 +2023,41 @@ fun SettingScreen(
     //                        }
                         }
                     }
+                }
+            }
+            item(key = "personal_home") {
+                SettingGroup(title = stringResource(Res.string.op_personal_title)) {
+                    SettingItem(
+                        title = stringResource(Res.string.op_personal_enable),
+                        subtitle = stringResource(Res.string.op_personal_enable_description),
+                        switch = (personalHomeEnabled to { viewModel.setPersonalHomeEnabled(it) }),
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.op_artists_title),
+                        subtitle = stringResource(Res.string.op_personal_artists_description),
+                        isEnable = personalHomeEnabled,
+                        onClick = { navController.navigate(FavoriteArtistsDestination) },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.op_learned_title),
+                        subtitle = stringResource(Res.string.op_personal_learned_description),
+                        isEnable = personalHomeEnabled,
+                        onClick = { navController.navigate(LearnedTasteDestination) },
+                    )
+                    SettingItem(
+                        title = stringResource(Res.string.op_personal_reset),
+                        subtitle = stringResource(Res.string.op_personal_reset_description),
+                        onClick = {
+                            viewModel.setBasicAlertData(
+                                SettingBasicAlertState(
+                                    title = runBlocking { getString(Res.string.op_personal_reset) },
+                                    message = runBlocking { getString(Res.string.op_personal_reset_confirm) },
+                                    confirm = runBlocking { getString(Res.string.op_personal_reset_button) } to { viewModel.resetPersonalHome() },
+                                    dismiss = runBlocking { getString(Res.string.cancel) },
+                                ),
+                            )
+                        },
+                    )
                 }
             }
             // Deliberately not part of "storage" further down, which is Android-only: tracking and the

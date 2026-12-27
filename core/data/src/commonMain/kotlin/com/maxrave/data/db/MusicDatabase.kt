@@ -33,6 +33,7 @@ import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.entities.YourYouTubePlaylistList
 import com.maxrave.domain.data.entities.analytics.EventArtistEntity
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
+import com.maxrave.domain.data.entities.analytics.SongSkipEntity
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
 
 @Database(
@@ -44,8 +45,9 @@ import com.maxrave.domain.data.entities.sync.SyncChangeEntity
         YourYouTubePlaylistList::class, PlaybackEventEntity::class, EventArtistEntity::class,
         AutoEqEntryEntity::class, AutoEqIndexMetaEntity::class, AutoEqCurveEntity::class,
         ArtistMotionEntity::class, SyncChangeEntity::class, DeletedLyricsEntity::class,
+        SongSkipEntity::class,
     ],
-    version = 29,
+    version = 30,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(
@@ -110,6 +112,10 @@ import com.maxrave.domain.data.entities.sync.SyncChangeEntity
         AutoMigration(28, 29),
         AutoMigration(27, 29),
         AutoMigration(26, 29),
+        // 30 adds song_skip, songs left early, for the personal start page. One new table and nothing else.
+        AutoMigration(29, 30),
+        AutoMigration(28, 30),
+        AutoMigration(27, 30),
     ],
 )
 @TypeConverters(Converters::class)

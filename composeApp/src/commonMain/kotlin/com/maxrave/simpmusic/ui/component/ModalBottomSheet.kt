@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.domain.data.model.personal.HiddenTaste
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -226,6 +227,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_home_hide_song
+import simpmusic.composeapp.generated.resources.op_home_hide_artist
 import simpmusic.composeapp.generated.resources.add_lyrics
 import simpmusic.composeapp.generated.resources.add_to_a_playlist
 import simpmusic.composeapp.generated.resources.add_to_queue
@@ -1427,6 +1430,8 @@ fun NowPlayingBottomSheet(
     onYouTubeDislike: (videoId: String) -> Unit = {},
     /** Set while a video plays (the fullscreen player): adds the video quality row. */
     showVideoQuality: Boolean = false,
+    /** Set when opened from a personal shelf: adds the rows that keep this song or its artist out of it. */
+    onHide: ((HiddenTaste) -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1763,6 +1768,20 @@ fun NowPlayingBottomSheet(
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike)
                         },
                     )
+                    if (onHide != null && song != null) {
+                        ActionButton(icon = SimpIcons.ThumbDownOutline, text = Res.string.op_home_hide_song) {
+                            hideModalBottomSheet()
+                            onHide(HiddenTaste(song.videoId, song.title, isArtist = false))
+                        }
+                        val artistId = song.artistId?.firstOrNull()?.takeIf { it.startsWith("UC") }
+                        val artistName = song.artistName?.firstOrNull()
+                        if (artistId != null && artistName != null) {
+                            ActionButton(icon = SimpIcons.ThumbDownOutline, text = Res.string.op_home_hide_artist) {
+                                hideModalBottomSheet()
+                                onHide(HiddenTaste(artistId, artistName, isArtist = true))
+                            }
+                        }
+                    }
                     if (youTubeDislike != null) {
                         ActionButton(
                             icon = SimpIcons.ThumbDownOutline,

@@ -18,6 +18,13 @@ interface AnalyticsRepository {
         listenedSecond: Long,
     ): Flow<Long>
 
+    /** A song left within its first fifth; the personal start page learns from it, nothing else does. */
+    suspend fun insertSongSkip(
+        videoId: String,
+        durationSecond: Long,
+        listenedSecond: Long,
+    )
+
     suspend fun getPlaybackEventsByOffset(
         offset: Int,
         limit: Int,

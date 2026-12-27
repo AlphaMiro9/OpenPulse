@@ -11,9 +11,6 @@ import com.aallam.openai.client.OpenAIConfig
 import com.aallam.openai.client.OpenAIHost
 import com.maxrave.domain.data.model.metadata.Line
 import com.maxrave.domain.data.model.metadata.Lyrics
-import com.maxrave.domain.data.model.taste.TasteException
-import com.maxrave.domain.data.model.taste.TasteInput
-import com.maxrave.domain.data.model.taste.TasteReading
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -66,7 +63,7 @@ class AiService(
             when (aiHost) {
                 AIHost.GEMINI -> ModelId("gemini-2.0-flash")
                 AIHost.OPENAI, AIHost.CUSTOM_OPENAI -> ModelId("gpt-4o")
-                else -> throw TasteException(TasteException.Kind.NOT_CONFIGURED, message = "No model ID set for ${aiHost.name}")
+                else -> throw IllegalStateException("No model ID set for ${aiHost.name}")
             }
         }
     }
@@ -82,41 +79,6 @@ class AiService(
             .map { if (aiHost == AIHost.GEMINI) it.id.id.removePrefix("models/") else it.id.id }
             .distinct()
             .sorted()
-
-    /**
-     * One reading of the listener's taste from [input].
-     *
-     * Sent without a `responseFormat`, unlike [translateLyrics]: providers reached through the
-     * custom OpenAI-compatible path do not all accept `json_schema` (issue #2297 traced DeepSeek's
-     * chat endpoint to `json_object` only), and a refused format fails the whole request. The
-     * prompt asks for a bare JSON object instead, and [parseTasteReading] reads it leniently.
-     */
-    suspend fun describeTaste(input: TasteInput): TasteReading {
-        val request =
-            chatCompletionRequest {
-                this.model = this@AiService.model
-                messages {
-                    system {
-                        content = TASTE_SYSTEM_PROMPT
-                    }
-                    user {
-                        content {
-                            text(input.toPromptData())
-                        }
-                    }
-                }
-            }
-        val raw =
-            openAI
-                .chatCompletion(request)
-                .choices
-                .firstOrNull()
-                ?.message
-                ?.content
-                ?: throw TasteException(TasteException.Kind.TEMPORARY, message = "Empty response from AI")
-        return parseTasteReading(raw)
-            ?: throw TasteException(TasteException.Kind.TEMPORARY, message = "Unreadable response from AI")
-    }
 
     suspend fun translateLyrics(
         inputLyrics: Lyrics,
@@ -293,8 +255,8 @@ class AiService(
     companion object {
         /**
          * How long a request may go without a byte coming back. The library's default is 30 s,
-         * which a model that thinks before answering — or a router in front of one — exceeds on an
-         * open-ended prompt like the taste reading, and the request then dies with
+         * which a model that thinks before answering — or a router in front of one — exceeds on a
+         * long song, and the request then dies with
          * "Socket timeout has expired" while the provider is still working on it.
          */
         private val REQUEST_TIMEOUT = Timeout(socket = 2.minutes)

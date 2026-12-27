@@ -47,6 +47,12 @@ internal class AnalyticsRepositoryImpl(
             )
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun insertSongSkip(
+        videoId: String,
+        durationSecond: Long,
+        listenedSecond: Long,
+    ) = withContext(Dispatchers.IO) { analyticsDatasource.insertSongSkip(videoId, durationSecond, listenedSecond) }
+
     override suspend fun getPlaybackEventsByOffset(
         offset: Int,
         limit: Int,

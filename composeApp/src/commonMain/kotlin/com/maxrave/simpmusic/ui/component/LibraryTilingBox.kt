@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,7 +40,6 @@ import com.maxrave.domain.data.model.library.LibraryCollectionPreview
 import com.maxrave.domain.data.model.library.LibraryOverview
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.getPlatform
-import com.maxrave.simpmusic.ui.component.taste.libraryCardColor
 import com.maxrave.simpmusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.maxrave.simpmusic.ui.screen.library.LibraryDynamicPlaylistType
 import com.maxrave.simpmusic.ui.theme.ArtworkShape
@@ -338,3 +338,16 @@ private fun EmptySleeve(
 }
 
 private val CardShape = RoundedCornerShape(20.dp)
+
+/**
+ * The container of the cards on the Your library tab. [WrappedEntryCard]'s container, except on a light
+ * Desktop: there the panel underneath already is a light grey, and the card would only show as a
+ * shadow, so it lifts to white, the same rule the grouped Settings cards follow.
+ */
+@Composable
+private fun libraryCardColor(): Color =
+    if (getPlatform() == Platform.Desktop && !LocalIsDarkTheme.current) {
+        MaterialTheme.colorScheme.surfaceContainerLowest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }

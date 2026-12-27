@@ -99,11 +99,8 @@
     <string name="let_s_pick_a_playlist_for_you">НЕКА ДА ИЗБЕРЕМ ПЛЕЙЛИСТ ЗА ТЕБ</string>
     <string name="moods_amp_moment"><![CDATA[Настроения]]></string>
     <string name="genre">Жанр</string>
-    <string name="what_is_best_choice_today">КАКЪВ Е НАЙ-ДОБРИЯТ ИЗБОР ДНЕС</string>
-    <string name="chart">Класация</string>
     <string name="global">Глобално</string>
     <string name="top_tracks">Водещи песни</string>
-    <string name="top_artists">Водещи изпълнители</string>
     <string name="your_playlist">Твоят плейлист</string>
     <string name="lyrics">Текст</string>
     <string name="all">Всички</string>

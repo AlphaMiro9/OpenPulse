@@ -1,17 +1,25 @@
 package com.maxrave.simpmusic.viewModel
 
 import androidx.lifecycle.viewModelScope
+import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.SongEntity
 import com.maxrave.domain.data.model.home.HomeDataCombine
 import com.maxrave.domain.data.model.home.HomeItem
-import com.maxrave.domain.data.model.home.chart.Chart
 import com.maxrave.domain.data.model.mood.Mood
+import com.maxrave.domain.data.model.personal.HiddenTaste
+import com.maxrave.domain.data.model.personal.PersonalShelf
+import com.maxrave.domain.data.model.searchResult.songs.Thumbnail
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.manager.DataStoreManager.Values.TRUE
+import com.maxrave.domain.mediaservice.handler.PlaylistType
+import com.maxrave.domain.mediaservice.handler.QueueData
 import com.maxrave.domain.repository.HomeRepository
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.utils.Resource
+import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -26,19 +34,52 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.music_video
 import simpmusic.composeapp.generated.resources.new_release
+import simpmusic.composeapp.generated.resources.op_home_hidden_done
+import simpmusic.composeapp.generated.resources.op_home_new_from_artists
+import simpmusic.composeapp.generated.resources.op_home_quick_picks
+import simpmusic.composeapp.generated.resources.op_home_similar_to
+import simpmusic.composeapp.generated.resources.quick_picks
 import simpmusic.composeapp.generated.resources.song
 import simpmusic.composeapp.generated.resources.view_count
 
 class HomeViewModel(
     private val dataStoreManager: DataStoreManager,
     private val homeRepository: HomeRepository,
+    private val personalHomeRepository: PersonalHomeRepository,
 ) : BaseViewModel() {
     private val _homeItemList: MutableStateFlow<List<HomeItem>> =
         MutableStateFlow(arrayListOf())
-    val homeItemList: StateFlow<List<HomeItem>> = _homeItemList
+
+    /** The listener's own shelves, worked out on the device; null until the first ones are ready. */
+    private val personalShelves: MutableStateFlow<List<HomeItem>?> = MutableStateFlow(null)
+    private var personalJob: Job? = null
+
+    private var _params: MutableStateFlow<String?> = MutableStateFlow(null)
+    val params: StateFlow<String?> = _params
+
+    /**
+     * The personal shelves first, YouTube's below them. A mood shows YouTube's alone. Without an answer
+     * from YouTube the list stays empty, so the page still says that it is offline.
+     */
+    val homeItemList: StateFlow<List<HomeItem>> =
+        combine(_homeItemList, personalShelves, _params) { youTube, personal, params ->
+            if (youTube.isEmpty() || params != null || personal.isNullOrEmpty()) {
+                youTube
+            } else {
+                // Our own quick picks take the place of YouTube's.
+                val quickPicks = getString(Res.string.quick_picks)
+                personal + youTube.filterNot { it.title == quickPicks }
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _askForArtists = MutableStateFlow(false)
+
+    /** Nothing is known about the listener yet: the page that asks for favourite artists should open. */
+    val askForArtists: StateFlow<Boolean> = _askForArtists
 
     private var _homeListState = MutableStateFlow<ListState>(ListState.IDLE)
     val homeListState: StateFlow<ListState> = _homeListState
@@ -55,22 +96,15 @@ class HomeViewModel(
 
     val showSnackBarErrorState = MutableSharedFlow<String>()
 
-    private val _chart: MutableStateFlow<Chart?> = MutableStateFlow(null)
-    val chart: StateFlow<Chart?> = _chart
     private val _newRelease: MutableStateFlow<List<HomeItem>> = MutableStateFlow(arrayListOf())
     val newRelease: StateFlow<List<HomeItem>> = _newRelease
-    var regionCodeChart: MutableStateFlow<String?> = MutableStateFlow(null)
 
     val loading = MutableStateFlow<Boolean>(true)
-    val loadingChart = MutableStateFlow<Boolean>(true)
     private var regionCode: String = ""
     private var language: String = ""
 
     private val _songEntity: MutableStateFlow<SongEntity?> = MutableStateFlow(null)
     val songEntity: StateFlow<SongEntity?> = _songEntity
-
-    private var _params: MutableStateFlow<String?> = MutableStateFlow(null)
-    val params: StateFlow<String?> = _params
 
     // For showing alert that should log in to YouTube
     private val _showLogInAlert: MutableStateFlow<Boolean> = MutableStateFlow(false)
@@ -98,8 +132,15 @@ class HomeViewModel(
         }
         homeJob = Job()
         viewModelScope.launch {
-            regionCodeChart.value = dataStoreManager.chartKey.first()
-            exploreChart(regionCodeChart.value ?: "ZZ")
+            // Also runs again after a reset, a new pick or a hidden song.
+            combine(personalHomeRepository.enabled, personalHomeRepository.state) { enabled, state -> enabled to state }
+                .distinctUntilChanged()
+                .collect {
+                    loadPersonalShelves(refresh = false)
+                    _askForArtists.value = personalHomeRepository.shouldAskForArtists()
+                }
+        }
+        viewModelScope.launch {
             language = dataStoreManager.language.first()
             //  refresh when region change
             val job1 =
@@ -195,18 +236,16 @@ class HomeViewModel(
                         getString(Res.string.song),
                     ),
                     homeRepository.getMoodAndMomentsData(),
-                    homeRepository.getChartData(dataStoreManager.chartKey.first()),
                     homeRepository.getNewRelease(
                         getString(Res.string.new_release),
                         getString(Res.string.music_video),
                     ),
-                ) { home, exploreMood, exploreChart, newRelease ->
-                    HomeDataCombine(home, exploreMood, exploreChart, newRelease)
+                ) { home, exploreMood, newRelease ->
+                    HomeDataCombine(home, exploreMood, newRelease)
                 }.collect { result ->
                     val home = result.home
                     Logger.d("home size", "${home.data?.second?.size}")
                     val exploreMoodItem = result.mood
-                    val chart = result.chart
                     val newRelease = result.newRelease
                     when (home) {
                         is Resource.Success -> {
@@ -224,15 +263,6 @@ class HomeViewModel(
                         _homeListState.value = ListState.PAGINATION_EXHAUST
                     } else {
                         _homeListState.value = ListState.IDLE
-                    }
-                    when (chart) {
-                        is Resource.Success -> {
-                            _chart.value = chart.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
                     }
                     when (newRelease) {
                         is Resource.Success -> {
@@ -252,7 +282,6 @@ class HomeViewModel(
                             _exploreMoodItem.value = null
                         }
                     }
-                    regionCodeChart.value = dataStoreManager.chartKey.first()
                     Logger.d("HomeViewModel", "getHomeItemList: $result")
                     dataStoreManager.cookie.first().let {
                         if (it != "") {
@@ -267,22 +296,90 @@ class HomeViewModel(
                     when {
                         home is Resource.Error -> home.message
                         exploreMoodItem is Resource.Error -> exploreMoodItem.message
-                        chart is Resource.Error -> chart.message
                         else -> null
                     }?.let {
                         showSnackBarErrorState.emit(it)
                         Logger.w("Error", "getHomeItemList: ${home.message}")
                         Logger.w("Error", "getHomeItemList: ${exploreMoodItem.message}")
-                        Logger.w("Error", "getHomeItemList: ${chart.message}")
                     }
+                    // The page opens with the personal shelves in place, instead of moving down when they come.
+                    if (params == null) withTimeoutOrNull(PERSONAL_WAIT_MS) { personalShelves.first { it != null } }
                     loading.value = false
                 }
             }
     }
 
-    /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs. */
+    /** Pulled down: a new selection in the personal shelves, and YouTube's shelves again. */
+    fun refresh() {
+        loadPersonalShelves(refresh = true)
+        getHomeItemList(params.value)
+    }
+
+    private fun loadPersonalShelves(refresh: Boolean) {
+        personalJob?.cancel()
+        if (refresh) personalShelves.value = null
+        personalJob =
+            viewModelScope.launch {
+                personalShelves.value =
+                    try {
+                        personalHomeRepository.shelves(refresh).map { it.toHomeItem() }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logger.e(tag, "Personal shelves failed: ${e.message}", e)
+                        emptyList()
+                    }
+            }
+    }
+
+    private fun PersonalShelf.toHomeItem(): HomeItem =
+        when (this) {
+            is PersonalShelf.QuickPicks ->
+                HomeItem(contents = cards, title = getString(Res.string.op_home_quick_picks), itemsPerColumn = 4, isPersonal = true)
+
+            is PersonalShelf.SimilarTo ->
+                HomeItem(
+                    contents = contents,
+                    title = artist.name,
+                    subtitle = getString(Res.string.op_home_similar_to),
+                    thumbnail = artist.thumbnail?.let { listOf(Thumbnail(544, it, 544)) },
+                    channelId = artist.channelId,
+                    isPersonal = true,
+                )
+
+            is PersonalShelf.NewFromArtists ->
+                HomeItem(contents = contents, title = getString(Res.string.op_home_new_from_artists), isPersonal = true)
+        }
+
+    /** The page opens by itself only this once, however the listener leaves it. */
+    fun artistsAsked() {
+        _askForArtists.value = false
+        viewModelScope.launch { personalHomeRepository.saveArtists(emptyList()) }
+    }
+
+    fun hide(item: HiddenTaste) {
+        viewModelScope.launch {
+            personalHomeRepository.hide(item)
+            makeToast(getString(Res.string.op_home_hidden_done))
+        }
+    }
+
+    /** A shelf's "Play all": YouTube's own finite queue of that shelf's songs, or a personal shelf's own. */
     fun playAll(item: HomeItem) {
-        item.playAllEndpoint?.let { playFromEndpoint(it, item.title) }
+        item.playAllEndpoint?.let { return playFromEndpoint(it, item.title) }
+        val tracks = item.contents.filter { !it?.videoId.isNullOrEmpty() }.mapNotNullTo(arrayListOf()) { it?.toTrack() }
+        val first = tracks.firstOrNull() ?: return
+        setQueueData(
+            QueueData.Data(
+                listTracks = tracks,
+                firstPlayedTrack = first,
+                playlistId = null,
+                playlistName = item.title,
+                playlistType = PlaylistType.PLAYLIST,
+                continuation = null,
+            ),
+        )
+        loadMediaItem(first, Config.PLAYLIST_CLICK, 0)
     }
 
     fun getContinueHomeItem(continuation: String?) {
@@ -323,29 +420,6 @@ class HomeViewModel(
         }
     }
 
-    fun exploreChart(region: String) {
-        viewModelScope.launch {
-            loadingChart.value = true
-            homeRepository
-                .getChartData(
-                    region,
-                ).collect { values ->
-                    regionCodeChart.value = region
-                    dataStoreManager.setChartKey(region)
-                    when (values) {
-                        is Resource.Success -> {
-                            _chart.value = values.data
-                        }
-
-                        else -> {
-                            _chart.value = null
-                        }
-                    }
-                    loadingChart.value = false
-                }
-        }
-    }
-
     fun setParams(params: String?) {
         _params.value = params
     }
@@ -356,6 +430,8 @@ class HomeViewModel(
     }
 
     companion object {
+        private const val PERSONAL_WAIT_MS = 5_000L
+
         // Home params
         const val HOME_PARAMS_RELAX = "ggM8SgQIBxADSgQIBRABSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"
         const val HOME_PARAMS_SLEEP = "ggM8SgQIBxABSgQIBRADSgQICRABSgQIChABSgQIDRABSgQICBABSgQIBBABSgQIDhABSgQIAxABSgQIBhAB"

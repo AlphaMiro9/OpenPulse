@@ -4,6 +4,7 @@ import DatabaseDao
 import com.maxrave.data.librarysync.SyncChangeRecorder
 import com.maxrave.data.librarysync.newSyncId
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
+import com.maxrave.domain.data.entities.analytics.SongSkipEntity
 import com.maxrave.domain.extension.beforeXDays
 import com.maxrave.domain.extension.now
 import kotlinx.datetime.LocalDateTime
@@ -34,6 +35,13 @@ internal class AnalyticsDatasource(
         syncRecorder.play(syncId)
         return eventId
     }
+
+    /** Not a play: kept apart, on this device only, for the personal start page. */
+    suspend fun insertSongSkip(
+        videoId: String,
+        durationSecond: Long,
+        listenedSecond: Long,
+    ) = databaseDao.insertSongSkip(SongSkipEntity(videoId = videoId, durationSecond = durationSecond, listenedSecond = listenedSecond))
 
     suspend fun getPlaybackEventsByOffset(
         offset: Int,

@@ -95,11 +95,8 @@
     <string name="let_s_pick_a_playlist_for_you">هيا نختار قائمة تشغيل لك</string>
     <string name="moods_amp_moment"><![CDATA[Moods & Moment]]></string>
     <string name="genre">النوع</string>
-    <string name="what_is_best_choice_today">ما هو أفضل خيار اليوم</string>
-    <string name="chart">المخطط</string>
     <string name="global">عالمي</string>
     <string name="top_tracks">أعلي الأغاني</string>
-    <string name="top_artists">أعلى الفنانين</string>
     <string name="your_playlist">قوائم التشغيل الخاصة بك</string>
     <string name="lyrics">كلمات الأغنية</string>
     <string name="all">الكل</string>

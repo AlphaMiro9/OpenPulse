@@ -272,7 +272,7 @@ private fun List<RadioSeed>.endingOnFullRow(
 }
 
 @Composable
-private fun SeedItem(
+internal fun SeedItem(
     seed: RadioSeed,
     selected: Boolean,
     onClick: () -> Unit,

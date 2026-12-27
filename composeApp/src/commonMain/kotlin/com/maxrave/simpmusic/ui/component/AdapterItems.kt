@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -90,7 +89,6 @@ import com.maxrave.domain.data.model.browse.artist.ResultSingle
 import com.maxrave.domain.data.model.home.Content
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.HomeItem.MoreEndpoint
-import com.maxrave.domain.data.model.home.chart.ItemArtist
 import com.maxrave.domain.data.model.home.chart.ItemVideo
 import com.maxrave.domain.data.model.mood.genre.ItemsPlaylist
 import com.maxrave.domain.data.model.mood.moodmoments.Item
@@ -125,7 +123,6 @@ import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
@@ -137,7 +134,6 @@ import simpmusic.composeapp.generated.resources.more
 import simpmusic.composeapp.generated.resources.play_all
 import simpmusic.composeapp.generated.resources.playlist
 import simpmusic.composeapp.generated.resources.radio
-import simpmusic.composeapp.generated.resources.subscribers
 import simpmusic.composeapp.generated.resources.wrapped_recap_subtitle
 import simpmusic.composeapp.generated.resources.you
 
@@ -159,6 +155,7 @@ fun HomeItem(
             onDismiss = { bottomSheetShow = false },
             song = track?.toSongEntity(),
             navController = navController,
+            onHide = if (data.isPersonal) homeViewModel::hide else null,
         )
     }
 
@@ -249,6 +246,7 @@ fun HomeSectionHeader(
                 contentDescription = "",
                 placeholder = rememberHolderPainter(),
                 error = rememberHolderPainter(),
+                contentScale = ContentScale.Crop,
                 // The gap belongs to the picture: a shelf without one starts its title on the
                 // section's edge, where Quick picks and the other headers start theirs.
                 modifier =
@@ -1443,107 +1441,6 @@ fun ItemVideoChart(
     }
 }
 
-@Composable
-fun ItemArtistChart(
-    onClick: () -> Unit,
-    data: ItemArtist,
-    widthDp: Dp,
-    // The chart's podcast rows reuse this row: a square cover, and the author shown as-is.
-    thumbnailShape: Shape = CircleShape,
-    subtitle: String? = null,
-) {
-    Box(
-        Modifier
-            .wrapContentSize()
-            .focusable(true)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable {
-                onClick()
-            },
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .padding(10.dp)
-                    .width(widthDp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = data.rank,
-                style = typo().titleLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                modifier =
-                    Modifier
-                        .wrapContentSize(Alignment.Center)
-                        .align(Alignment.CenterVertically)
-                        .padding(end = 20.dp),
-            )
-            val thumb = data.thumbnails.lastOrNull()?.url
-            AsyncImage(
-                model =
-                    ImageRequest
-                        .Builder(LocalPlatformContext.current)
-                        .data(thumb)
-                        .diskCachePolicy(CachePolicy.ENABLED)
-                        .diskCacheKey(thumb)
-                        .crossfade(550)
-                        .build(),
-                placeholder = rememberHolderPainter(),
-                error = rememberHolderPainter(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterVertically)
-                        .size(60.dp)
-                        .clip(thumbnailShape),
-            )
-            Column(
-                Modifier
-                    .padding(start = 15.dp)
-                    .width(160.dp)
-                    .align(Alignment.CenterVertically),
-            ) {
-                Text(
-                    text = data.title,
-                    style = typo().titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier =
-                        Modifier
-                            .wrapContentHeight(align = Alignment.CenterVertically),
-                )
-                Text(
-                    text =
-                        subtitle ?: if (data.subscribers.contains(
-                                stringResource(Res.string.subscribers).replace("%1\$s ", ""),
-                            )
-                        ) {
-                            data.subscribers
-                        } else {
-                            stringResource(
-                                Res.string.subscribers,
-                                data.subscribers,
-                            )
-                        },
-                    style = typo().bodySmall,
-                    minLines = 1,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier =
-                        Modifier
-                            .wrapContentHeight(align = Alignment.CenterVertically)
-                            .titleMarquee(
-                                initialDelayMillis = 2000,
-                                repeatDelayMillis = 2000,
-                                velocity = 25.dp,
-                            ),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 fun ItemTrackChart(

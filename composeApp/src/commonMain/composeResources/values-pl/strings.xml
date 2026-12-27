@@ -105,11 +105,8 @@
     <string name="moods_amp_moment"><![CDATA[Nastroje i klimaty]]></string>
     <string name="mood">Nastrój</string>
     <string name="genre">Gatunek</string>
-    <string name="what_is_best_choice_today">JAKI JEST DZIŚ NAJLEPSZY WYBÓR</string>
-    <string name="chart">Ranking</string>
     <string name="global">Globalnie</string>
     <string name="top_tracks">Najlepsze utwory</string>
-    <string name="top_artists">Najlepsi artyści</string>
     <string name="your_playlist">Twoja playlista</string>
     <string name="lyrics">Tekst</string>
     <string name="all">Wszystkie</string>

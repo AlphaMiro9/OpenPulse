@@ -32,6 +32,7 @@ import com.maxrave.domain.repository.LibrarySyncRepository
 import com.maxrave.domain.data.model.librarysync.LibrarySyncState
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.domain.repository.LyricsRomanizerRepository
+import com.maxrave.domain.repository.PersonalHomeRepository
 import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.LogLevel
@@ -62,6 +63,7 @@ import org.simpmusic.lastfm.isLastfmAvailable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.getString as formatString
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.op_personal_reset_done
 import simpmusic.composeapp.generated.resources.backup_create_failed
 import simpmusic.composeapp.generated.resources.backup_create_success
 import simpmusic.composeapp.generated.resources.backup_in_progress
@@ -121,6 +123,21 @@ class SettingsViewModel(
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
     private val streamRepository: StreamRepository by inject()
+    private val personalHomeRepository: PersonalHomeRepository by inject()
+
+    val personalHomeEnabled: StateFlow<Boolean> =
+        personalHomeRepository.enabled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setPersonalHomeEnabled(enabled: Boolean) {
+        viewModelScope.launch { personalHomeRepository.setEnabled(enabled) }
+    }
+
+    fun resetPersonalHome() {
+        viewModelScope.launch {
+            personalHomeRepository.reset()
+            makeToast(getString(Res.string.op_personal_reset_done))
+        }
+    }
 
     val castState: StateFlow<GenericCastState> get() = mediaPlayerHandler.castState
     val eightDAvailable: StateFlow<Boolean> get() = mediaPlayerHandler.player.eightDAvailable
@@ -1502,9 +1519,6 @@ class SettingsViewModel(
                 makeToast(getString(Res.string.error))
                 return@launch
             }
-            // The taste reading in Library was written from the history just wiped; left behind, it
-            // would keep describing a listener the app no longer has any record of.
-            dataStoreManager.setTasteProfile(null)
             makeToast(formatString(Res.string.clear_listening_history_done, removed))
             // Only the database slice of the storage bar moved; getData() would also restart every
             // collecting getter it owns.

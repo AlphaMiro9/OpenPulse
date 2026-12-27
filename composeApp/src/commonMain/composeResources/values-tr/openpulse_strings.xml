@@ -155,4 +155,9 @@
     <string name="op_charts_not_loaded">Liste yüklenemedi. Kaldırılmış olabilir veya çevrimdışısın.</string>
     <string name="op_charts_not_sent">Çalma listesi gönderilemedi. İnternet bağlantını kontrol et.</string>
     <string name="op_charts_too_long">Bir liste en fazla %1$d şarkı içerebilir.</string>
+    <string name="op_channel_search">Bu kanalda ara</string>
+    <string name="op_channel_newest">En yeni</string>
+    <string name="op_channel_popular">En popüler</string>
+    <string name="op_channel_oldest">En eski</string>
+    <string name="op_channel_no_videos">Video bulunamadı.</string>
 </resources>

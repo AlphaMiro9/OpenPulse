@@ -2,6 +2,7 @@ package app.openpulse.domain.repository
 
 import app.openpulse.domain.data.model.pulse.PulseChannel
 import app.openpulse.domain.data.model.pulse.PulseChannelRef
+import app.openpulse.domain.data.model.pulse.PulseChannelSort
 import app.openpulse.domain.data.model.pulse.PulseExplore
 import app.openpulse.domain.data.model.pulse.PulseSearchFilter
 import app.openpulse.domain.data.model.pulse.PulseVideo
@@ -23,6 +24,14 @@ interface VideoRepository {
     suspend fun explore(kind: PulseExplore): Result<List<PulseVideo>>
 
     suspend fun channel(channelId: String): Result<PulseChannel>
+
+    /** One page of a channel's videos: in the order of [sort], or those matching [query] in YouTube's own order. */
+    suspend fun channelVideos(
+        channelId: String,
+        sort: PulseChannelSort = PulseChannelSort.NEWEST,
+        query: String = "",
+        nextPage: String? = null,
+    ): Result<PulseVideoPage>
 
     /** Latest uploads of every subscribed channel, newest first. */
     suspend fun subscriptionFeed(): Result<List<PulseVideo>>

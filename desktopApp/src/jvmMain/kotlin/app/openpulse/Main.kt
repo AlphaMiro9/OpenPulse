@@ -33,7 +33,13 @@ import java.awt.Toolkit
  */
 private fun forceLinuxWmClass(
     // OpenPulse Dev has its own entry in the menu (desktopApp/build.gradle.kts), so its own class too.
-    appName: String = if (System.getProperty("openpulse.dataDir") == ".openpulse-dev") "OpenPulse-Dev" else "OpenPulse",
+    // A run from the source code must not be stacked under the installed app in the dock either.
+    appName: String =
+        when {
+            System.getProperty("openpulse.debug") == "true" -> "OpenPulse-Debug"
+            System.getProperty("openpulse.dataDir") == ".openpulse-dev" -> "OpenPulse-Dev"
+            else -> "OpenPulse"
+        },
 ) {
     if (!System.getProperty("os.name").orEmpty().contains("linux", ignoreCase = true)) return
     runCatching {

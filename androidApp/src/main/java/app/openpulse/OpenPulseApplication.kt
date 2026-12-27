@@ -2,6 +2,7 @@ package app.openpulse
 
 import android.annotation.SuppressLint
 import android.app.Application
+import app.openpulse.utils.VersionManager
 import app.openpulse.compat.OldWorkerNames
 import android.database.CursorWindow
 import android.os.Build
@@ -61,6 +62,7 @@ class OpenPulseApplication :
         super.onCreate()
         // First, so the rest of startup reaches the App log too (Settings → Developer option).
         Logger.enableFileLogging(File(filesDir, "logs").path)
+        VersionManager.isDebugRun = BuildConfig.DEBUG
         configCrashlytics(this, BuildKonfig.sentryDsn)
         configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
         // Before Koin: DiscordRepository is created at start and reads which login this build uses.

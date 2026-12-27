@@ -2,6 +2,7 @@ package app.openpulse.data.repository
 
 import app.openpulse.domain.data.model.pulse.PulseChannel
 import app.openpulse.domain.data.model.pulse.PulseChannelRef
+import app.openpulse.domain.data.model.pulse.PulseChannelSort
 import app.openpulse.domain.data.model.pulse.PulseExplore
 import app.openpulse.domain.data.model.pulse.PulseSearchFilter
 import app.openpulse.domain.data.model.pulse.PulseVideo
@@ -61,6 +62,13 @@ internal class VideoRepositoryImpl(
     override suspend fun explore(kind: PulseExplore): Result<List<PulseVideo>> = io { extractor.explore(kind) }
 
     override suspend fun channel(channelId: String): Result<PulseChannel> = io { extractor.channel(channelId) }
+
+    override suspend fun channelVideos(
+        channelId: String,
+        sort: PulseChannelSort,
+        query: String,
+        nextPage: String?,
+    ): Result<PulseVideoPage> = io { extractor.channelVideos(channelId, sort, query, nextPage) }
 
     override suspend fun subscriptionFeed(): Result<List<PulseVideo>> =
         runCatching {
@@ -226,7 +234,7 @@ internal class VideoRepositoryImpl(
         return emptyList()
     }
 
-    private suspend fun <T> io(block: () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching(block) }
+    private suspend fun <T> io(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) { runCatching { block() } }
 }
 
 /**

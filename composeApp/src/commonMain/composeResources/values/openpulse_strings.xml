@@ -160,4 +160,9 @@
     <string name="op_charts_not_loaded">The charts could not be loaded. They may have been removed, or you are offline.</string>
     <string name="op_charts_not_sent">The playlist could not be sent. Check your internet connection.</string>
     <string name="op_charts_too_long">Charts can have at most %1$d songs.</string>
+    <string name="op_channel_search">Search this channel</string>
+    <string name="op_channel_newest">Newest</string>
+    <string name="op_channel_popular">Popular</string>
+    <string name="op_channel_oldest">Oldest</string>
+    <string name="op_channel_no_videos">No videos found.</string>
 </resources>

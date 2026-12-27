@@ -103,6 +103,7 @@ import app.openpulse.viewModel.VideoListState
 import app.openpulse.viewModel.VideosTab
 import app.openpulse.viewModel.VideosViewModel
 import app.openpulse.viewModel.formatDuration
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -176,7 +177,7 @@ fun VideosScreen(
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val search by viewModel.search.collectAsStateWithLifecycle()
-    val query by viewModel.query.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val subscriptions by viewModel.subscriptions.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -439,7 +440,7 @@ private fun VideosTopBar(
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
         Spacer(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars))
         Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (searching) {
@@ -597,7 +598,7 @@ private fun CategoryRow(
 
 /** YouTube's chip: a small rounded rectangle, light when selected, glass or plain grey otherwise. */
 @Composable
-private fun YouTubeChip(
+internal fun YouTubeChip(
     text: String,
     selected: Boolean,
     trailingArrow: Boolean = false,

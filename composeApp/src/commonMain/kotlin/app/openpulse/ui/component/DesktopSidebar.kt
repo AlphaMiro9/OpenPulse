@@ -191,7 +191,7 @@ fun DesktopSidebar(
             if (currentBackStackEntry?.destination?.hierarchy?.any { it.hasRoute(screen.destination::class) } == true) {
                 reloadDestinationIfNeeded(screen.destination::class)
             } else {
-                navController.navigate(screen.destination)
+                navController.openTabPage(screen)
             }
         } else {
             // The top bar opens the search on top of the current tab. Saved with that tab, it would

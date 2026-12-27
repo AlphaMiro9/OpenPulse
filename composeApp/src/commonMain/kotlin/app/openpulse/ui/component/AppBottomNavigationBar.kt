@@ -106,7 +106,7 @@ fun AppBottomNavigationBar(
             ) {
                 reloadDestinationIfNeeded(screen.destination::class)
             } else {
-                navController.navigate(screen.destination)
+                navController.openTabPage(screen)
             }
         } else {
             selectedIndex = screen.ordinal
@@ -463,7 +463,7 @@ fun AppNavigationRail(
                                 screen.destination::class,
                             )
                         } else {
-                            navController.navigate(screen.destination)
+                            navController.openTabPage(screen)
                         }
                     } else {
                         selectedIndex = screen.ordinal
@@ -482,6 +482,11 @@ fun AppNavigationRail(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+/** Back to the tab's own page from anything opened out of it, instead of stacking a second one on top. */
+internal fun NavController.openTabPage(screen: BottomNavScreen) {
+    if (!popBackStack(screen.destination, inclusive = false)) navigate(screen.destination)
 }
 
 /**

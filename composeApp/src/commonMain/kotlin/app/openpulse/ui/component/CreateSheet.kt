@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,10 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.kyant.backdrop.highlight.Highlight
 import app.openpulse.domain.repository.ListenTogetherRepository
 import app.openpulse.expect.ui.PlatformBackdrop
 import app.openpulse.ui.icon.Add
@@ -59,10 +61,8 @@ import app.openpulse.ui.navigation.destination.home.RadioBuilderDestination
 import app.openpulse.ui.theme.LocalLiquidGlassEnabled
 import app.openpulse.ui.theme.typo
 import app.openpulse.viewModel.SharedViewModel
+import com.kyant.backdrop.highlight.Highlight
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.create
 import openpulse.composeapp.generated.resources.create_playlist_description
@@ -75,6 +75,9 @@ import openpulse.composeapp.generated.resources.playlist_name
 import openpulse.composeapp.generated.resources.playlist_name_cannot_be_empty
 import openpulse.composeapp.generated.resources.radio
 import openpulse.composeapp.generated.resources.settings
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 
 /**
  * The top-bar "+" (Spotify's Create): a local playlist, a radio built from picked artists, or a
@@ -296,6 +299,17 @@ fun CreateLocalPlaylistSheet(
     val coroutineScope = rememberCoroutineScope()
     var newTitle by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val create: () -> Unit = {
+        if (newTitle.isBlank()) {
+            coroutineScope.launch { sharedViewModel.makeToast(getString(Res.string.playlist_name_cannot_be_empty)) }
+        } else {
+            onCreate(newTitle)
+            coroutineScope.launch {
+                sheetState.hide()
+                onDismiss()
+            }
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -318,6 +332,9 @@ fun CreateLocalPlaylistSheet(
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { s -> newTitle = s },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { create() }),
                     label = {
                         Text(text = stringResource(Res.string.playlist_name))
                     },
@@ -328,17 +345,7 @@ fun CreateLocalPlaylistSheet(
                 )
                 Spacer(modifier = Modifier.height(5.dp))
                 TextButton(
-                    onClick = {
-                        if (newTitle.isBlank()) {
-                            coroutineScope.launch { sharedViewModel.makeToast(getString(Res.string.playlist_name_cannot_be_empty)) }
-                        } else {
-                            onCreate(newTitle)
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismiss()
-                            }
-                        }
-                    },
+                    onClick = create,
                     modifier =
                         Modifier
                             .fillMaxWidth()

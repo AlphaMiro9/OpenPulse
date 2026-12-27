@@ -155,4 +155,9 @@
     <string name="op_charts_not_loaded">Impossibile caricare la classifica. Forse è stata rimossa o sei offline.</string>
     <string name="op_charts_not_sent">Impossibile inviare la playlist. Controlla la connessione a Internet.</string>
     <string name="op_charts_too_long">Una classifica può avere al massimo %1$d brani.</string>
+    <string name="op_channel_search">Cerca in questo canale</string>
+    <string name="op_channel_newest">Più recenti</string>
+    <string name="op_channel_popular">Più popolari</string>
+    <string name="op_channel_oldest">Meno recenti</string>
+    <string name="op_channel_no_videos">Nessun video trovato.</string>
 </resources>

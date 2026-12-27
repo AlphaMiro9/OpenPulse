@@ -1,6 +1,5 @@
 package app.openpulse.ui.component
 
-import app.openpulse.domain.data.model.personal.HiddenTaste
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -48,6 +47,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -111,6 +111,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -122,39 +123,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
+import app.openpulse.common.VIDEO_QUALITY
 import app.openpulse.data.io.readLocalImageBytes
-import app.openpulse.domain.data.model.personal.SuggestionReason
-import app.openpulse.domain.repository.PersonalHomeRepository
-import app.openpulse.domain.repository.StreamRepository
 import app.openpulse.domain.data.entities.DownloadState
-import app.openpulse.domain.data.model.browse.album.Track
-import app.openpulse.domain.utils.toSongEntity
 import app.openpulse.domain.data.entities.LocalPlaylistEntity
 import app.openpulse.domain.data.entities.PlaylistEntity
 import app.openpulse.domain.data.entities.SongEntity
+import app.openpulse.domain.data.model.browse.album.Track
 import app.openpulse.domain.data.model.download.DownloadProgress
+import app.openpulse.domain.data.model.personal.HiddenTaste
+import app.openpulse.domain.data.model.personal.SuggestionReason
 import app.openpulse.domain.data.model.searchResult.playlists.PlaylistsResult
 import app.openpulse.domain.data.model.searchResult.songs.Artist
-import app.openpulse.common.VIDEO_QUALITY
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.mediaservice.handler.AddToQueueBlock
 import app.openpulse.domain.mediaservice.handler.MediaPlayerHandler
 import app.openpulse.domain.mediaservice.handler.QueueData
 import app.openpulse.domain.mediaservice.handler.addToQueueBlock
 import app.openpulse.domain.repository.LocalPlaylistRepository
+import app.openpulse.domain.repository.PersonalHomeRepository
 import app.openpulse.domain.repository.PlaylistRepository
+import app.openpulse.domain.repository.StreamRepository
 import app.openpulse.domain.utils.FilterState
 import app.openpulse.domain.utils.connectArtists
 import app.openpulse.domain.utils.toListName
-import app.openpulse.logger.Logger
+import app.openpulse.domain.utils.toSongEntity
 import app.openpulse.expect.copyToClipboard
 import app.openpulse.expect.shareUrl
 import app.openpulse.expect.ui.LocalAppBackdrop
@@ -166,6 +159,7 @@ import app.openpulse.expect.ui.rememberDisplayCornerRadius
 import app.openpulse.extension.displayNameRes
 import app.openpulse.extension.greyScale
 import app.openpulse.extension.titleMarquee
+import app.openpulse.logger.Logger
 import app.openpulse.ui.icon.AccessAlarm
 import app.openpulse.ui.icon.Add
 import app.openpulse.ui.icon.AddCircleOutline
@@ -176,7 +170,6 @@ import app.openpulse.ui.icon.Close
 import app.openpulse.ui.icon.ContentCopy
 import app.openpulse.ui.icon.Delete
 import app.openpulse.ui.icon.Done
-import app.openpulse.ui.icon.Settings
 import app.openpulse.ui.icon.DownloadForOffline
 import app.openpulse.ui.icon.DownloadForOfflineOutlined
 import app.openpulse.ui.icon.Downloading
@@ -185,7 +178,6 @@ import app.openpulse.ui.icon.FavoriteBorder
 import app.openpulse.ui.icon.KeyboardArrowDown
 import app.openpulse.ui.icon.KeyboardDoubleArrowDown
 import app.openpulse.ui.icon.KeyboardDoubleArrowUp
-import app.openpulse.ui.icon.SkipNext
 import app.openpulse.ui.icon.Lyrics
 import app.openpulse.ui.icon.PeopleAlt
 import app.openpulse.ui.icon.PlayCircle
@@ -194,15 +186,17 @@ import app.openpulse.ui.icon.QueueMusic
 import app.openpulse.ui.icon.Remove
 import app.openpulse.ui.icon.Search
 import app.openpulse.ui.icon.Sensors
+import app.openpulse.ui.icon.Settings
 import app.openpulse.ui.icon.Share
 import app.openpulse.ui.icon.SimpIcons
+import app.openpulse.ui.icon.SkipNext
 import app.openpulse.ui.icon.Speed
 import app.openpulse.ui.icon.Sync
 import app.openpulse.ui.icon.SyncDisabled
 import app.openpulse.ui.icon.ThumbDownOutline
 import app.openpulse.ui.icon.TipsAndUpdates
-import app.openpulse.ui.icon.Tune
 import app.openpulse.ui.icon.TrendingUp
+import app.openpulse.ui.icon.Tune
 import app.openpulse.ui.icon.Update
 import app.openpulse.ui.navigation.destination.list.AlbumDestination
 import app.openpulse.ui.navigation.destination.list.ArtistDestination
@@ -216,6 +210,14 @@ import app.openpulse.ui.theme.typo
 import app.openpulse.viewModel.NowPlayingBottomSheetUIEvent
 import app.openpulse.viewModel.NowPlayingBottomSheetViewModel
 import app.openpulse.viewModel.SharedViewModel
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.kyant.backdrop.backdrops.rememberBackdrop as rememberDrawnBackdrop
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.map
@@ -223,15 +225,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import multiplatform.network.cmptoast.ToastGravity
 import multiplatform.network.cmptoast.showToast
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import openpulse.composeapp.generated.resources.Res
-import openpulse.composeapp.generated.resources.op_home_hide_song
-import openpulse.composeapp.generated.resources.op_home_hide_artist
 import openpulse.composeapp.generated.resources.add_lyrics
 import openpulse.composeapp.generated.resources.add_to_a_playlist
 import openpulse.composeapp.generated.resources.add_to_queue
@@ -246,11 +240,14 @@ import openpulse.composeapp.generated.resources.bpm
 import openpulse.composeapp.generated.resources.can_not_be_empty
 import openpulse.composeapp.generated.resources.cancel
 import openpulse.composeapp.generated.resources.cancel_download
-import openpulse.composeapp.generated.resources.crop_cover
 import openpulse.composeapp.generated.resources.codec
 import openpulse.composeapp.generated.resources.copied_to_clipboard
 import openpulse.composeapp.generated.resources.create_new_queue_and_play
+import openpulse.composeapp.generated.resources.crop_cover
 import openpulse.composeapp.generated.resources.delete
+import openpulse.composeapp.generated.resources.delete_from_queue
+import openpulse.composeapp.generated.resources.delete_lyrics
+import openpulse.composeapp.generated.resources.delete_lyrics_confirm
 import openpulse.composeapp.generated.resources.delete_playlist
 import openpulse.composeapp.generated.resources.delete_song_from_playlist
 import openpulse.composeapp.generated.resources.description
@@ -281,11 +278,8 @@ import openpulse.composeapp.generated.resources.main_lyrics_provider
 import openpulse.composeapp.generated.resources.merging_audio_and_video
 import openpulse.composeapp.generated.resources.mime_type
 import openpulse.composeapp.generated.resources.move_down
-import openpulse.composeapp.generated.resources.move_up
 import openpulse.composeapp.generated.resources.move_to_play_next
-import openpulse.composeapp.generated.resources.delete_from_queue
-import openpulse.composeapp.generated.resources.delete_lyrics
-import openpulse.composeapp.generated.resources.delete_lyrics_confirm
+import openpulse.composeapp.generated.resources.move_up
 import openpulse.composeapp.generated.resources.no_album
 import openpulse.composeapp.generated.resources.no_description
 import openpulse.composeapp.generated.resources.no_playlist_found
@@ -293,9 +287,12 @@ import openpulse.composeapp.generated.resources.no_results_found
 import openpulse.composeapp.generated.resources.now_playing
 import openpulse.composeapp.generated.resources.now_playing_upper
 import openpulse.composeapp.generated.resources.ok
+import openpulse.composeapp.generated.resources.op_charts_publish
 import openpulse.composeapp.generated.resources.op_copy
 import openpulse.composeapp.generated.resources.op_custom
 import openpulse.composeapp.generated.resources.op_end_of_song
+import openpulse.composeapp.generated.resources.op_home_hide_artist
+import openpulse.composeapp.generated.resources.op_home_hide_song
 import openpulse.composeapp.generated.resources.op_minutes_short
 import openpulse.composeapp.generated.resources.op_pitch_down
 import openpulse.composeapp.generated.resources.op_pitch_up
@@ -303,6 +300,7 @@ import openpulse.composeapp.generated.resources.op_selected
 import openpulse.composeapp.generated.resources.op_speed_down
 import openpulse.composeapp.generated.resources.op_speed_up
 import openpulse.composeapp.generated.resources.op_why_title
+import openpulse.composeapp.generated.resources.openpulse_lyrics
 import openpulse.composeapp.generated.resources.pitch
 import openpulse.composeapp.generated.resources.play_next
 import openpulse.composeapp.generated.resources.playback_speed
@@ -315,7 +313,6 @@ import openpulse.composeapp.generated.resources.queue
 import openpulse.composeapp.generated.resources.radio
 import openpulse.composeapp.generated.resources.remove_download
 import openpulse.composeapp.generated.resources.remove_from_cache
-import openpulse.composeapp.generated.resources.op_charts_publish
 import openpulse.composeapp.generated.resources.save
 import openpulse.composeapp.generated.resources.save_to_local_playlist
 import openpulse.composeapp.generated.resources.saved_to_local_playlist
@@ -324,7 +321,6 @@ import openpulse.composeapp.generated.resources.search
 import openpulse.composeapp.generated.resources.set
 import openpulse.composeapp.generated.resources.share
 import openpulse.composeapp.generated.resources.share_url
-import openpulse.composeapp.generated.resources.openpulse_lyrics
 import openpulse.composeapp.generated.resources.sleep_minutes
 import openpulse.composeapp.generated.resources.sleep_timer
 import openpulse.composeapp.generated.resources.sleep_timer_end_of_song
@@ -332,7 +328,6 @@ import openpulse.composeapp.generated.resources.sleep_timer_off
 import openpulse.composeapp.generated.resources.sleep_timer_set_error
 import openpulse.composeapp.generated.resources.sleep_timer_warning
 import openpulse.composeapp.generated.resources.sort_by
-import openpulse.composeapp.generated.resources.video_quality
 import openpulse.composeapp.generated.resources.start_radio
 import openpulse.composeapp.generated.resources.sync
 import openpulse.composeapp.generated.resources.sync_first
@@ -341,6 +336,7 @@ import openpulse.composeapp.generated.resources.title
 import openpulse.composeapp.generated.resources.to_download_folder
 import openpulse.composeapp.generated.resources.unknown
 import openpulse.composeapp.generated.resources.update_playlist
+import openpulse.composeapp.generated.resources.video_quality
 import openpulse.composeapp.generated.resources.warning
 import openpulse.composeapp.generated.resources.yes
 import openpulse.composeapp.generated.resources.your_discord_token
@@ -350,6 +346,12 @@ import openpulse.composeapp.generated.resources.your_youtube_cookie
 import openpulse.composeapp.generated.resources.your_youtube_playlists
 import openpulse.composeapp.generated.resources.youtube_transcript
 import openpulse.composeapp.generated.resources.youtube_url
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sentinel value used by SleepTimerBottomSheet to signal "end of current song"
@@ -1196,16 +1198,15 @@ fun QueueBottomSheet(
                         Text(
                             text = stringResource(Res.string.queue),
                             style = typo().titleMedium,
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 20.dp)
-                                    .weight(1f),
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 20.dp, end = 8.dp),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = stringResource(Res.string.endless_queue),
                                 style = typo().bodySmall,
-                                modifier = Modifier.padding(horizontal = 8.dp),
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                             )
                             Switch(
                                 checked = endlessQueueEnable,
@@ -2544,7 +2545,7 @@ fun PlaybackSpeedPitchBottomSheet(
 
 // ─────────────────────────────────────────────────────────────────────────────
 // REDESIGNED SleepTimerBottomSheet
-// Quick presets (5, 10, 15, 30, 45 min, 1 hour) + End of Song + Custom input
+// Quick presets (5, 10, 15, 30, 45, 60 min) + End of Song + Custom input
 // Passes END_OF_SONG_SENTINEL (Int.MAX_VALUE) for "End of Song" option.
 // ─────────────────────────────────────────────────────────────────────────────
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2567,15 +2568,8 @@ fun SleepTimerBottomSheet(
         val minutes: Int,
     )
 
-    val presets =
-        listOf(
-            Preset("5 min", 5),
-            Preset("10 min", 10),
-            Preset("15 min", 15),
-            Preset("30 min", 30),
-            Preset("45 min", 45),
-            Preset("1 hour", 60),
-        )
+    val minutesShort = stringResource(Res.string.op_minutes_short)
+    val presets = listOf(5, 10, 15, 30, 45, 60).map { Preset("$it $minutesShort", it) }
 
     // Whether the Set button should be enabled
     val isSetEnabled =
@@ -3221,24 +3215,28 @@ fun PlaylistBottomSheet(
                         shape = RoundedCornerShape(50),
                     ) {}
                     Spacer(modifier = Modifier.height(5.dp))
+                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
+                    val save: () -> Unit = {
+                        if (newTitle.isBlank()) {
+                            showToast(playlistNameError, ToastGravity.Bottom)
+                        } else {
+                            onEditTitle(newTitle)
+                            hideEditTitleBottomSheet()
+                            hideModalBottomSheet()
+                        }
+                    }
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
                         label = { Text(text = stringResource(Res.string.title)) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
                     TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
+                        onClick = save,
                         modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
                     ) {
                         Text(text = stringResource(Res.string.save))
@@ -3429,24 +3427,28 @@ fun LocalPlaylistBottomSheet(
                         shape = RoundedCornerShape(50),
                     ) {}
                     Spacer(modifier = Modifier.height(5.dp))
+                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
+                    val save: () -> Unit = {
+                        if (newTitle.isBlank()) {
+                            showToast(playlistNameError, ToastGravity.Bottom)
+                        } else {
+                            onEditTitle(newTitle)
+                            hideEditTitleBottomSheet()
+                            hideModalBottomSheet()
+                        }
+                    }
                     OutlinedTextField(
                         value = newTitle,
                         onValueChange = { s -> newTitle = s },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
                         label = { Text(text = stringResource(Res.string.title)) },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     )
                     Spacer(modifier = Modifier.height(5.dp))
-                    val playlistNameError = stringResource(Res.string.playlist_name_cannot_be_empty)
                     TextButton(
-                        onClick = {
-                            if (newTitle.isBlank()) {
-                                showToast(playlistNameError, ToastGravity.Bottom)
-                            } else {
-                                onEditTitle(newTitle)
-                                hideEditTitleBottomSheet()
-                                hideModalBottomSheet()
-                            }
-                        },
+                        onClick = save,
                         modifier = Modifier.fillMaxWidth().align(Alignment.CenterHorizontally),
                     ) {
                         Text(text = stringResource(Res.string.save))

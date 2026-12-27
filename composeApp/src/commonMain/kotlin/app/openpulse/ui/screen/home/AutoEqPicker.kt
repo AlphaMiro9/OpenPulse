@@ -39,6 +39,7 @@ import app.openpulse.ui.icon.SimpIcons
 import app.openpulse.ui.theme.typo
 import app.openpulse.viewModel.AutoEqStatus
 import app.openpulse.viewModel.AutoEqViewModel
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import openpulse.composeapp.generated.resources.Res
@@ -67,7 +68,7 @@ fun AutoEqPicker(
 ) {
     var open by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val query by viewModel.query.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val results by viewModel.results.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val cachedPaths by viewModel.cachedPaths.collectAsStateWithLifecycle()

@@ -46,6 +46,9 @@ data class PulseChannel(
     val videos: List<PulseVideo>,
 )
 
+/** The orders YouTube offers on a channel's page. */
+enum class PulseChannelSort { NEWEST, POPULAR, OLDEST }
+
 /** Search filters, the ones FreeTube's search offers. */
 data class PulseSearchFilter(
     val sort: Sort = Sort.RELEVANCE,

@@ -7,6 +7,7 @@ import app.openpulse.domain.data.model.browse.album.Track
 import app.openpulse.domain.data.model.personal.PersonalOrder
 import app.openpulse.domain.data.model.pulse.PulseChannel
 import app.openpulse.domain.data.model.pulse.PulseChannelRef
+import app.openpulse.domain.data.model.pulse.PulseChannelSort
 import app.openpulse.domain.data.model.pulse.PulseExplore
 import app.openpulse.domain.data.model.pulse.PulseSearchFilter
 import app.openpulse.domain.data.model.pulse.PulseVideo
@@ -122,6 +123,20 @@ class VideosViewModel(
         videoRepository.watchHistory.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private var searchJob: Job? = null
+
+    private val _channelVideos = MutableStateFlow(VideoListState())
+
+    /** The videos on the open channel's page, sorted by [channelSort] or found with [channelQuery]. */
+    val channelVideos: StateFlow<VideoListState> = _channelVideos.asStateFlow()
+
+    private val _channelSort = MutableStateFlow(PulseChannelSort.NEWEST)
+    val channelSort: StateFlow<PulseChannelSort> = _channelSort.asStateFlow()
+
+    private val _channelQuery = MutableStateFlow("")
+    val channelQuery: StateFlow<String> = _channelQuery.asStateFlow()
+
+    private var channelVideosOf: String? = null
+    private var channelJob: Job? = null
 
     private var feedLoaded = false
     private var feedJob: Job? = null
@@ -270,6 +285,11 @@ class VideosViewModel(
     }
 
     fun openChannel(channelId: String) {
+        // Back from one of its videos: the page stays as it was left, scrolled, sorted and searched.
+        if (_channel.value.channel?.ref?.id == channelId) return
+        _channelSort.value = PulseChannelSort.NEWEST
+        _channelQuery.value = ""
+        loadChannelVideos(channelId)
         viewModelScope.launch {
             _channel.value = ChannelState(loading = true)
             videoRepository
@@ -277,6 +297,58 @@ class VideosViewModel(
                 .onSuccess { _channel.value = ChannelState(channel = it) }
                 .onFailure { e -> _channel.value = ChannelState(error = e.message ?: e.toString()) }
         }
+    }
+
+    fun setChannelSort(sort: PulseChannelSort) {
+        val id = channelVideosOf ?: return
+        if (_channelSort.value == sort) return
+        _channelSort.value = sort
+        loadChannelVideos(id)
+    }
+
+    /** Searches while typing, once the typing pauses. */
+    fun setChannelQuery(query: String) {
+        val id = channelVideosOf ?: return
+        val changed = query.trim() != _channelQuery.value.trim()
+        _channelQuery.value = query
+        if (changed) loadChannelVideos(id, wait = if (query.isBlank()) 0 else 500)
+    }
+
+    private fun loadChannelVideos(
+        channelId: String,
+        wait: Long = 0,
+    ) {
+        channelVideosOf = channelId
+        channelJob?.cancel()
+        channelJob =
+            viewModelScope.launch {
+                delay(wait)
+                _channelVideos.value = VideoListState(loading = true)
+                videoRepository
+                    .channelVideos(channelId, _channelSort.value, _channelQuery.value)
+                    .also { ensureActive() }
+                    .onSuccess { page -> _channelVideos.value = VideoListState(items = page.items, nextPage = page.nextPage) }
+                    .onFailure { e -> _channelVideos.value = VideoListState(error = e.message ?: e.toString()) }
+            }
+    }
+
+    fun loadMoreChannelVideos() {
+        val id = channelVideosOf ?: return
+        val state = _channelVideos.value
+        val next = state.nextPage ?: return
+        if (state.loading || channelJob?.isActive == true) return
+        channelJob =
+            viewModelScope.launch {
+                _channelVideos.update { it.copy(loading = true) }
+                videoRepository
+                    .channelVideos(id, _channelSort.value, _channelQuery.value, next)
+                    .also { ensureActive() }
+                    .onSuccess { page ->
+                        _channelVideos.update {
+                            it.copy(items = (it.items + page.items).distinctBy { v -> v.id }, nextPage = page.nextPage, loading = false)
+                        }
+                    }.onFailure { _channelVideos.update { it.copy(loading = false, nextPage = null) } }
+            }
     }
 
     fun toggleSubscription(channel: PulseChannelRef) {

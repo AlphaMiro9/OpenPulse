@@ -27,10 +27,10 @@ object VersionManager {
                 false
             }
 
-    /** What the app calls itself: OpenPulse Dev stands apart from the normal app in titles and the tray. */
-    /** Started from the source code on a PC: named like the Android debug build, so it is not mistaken for the installed app. */
+    /** An Android debug build, or started from the source code on a PC: not to be mistaken for the installed app. */
     var isDebugRun: Boolean = false
 
+    /** What the app calls itself: OpenPulse Dev stands apart from the normal app in titles and the tray. */
     val appName: String
         get() =
             when {

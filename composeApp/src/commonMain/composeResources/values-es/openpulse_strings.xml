@@ -155,4 +155,9 @@
     <string name="op_charts_not_loaded">No se pudo cargar la lista de éxitos. Quizá se haya eliminado o no tienes conexión.</string>
     <string name="op_charts_not_sent">No se pudo enviar la playlist. Comprueba tu conexión a Internet.</string>
     <string name="op_charts_too_long">Una lista de éxitos puede tener como máximo %1$d canciones.</string>
+    <string name="op_channel_search">Buscar en este canal</string>
+    <string name="op_channel_newest">Más recientes</string>
+    <string name="op_channel_popular">Más populares</string>
+    <string name="op_channel_oldest">Más antiguos</string>
+    <string name="op_channel_no_videos">No se encontraron vídeos.</string>
 </resources>

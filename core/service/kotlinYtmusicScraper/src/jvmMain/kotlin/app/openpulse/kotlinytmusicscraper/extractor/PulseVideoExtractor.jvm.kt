@@ -2,6 +2,7 @@ package app.openpulse.kotlinytmusicscraper.extractor
 
 import app.openpulse.domain.data.model.pulse.PulseChannel
 import app.openpulse.domain.data.model.pulse.PulseChannelRef
+import app.openpulse.domain.data.model.pulse.PulseChannelSort
 import app.openpulse.domain.data.model.pulse.PulseExplore
 import app.openpulse.domain.data.model.pulse.PulseSearchFilter
 import app.openpulse.domain.data.model.pulse.PulseVideo
@@ -18,6 +19,7 @@ import org.schabi.newpipe.extractor.search.SearchInfo
 import org.schabi.newpipe.extractor.services.youtube.search.filter.YoutubeFilters
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -82,6 +84,16 @@ actual class PulseVideoExtractor actual constructor() {
         )
     }
 
+    actual suspend fun channelVideos(
+        channelId: String,
+        sort: PulseChannelSort,
+        query: String,
+        nextPage: String?,
+    ): PulseVideoPage {
+        ensureInit()
+        return innerTube.channelVideos(channelId, sort, query, nextPage)
+    }
+
     actual fun channelFeed(channelId: String): List<PulseVideo> {
         ensureInit()
         val feed = youtube.getFeedExtractor(channelUrl(channelId)) ?: return emptyList()
@@ -140,6 +152,18 @@ actual class PulseVideoExtractor actual constructor() {
         private val pages = ConcurrentHashMap<String, Page>()
 
         fun remember(page: Page): String = UUID.randomUUID().toString().also { pages[it] = page }
+
+        private val innerTube =
+            InnerTubeVideos(country = Locale.getDefault().country.ifBlank { "US" }) { path, body ->
+                val answer =
+                    NewPipe.getDownloader().post(
+                        "https://www.youtube.com/youtubei/v1/$path?prettyPrint=false",
+                        mapOf("Content-Type" to listOf("application/json"), "Origin" to listOf("https://www.youtube.com")),
+                        body.encodeToByteArray(),
+                    )
+                if (answer.responseCode() !in 200..299) error("YouTube answered ${answer.responseCode()}")
+                answer.responseBody()
+            }
 
         fun channelUrl(id: String) = "https://www.youtube.com/channel/$id"
 

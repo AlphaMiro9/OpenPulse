@@ -1,6 +1,7 @@
 package app.openpulse.kotlinytmusicscraper.extractor
 
 import app.openpulse.domain.data.model.pulse.PulseChannel
+import app.openpulse.domain.data.model.pulse.PulseChannelSort
 import app.openpulse.domain.data.model.pulse.PulseExplore
 import app.openpulse.domain.data.model.pulse.PulseSearchFilter
 import app.openpulse.domain.data.model.pulse.PulseVideo
@@ -21,6 +22,14 @@ expect class PulseVideoExtractor() {
     fun explore(kind: PulseExplore): List<PulseVideo>
 
     fun channel(channelId: String): PulseChannel
+
+    /** One page of a channel's videos, in the order of [sort] or the ones matching [query]. */
+    suspend fun channelVideos(
+        channelId: String,
+        sort: PulseChannelSort,
+        query: String,
+        nextPage: String?,
+    ): PulseVideoPage
 
     /** The latest uploads of one channel, read from its feed (fast, no full channel page). */
     fun channelFeed(channelId: String): List<PulseVideo>

@@ -1,8 +1,7 @@
 package app.openpulse
 
-import app.openpulse.common.currentAppLink
-import com.eygraber.uri.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,11 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,38 +68,34 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.openpulse.ui.component.GlassAlertDialog
-import app.openpulse.ui.screen.home.analytics.formatDateTime
-import app.openpulse.ui.screen.videos.VideoWatchScreen
-import app.openpulse.viewModel.VideoWatch
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass.Companion.WIDTH_DP_MEDIUM_LOWER_BOUND
 import app.openpulse.common.LibraryChipType
+import app.openpulse.common.currentAppLink
 import app.openpulse.domain.data.player.GenericMediaItem
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.manager.DataStoreManager.Values.TRUE
-import app.openpulse.logger.Logger
 import app.openpulse.expect.Orientation
 import app.openpulse.expect.currentOrientation
-import app.openpulse.expect.openUrl
 import app.openpulse.expect.downloadAndInstallUpdate
+import app.openpulse.expect.openUrl
 import app.openpulse.expect.pickUpdateAsset
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.LinearProgressIndicator
+import app.openpulse.expect.ui.LocalAppBackdrop
 import app.openpulse.expect.ui.LocalAppWindowHeight
 import app.openpulse.expect.ui.layerBackdrop
-import app.openpulse.expect.ui.LocalAppBackdrop
 import app.openpulse.expect.ui.rememberBackdrop
 import app.openpulse.extension.copy
+import app.openpulse.logger.Logger
+import app.openpulse.ui.component.AddChartsDialog
 import app.openpulse.ui.component.AppBottomNavigationBar
 import app.openpulse.ui.component.AppNavigationRail
 import app.openpulse.ui.component.DesktopSidebar
 import app.openpulse.ui.component.DesktopTopBar
+import app.openpulse.ui.component.GlassAlertDialog
+import app.openpulse.ui.component.ImportProgressDialog
 import app.openpulse.ui.component.LiquidGlassAppBottomNavigationBar
 import app.openpulse.ui.component.LiquidGlassLook
 import app.openpulse.ui.component.LocalAppDialogOpen
@@ -120,11 +119,14 @@ import app.openpulse.ui.navigation.destination.list.ArtistDestination
 import app.openpulse.ui.navigation.destination.list.PlaylistDestination
 import app.openpulse.ui.navigation.destination.player.FullscreenDestination
 import app.openpulse.ui.navigation.destination.search.SearchDestination
+import app.openpulse.ui.navigation.destination.videos.VideoChannelDestination
 import app.openpulse.ui.navigation.graph.AppNavigationGraph
 import app.openpulse.ui.screen.MiniPlayer
+import app.openpulse.ui.screen.home.analytics.formatDateTime
 import app.openpulse.ui.screen.other.UnofficialBuildScreen
 import app.openpulse.ui.screen.player.NowPlayingScreen
 import app.openpulse.ui.screen.player.NowPlayingScreenContent
+import app.openpulse.ui.screen.videos.VideoWatchScreen
 import app.openpulse.ui.theme.AppTheme
 import app.openpulse.ui.theme.ForceDarkContent
 import app.openpulse.ui.theme.desktopPanelDark
@@ -138,23 +140,22 @@ import app.openpulse.utils.VersionManager
 import app.openpulse.utils.isAppLinkAvailable
 import app.openpulse.utils.libraryTabOf
 import app.openpulse.utils.normalizedRoomCode
+import app.openpulse.viewModel.ImportViewModel
 import app.openpulse.viewModel.SharedViewModel
+import app.openpulse.viewModel.VideoWatch
+import com.eygraber.uri.Uri
 import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownTypography
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
+import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.stringResource
-import app.openpulse.ui.component.AddChartsDialog
-import app.openpulse.ui.component.ImportProgressDialog
-import app.openpulse.viewModel.ImportViewModel
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.cancel
 import openpulse.composeapp.generated.resources.do_not_show_again
@@ -172,7 +173,10 @@ import openpulse.composeapp.generated.resources.this_link_is_not_supported
 import openpulse.composeapp.generated.resources.update_available
 import openpulse.composeapp.generated.resources.update_message
 import openpulse.composeapp.generated.resources.yes
-import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class, ExperimentalFoundationApi::class)
 @Composable
@@ -489,11 +493,12 @@ fun App(
                         data.lastPathSegment?.let { artistId ->
                             if (artistId.startsWith("UC")) {
                                 viewModel.setIntent(null)
-                                navController.navigate(
-                                    ArtistDestination(
-                                        channelId = artistId,
-                                    ),
-                                )
+                                // youtube.com is about videos: most of its channels have an empty page in the music part.
+                                if (data.host == "music.youtube.com") {
+                                    navController.navigate(ArtistDestination(channelId = artistId))
+                                } else {
+                                    navController.navigate(VideoChannelDestination(artistId))
+                                }
                             } else {
                                 viewModel.makeToast(
                                     getString(
@@ -639,10 +644,14 @@ fun App(
                 if (isDesktopShell) desktopWindow else MaterialTheme.colorScheme.background,
             bottomBar = {
                 if (!isTablet) {
+                    val density = LocalDensity.current
+                    val ime = WindowInsets.ime
+                    // While typing, player and tabs would ride up on the keyboard and cover the search field and its results.
+                    val typing by remember(density, ime) { derivedStateOf { ime.getBottom(density) > 0 } }
                     AnimatedVisibility(
-                        isNavBarVisible && !videoWatchOpen,
-                        enter = fadeIn() + slideInHorizontally(),
-                        exit = fadeOut(),
+                        isNavBarVisible && !videoWatchOpen && !typing,
+                        enter = fadeIn(),
+                        exit = fadeOut(tween(90)),
                     ) {
                         // On Android both materials go through the folding bar, which draws the mini
                         // player itself. Desktop keeps the always-open flat bar under its own one.

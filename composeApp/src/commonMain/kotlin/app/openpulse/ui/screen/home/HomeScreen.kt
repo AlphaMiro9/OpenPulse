@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -88,19 +89,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation.NavController
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.CachePolicy
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import com.eygraber.uri.Uri
-import com.kmpalette.loader.rememberNetworkLoader
-import com.kmpalette.rememberDominantColorState
+import app.openpulse.Platform
 import app.openpulse.common.Config
 import app.openpulse.domain.data.model.browse.album.Track
 import app.openpulse.domain.data.model.home.HomeItem
@@ -112,8 +107,6 @@ import app.openpulse.domain.mediaservice.handler.PlaylistType
 import app.openpulse.domain.mediaservice.handler.QueueData
 import app.openpulse.domain.utils.toSongEntity
 import app.openpulse.domain.utils.toTrack
-import app.openpulse.logger.Logger
-import app.openpulse.Platform
 import app.openpulse.expect.openUrl
 import app.openpulse.expect.ui.DesktopMiniPlayerClearance
 import app.openpulse.expect.ui.HorizontalScrollBar
@@ -129,6 +122,7 @@ import app.openpulse.extension.mouseDragScroll
 import app.openpulse.extension.rgbFactor
 import app.openpulse.extension.ultraThinBarStyle
 import app.openpulse.getPlatform
+import app.openpulse.logger.Logger
 import app.openpulse.ui.component.CenterLoadingBox
 import app.openpulse.ui.component.Chip
 import app.openpulse.ui.component.CreateActions
@@ -157,15 +151,15 @@ import app.openpulse.ui.component.TopSearch
 import app.openpulse.ui.component.WrappedStartBanner
 import app.openpulse.ui.component.homeCardAspectRatio
 import app.openpulse.ui.component.liquidGlass
-import app.openpulse.ui.component.topSearchSlot
 import app.openpulse.ui.component.rememberHolderPainter
+import app.openpulse.ui.component.topSearchSlot
 import app.openpulse.ui.icon.Notifications
 import app.openpulse.ui.icon.Person
 import app.openpulse.ui.icon.SimpIcons
 import app.openpulse.ui.navigation.destination.home.FavoriteArtistsDestination
 import app.openpulse.ui.navigation.destination.home.HomeDestination
-import app.openpulse.ui.navigation.destination.home.MusicDestination
 import app.openpulse.ui.navigation.destination.home.MoodDestination
+import app.openpulse.ui.navigation.destination.home.MusicDestination
 import app.openpulse.ui.navigation.destination.home.NotificationDestination
 import app.openpulse.ui.navigation.destination.home.SettingsDestination
 import app.openpulse.ui.navigation.destination.home.WrappedDestination
@@ -191,6 +185,14 @@ import app.openpulse.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLEEP
 import app.openpulse.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
 import app.openpulse.viewModel.ListState
 import app.openpulse.viewModel.SharedViewModel
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.eygraber.uri.Uri
+import com.kmpalette.loader.rememberNetworkLoader
+import com.kmpalette.rememberDominantColorState
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
@@ -201,9 +203,6 @@ import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.all
 import openpulse.composeapp.generated.resources.cancel
@@ -233,6 +232,9 @@ import openpulse.composeapp.generated.resources.sad
 import openpulse.composeapp.generated.resources.sleep
 import openpulse.composeapp.generated.resources.warning
 import openpulse.composeapp.generated.resources.workout
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 
 // Launch banner timing: how long Home's own launch dialogs get to settle, and how long the screen must
@@ -1335,6 +1337,8 @@ fun QuickPicks(
                 Text(
                     text = homeItem.title,
                     style = typo().headlineMedium,
+                    // The button beside it leaves long titles less room than they need on a phone.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = typo().headlineMedium.fontSize),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     modifier =

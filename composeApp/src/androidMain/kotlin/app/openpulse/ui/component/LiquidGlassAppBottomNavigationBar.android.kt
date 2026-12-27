@@ -185,7 +185,7 @@ actual fun LiquidGlassAppBottomNavigationBar(
             ) {
                 reloadDestinationIfNeeded(screen.destination::class)
             } else {
-                navController.navigate(screen.destination)
+                navController.openTabPage(screen)
             }
         } else {
             selectedIndex = index

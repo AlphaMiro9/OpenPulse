@@ -187,6 +187,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.Dispatchers
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -445,7 +446,7 @@ fun LocalPlaylistScreen(
         }
     var overscrollJob by remember { mutableStateOf<Job?>(null) }
     var showSearchBar by rememberSaveable { mutableStateOf(false) }
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle(context = Dispatchers.Main.immediate)
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
 //    Box {
     LazyColumn(

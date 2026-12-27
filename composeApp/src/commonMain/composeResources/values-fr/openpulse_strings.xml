@@ -155,4 +155,9 @@
     <string name="op_charts_not_loaded">Impossible de charger le classement. Il a peut-être été supprimé, ou vous êtes hors ligne.</string>
     <string name="op_charts_not_sent">Impossible d’envoyer la playlist. Vérifiez votre connexion Internet.</string>
     <string name="op_charts_too_long">Un classement peut contenir au maximum %1$d titres.</string>
+    <string name="op_channel_search">Rechercher dans cette chaîne</string>
+    <string name="op_channel_newest">Plus récentes</string>
+    <string name="op_channel_popular">Plus populaires</string>
+    <string name="op_channel_oldest">Plus anciennes</string>
+    <string name="op_channel_no_videos">Aucune vidéo trouvée.</string>
 </resources>

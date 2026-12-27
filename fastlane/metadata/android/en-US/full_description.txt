@@ -1,0 +1,22 @@
+OpenPulse plays music and videos from YouTube Music and YouTube in one app, without ads and without an account.
+
+Music
+- Plays in the background and with the screen off
+- Synced lyrics with translation
+- Radio, mixes, charts, moods and podcasts
+- 10-band equalizer, AutoEq, crossfade and 8D audio
+- Library with playlists, albums and artists
+- Downloads for listening offline
+
+Videos
+- Search, channels and history of their own
+- Subscribe to channels without an account, saved only on your device
+- Listen to any video as audio
+- SponsorBlock, background playback and full screen
+- Swipe for volume and brightness in full screen
+
+Bring your music
+- Turn links from Spotify and Apple Music, or backups of other music apps, into playlists
+- Add published charts to your library with one tap
+
+OpenPulse is free, open source (GPL-3.0) and also runs on Windows, macOS and Linux. It is based on SimpMusic. OpenPulse is not affiliated with YouTube or Google.

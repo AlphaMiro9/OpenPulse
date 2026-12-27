@@ -1,0 +1,17 @@
+# Listing on zapstore.dev. Texts, icon and pictures come from fastlane/metadata/android/en-US.
+repository: https://github.com/AlphaMiro9/OpenPulse
+match: "arm64-v8a.*\\.apk$"
+name: OpenPulse
+website: https://openpulse-app.pages.dev
+license: GPL-3.0
+tags: [music, video, player, youtube]
+icon: ./fastlane/metadata/android/en-US/images/icon.png
+images:
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg
+  - ./fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg

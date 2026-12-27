@@ -137,13 +137,10 @@
     <string name="about_us">About us</string>
     <string name="version">Version</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">Follow me on X</string>
     <string name="buy_me_a_coffee">Buy me a coffee</string>
     <string name="developer_blog">Developer Blog</string>
     <string name="developer_blog_tagline">Read dev notes, tutorials &amp; behind-the-scenes</string>
-    <string name="blog_promo_title">Something new from the dev</string>
-    <string name="blog_promo_message">I just launched the OpenPulse blog at simpmusic.org — sharing the story behind OpenPulse, music-tech deep dives, and engineering notes. Give it a read if you're curious ✨</string>
     <string name="visit_blog">Visit blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Title</string>
@@ -556,12 +553,8 @@
     <string name="other_version">Other version</string>
     <string name="later">Later</string>
     <string name="give_a_star">Give a star</string>
-    <string name="enjoying_simpmusic">Enjoying OpenPulse?</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">If you enjoy OpenPulse, give us a star on GitHub or leave a review on</string>
     <string name="if_you_love_my_work_consider">"If you love my work, consider "</string>
     <string name="buying_me_a_coffee">buying me a coffee.</string>
-    <string name="footguns_promo_title">Every trap I fell into</string>
-    <string name="footguns_promo_message">OpenPulse cost me a lot of nights on Kotlin and Compose traps that no doc ever warned me about. I wrote every one of them down in kotlin-footguns, so you don't lose the same nights. If it saves even one of yours, a star would mean a lot to me.</string>
     <string name="fade_audio_effect">Fade audio effect</string>
     <string name="disabled">Disable</string>
     <string name="fade_audio_effect_duration">Fade audio effect duration in ms (0 = off)</string>
@@ -633,8 +626,8 @@
     <string name="contributor_name">Contributor name</string>
     <string name="contributor_email">Contributor email</string>
     <string name="anonymous">Anonymous</string>
-    <string name="simpmusic_lyrics">OpenPulse Lyrics</string>
-    <string name="lyrics_provider_simpmusic">Lyrics from OpenPulse Lyrics</string>
+    <string name="openpulse_lyrics">OpenPulse Lyrics</string>
+    <string name="lyrics_provider_openpulse">Lyrics from OpenPulse Lyrics</string>
     <string name="backup_in_progress">Backup in progress</string>
     <string name="restore_in_progress">Restore in progress</string>
     <string name="backup_downloaded">Include downloaded music</string>
@@ -776,7 +769,7 @@
     <string name="local_tracking_description">Saves what you play on this device only. The statistics need it</string>
     <string name="blog_notification_title">Blog post notifications</string>
     <string name="blog_notification_description">Get notified when a new blog post is published</string>
-    <string name="simpmusic_charts">OpenPulse Charts</string>
+    <string name="openpulse_charts">OpenPulse Charts</string>
     <string name="crossfading">Crossfading</string>
     <string name="your_320kbps_url">Your 320 kbps URL</string>
     <string name="your_320kbps_url_description">Leave empty to auto-choose a working URL from the uptime checker.</string>

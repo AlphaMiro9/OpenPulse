@@ -1,2 +1,2 @@
 # core
-SimpMusic app's core modules
+OpenPulse app's core modules

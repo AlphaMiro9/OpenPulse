@@ -114,7 +114,7 @@
 -keep interface com.liskovsoft.** { *; }
 -keep class com.eclipsesource.v8.** { *; }
 -keep class com.liskovsoft.**
--keep class com.maxrave.kotlinytmusicscraper.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.** { *; }
 
 
 ## Rules for NewPipeExtractor
@@ -122,49 +122,49 @@
 -keep class org.mozilla.classfile.ClassFileWriter
 -dontwarn org.mozilla.javascript.tools.**
 
--keep class com.maxrave.data.di.loader.LoaderKt { *; }
--keep class com.maxrave.data.mapping.MappingKt { *; }
--keep class com.maxrave.data.extension.** { *; }
+-keep class app.openpulse.data.di.loader.LoaderKt { *; }
+-keep class app.openpulse.data.mapping.MappingKt { *; }
+-keep class app.openpulse.data.extension.** { *; }
 
--keep class com.maxrave.kotlinytmusicscraper.extension.** { *; }
--keep class com.maxrave.kotlinytmusicscraper.models.** { *; }
--keep class com.maxrave.kotlinytmusicscraper.parser.** { *; }
--keep class com.maxrave.kotlinytmusicscraper.pages.** { *; }
--keep class com.maxrave.kotlinytmusicscraper.utils.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.extension.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.models.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.parser.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.pages.** { *; }
+-keep class app.openpulse.kotlinytmusicscraper.utils.** { *; }
 
--keep class org.simpmusic.lyrics.parser.** { *; }
--keep class org.simpmusic.lyrics.models.** { *; }
--keep class com.simpmusic.lyrics.parser.** { *; }
+-keep class app.openpulse.lyrics.parser.** { *; }
+-keep class app.openpulse.lyrics.models.** { *; }
+-keep class app.openpulse.lyrics.parser.** { *; }
 
--dontwarn com.maxrave.kotlinytmusicscraper.YouTube$SearchFilter$Companion
--dontwarn com.maxrave.kotlinytmusicscraper.YouTube$SearchFilter
--dontwarn com.maxrave.kotlinytmusicscraper.YouTube
--dontwarn com.maxrave.media3.di.Media3ServiceModuleKt
--dontwarn com.maxrave.media3.exoplayer.ExoPlayerAdapter
--dontwarn com.maxrave.spotify.Spotify
--dontwarn com.maxrave.spotify.model.response.spotify.CanvasResponse$Canvas$ThumbOfCanva
--dontwarn com.maxrave.spotify.model.response.spotify.CanvasResponse$Canvas
--dontwarn com.maxrave.spotify.model.response.spotify.CanvasResponse
--dontwarn com.maxrave.spotify.model.response.spotify.ClientTokenResponse$GrantedToken
--dontwarn com.maxrave.spotify.model.response.spotify.ClientTokenResponse
--dontwarn com.maxrave.spotify.model.response.spotify.PersonalTokenResponse
--dontwarn com.maxrave.spotify.model.response.spotify.SpotifyLyricsResponse$Lyrics$Line
--dontwarn com.maxrave.spotify.model.response.spotify.SpotifyLyricsResponse$Lyrics
--dontwarn com.maxrave.spotify.model.response.spotify.SpotifyLyricsResponse
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item$DataX$Duration
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item$DataX
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse$Data
--dontwarn com.maxrave.spotify.model.response.spotify.search.SpotifySearchResponse
--dontwarn org.simpmusic.aiservice.AIHost
--dontwarn org.simpmusic.aiservice.AiClient
--dontwarn org.simpmusic.lyrics.SimpMusicLyricsClient
--dontwarn org.simpmusic.lyrics.domain.Lyrics$LyricsX$Line
--dontwarn org.simpmusic.lyrics.domain.Lyrics$LyricsX
--dontwarn org.simpmusic.lyrics.domain.Lyrics
+-dontwarn app.openpulse.kotlinytmusicscraper.YouTube$SearchFilter$Companion
+-dontwarn app.openpulse.kotlinytmusicscraper.YouTube$SearchFilter
+-dontwarn app.openpulse.kotlinytmusicscraper.YouTube
+-dontwarn app.openpulse.media3.di.Media3ServiceModuleKt
+-dontwarn app.openpulse.media3.exoplayer.ExoPlayerAdapter
+-dontwarn app.openpulse.spotify.Spotify
+-dontwarn app.openpulse.spotify.model.response.spotify.CanvasResponse$Canvas$ThumbOfCanva
+-dontwarn app.openpulse.spotify.model.response.spotify.CanvasResponse$Canvas
+-dontwarn app.openpulse.spotify.model.response.spotify.CanvasResponse
+-dontwarn app.openpulse.spotify.model.response.spotify.ClientTokenResponse$GrantedToken
+-dontwarn app.openpulse.spotify.model.response.spotify.ClientTokenResponse
+-dontwarn app.openpulse.spotify.model.response.spotify.PersonalTokenResponse
+-dontwarn app.openpulse.spotify.model.response.spotify.SpotifyLyricsResponse$Lyrics$Line
+-dontwarn app.openpulse.spotify.model.response.spotify.SpotifyLyricsResponse$Lyrics
+-dontwarn app.openpulse.spotify.model.response.spotify.SpotifyLyricsResponse
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item$DataX$Duration
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item$DataX
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items$Item
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2$Items
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search$TracksV2
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data$Search
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse$Data
+-dontwarn app.openpulse.spotify.model.response.spotify.search.SpotifySearchResponse
+-dontwarn app.openpulse.aiservice.AIHost
+-dontwarn app.openpulse.aiservice.AiClient
+-dontwarn app.openpulse.lyrics.OpenPulseLyricsClient
+-dontwarn app.openpulse.lyrics.domain.Lyrics$LyricsX$Line
+-dontwarn app.openpulse.lyrics.domain.Lyrics$LyricsX
+-dontwarn app.openpulse.lyrics.domain.Lyrics
 
 -keep class org.apache.commons.io.** { *; }
 

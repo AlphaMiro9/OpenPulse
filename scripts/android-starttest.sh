@@ -54,7 +54,7 @@ if [ -s shots/crash.txt ] || [ -z "$pid" ]; then
   head -80 shots/crash.txt
   exit 1
 fi
-if grep -qiE "Inoffizielle App|Unofficial app|simpmusic\.org herunter" shots/ui.xml 2>/dev/null; then
+if grep -qiE "Inoffizielle App|Unofficial app" shots/ui.xml 2>/dev/null; then
   echo "::error::OpenPulse startet, ist aber gesperrt (Bildschirm „Inoffizielle App“)"
   exit 1
 fi

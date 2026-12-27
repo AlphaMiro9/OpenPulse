@@ -19,7 +19,7 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="androidx.car.app.MEDIA_TEMPLATES" />
-    <!-- Login sync: scanning the QR shown by SimpMusic Desktop. -->
+    <!-- Login sync: scanning the QR shown by OpenPulse Desktop. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Login sync reaches the computer by its LAN address. Only enforced for apps targeting
          Android 17 (API 37) and up, where it is a runtime permission; LoginSync.android.kt asks
@@ -58,16 +58,13 @@
         </intent>
     </queries>
     <queries>
-        <package android:name="com.maxrave.simpmusic" />
-    </queries>
-    <queries>
         <intent>
             <action android:name="androidx.media3.session.MediaSessionService" />
         </intent>
     </queries>
 
     <application
-        android:name=".SimpMusicApplication"
+        android:name=".OpenPulseApplication"
         android:allowBackup="@bool/allow_backup"
         android:appCategory="audio"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -77,7 +74,7 @@
         android:localeConfig="@xml/locale_config"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SimpMusic"
+        android:theme="@style/Theme.OpenPulse"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
         tools:replace="android:name,android:allowBackup"
@@ -90,7 +87,7 @@
             android:supportsPictureInPicture="true"
             android:enableOnBackInvokedCallback="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.SimpMusic"
+            android:theme="@style/Theme.OpenPulse"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -161,7 +158,7 @@
                 <data android:scheme="vnd.youtube.launch" />
             </intent-filter>
 
-            <!-- SimpMusic deep link filter (https) -->
+            <!-- OpenPulse deep link filter (https) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -173,19 +170,20 @@
                 <data android:pathPrefix="/app/" />
             </intent-filter>
 
-            <!-- SimpMusic deep link filter (custom scheme) -->
+            <!-- OpenPulse deep link filter (custom scheme) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="simpmusic" />
                 <data android:scheme="openpulse" />
+                <!-- Links and widgets from versions up to 1.0.31. -->
+                <data android:scheme="simpmusic" />
             </intent-filter>
 
             <!-- Last.fm auth callback. The scheme is fixed by the callback URL registered on the
-                 Last.fm API account, so it is not "simpmusic". -->
+                 Last.fm API account, so it is not "openpulse". -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -211,8 +209,14 @@
              entry; the app switches them with PackageManager.setComponentEnabledSetting. These names can
              never change after a release, or an installed copy is left pointing at a component that is gone.
              Static shortcuts belong to the launcher activity, so each alias carries them. -->
+        <!-- Shortcuts the user pinned up to 1.0.31 point at this name. -->
         <activity-alias
-            android:name=".AppIconLiquidGlass"
+            android:name="com.maxrave.simpmusic.MainActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity" />
+
+        <activity-alias
+            android:name="com.maxrave.simpmusic.AppIconLiquidGlass"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -227,7 +231,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconOldSchool"
+            android:name="com.maxrave.simpmusic.AppIconOldSchool"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_old_school"
@@ -242,7 +246,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconMinimalismLight"
+            android:name="com.maxrave.simpmusic.AppIconMinimalismLight"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_minimalism_light"
@@ -257,7 +261,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconMinimalismDark"
+            android:name="com.maxrave.simpmusic.AppIconMinimalismDark"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_minimalism_dark"
@@ -272,7 +276,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconPixel"
+            android:name="com.maxrave.simpmusic.AppIconPixel"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_pixel"
@@ -287,7 +291,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconGlass"
+            android:name="com.maxrave.simpmusic.AppIconGlass"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_glass"
@@ -302,7 +306,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconGlassSquare"
+            android:name="com.maxrave.simpmusic.AppIconGlassSquare"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_glass_square"
@@ -317,7 +321,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconGlassDark"
+            android:name="com.maxrave.simpmusic.AppIconGlassDark"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_glass_dark"
@@ -332,7 +336,7 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
         <activity-alias
-            android:name=".AppIconGlassDarkSquare"
+            android:name="com.maxrave.simpmusic.AppIconGlassDarkSquare"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_glass_dark_square"
@@ -380,7 +384,7 @@
                 android:value="true" />
         </service>
         <service
-            android:name="com.maxrave.media3.service.SimpleMediaService"
+            android:name="app.openpulse.media3.service.SimpleMediaService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
             android:stopWithTask="false"
@@ -393,7 +397,7 @@
             </intent-filter>
         </service>
         <service
-            android:name="com.maxrave.media3.service.download.MusicDownloadService"
+            android:name="app.openpulse.media3.service.download.MusicDownloadService"
             android:exported="true"
             android:foregroundServiceType="dataSync">
             <intent-filter>
@@ -420,7 +424,7 @@
             android:value="8" />
 
         <service
-            android:name="com.maxrave.media3.carapp.SimpMusicCarAppService"
+            android:name="app.openpulse.media3.carapp.OpenPulseCarAppService"
             android:exported="true"
             tools:ignore="ExportedService">
             <intent-filter>
@@ -435,9 +439,9 @@
             android:name="io.sentry.auto-init"
             android:value="false" />
 
-        <!-- Quick Settings tile: a shortcut to the song recognition sheet (simpmusic://recognize). -->
+        <!-- Quick Settings tile: a shortcut to the song recognition sheet (openpulse://recognize). -->
         <service
-            android:name=".service.RecognitionTileService"
+            android:name="com.maxrave.simpmusic.service.RecognitionTileService"
             android:exported="true"
             android:icon="@drawable/rounded_graphic_eq_24"
             android:label="@string/qs_tile_recognize_song"
@@ -448,7 +452,7 @@
         </service>
 
 
-        <receiver android:name=".ui.widget.TurntableWidgetReceiver"
+        <receiver android:name="com.maxrave.simpmusic.ui.widget.TurntableWidgetReceiver"
             android:label="@string/widget_turntable_label"
             android:exported="true">
             <intent-filter>
@@ -459,7 +463,7 @@
                 android:resource="@xml/turntable_widget_info" />
         </receiver>
 
-        <receiver android:name=".ui.widget.PlaylistsWidgetReceiver"
+        <receiver android:name="com.maxrave.simpmusic.ui.widget.PlaylistsWidgetReceiver"
             android:label="@string/widget_playlists_label"
             android:exported="true">
             <intent-filter>
@@ -470,7 +474,7 @@
                 android:resource="@xml/playlists_widget_info" />
         </receiver>
 
-        <receiver android:name=".ui.widget.ListeningInsightsWidgetReceiver"
+        <receiver android:name="com.maxrave.simpmusic.ui.widget.ListeningInsightsWidgetReceiver"
             android:label="@string/widget_insights_label"
             android:exported="true">
             <intent-filter>

@@ -135,13 +135,10 @@
     <string name="about_us">Über uns</string>
     <string name="version">Version</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">Folge mir auf X</string>
     <string name="buy_me_a_coffee">Spendiere mir einen Kaffee</string>
     <string name="developer_blog">Entwickler-Blog</string>
     <string name="developer_blog_tagline">Notizen des Entwicklers, Anleitungen &amp; Einblicke hinter die Kulissen</string>
-    <string name="blog_promo_title">Neues vom Entwickler</string>
-    <string name="blog_promo_message">Ich habe gerade den OpenPulse-Blog unter simpmusic.org gestartet – dort erzähle ich die Geschichte hinter OpenPulse, gehe ausführlich auf Musiktechnologie ein und teile technische Einblicke. Schau doch mal rein, wenn du neugierig bist ✨</string>
     <string name="visit_blog">Blog besuchen</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titel</string>
@@ -513,12 +510,8 @@
     <string name="other_version">Andere Version</string>
     <string name="later">Später</string>
     <string name="give_a_star">Stern geben</string>
-    <string name="enjoying_simpmusic">Gefällt dir OpenPulse?</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Wenn dir OpenPulse gefällt, gib uns einen Stern auf GitHub oder schreib eine Bewertung auf</string>
     <string name="if_you_love_my_work_consider">"Wenn dir meine Arbeit gefällt, kannst du "</string>
     <string name="buying_me_a_coffee">mir einen Kaffee ausgeben.</string>
-    <string name="footguns_promo_title">Jede Falle, in die ich getappt bin</string>
-    <string name="footguns_promo_message">OpenPulse hat mich viele schlaflose Nächte gekostet, in denen ich mich mit Kotlin- und Compose-Fallstricken herumgeschlagen habe, vor denen mich keine Dokumentation jemals gewarnt hatte. Ich habe jeden einzelnen davon in „kotlin-footguns“ festgehalten, damit du nicht dieselben schlaflosen Nächte durchmachen musst. Wenn ich dir damit auch nur eine Nacht ersparen kann, würde mir ein Stern sehr viel bedeuten.</string>
     <string name="fade_audio_effect">Audio-Überblendung</string>
     <string name="disabled">Deaktivieren</string>
     <string name="fade_audio_effect_duration">Dauer der Audio-Überblendung in ms (0 = aus)</string>
@@ -584,8 +577,8 @@
     <string name="contributor_name">Dein Name</string>
     <string name="contributor_email">Deine E-Mail</string>
     <string name="anonymous">Anonym</string>
-    <string name="simpmusic_lyrics">OpenPulse-Lyrics</string>
-    <string name="lyrics_provider_simpmusic">Songtexte von OpenPulse-Lyrics</string>
+    <string name="openpulse_lyrics">OpenPulse-Lyrics</string>
+    <string name="lyrics_provider_openpulse">Songtexte von OpenPulse-Lyrics</string>
     <string name="backup_in_progress">Backup wird erstellt</string>
     <string name="restore_in_progress">Backup wird wiederhergestellt</string>
     <string name="backup_downloaded">Heruntergeladene Musik mitsichern</string>
@@ -718,7 +711,7 @@
     <string name="local_tracking_description">Speichert nur auf diesem Gerät, was du hörst. Die Statistiken brauchen das</string>
     <string name="blog_notification_title">Benachrichtigungen zu Blog-Beiträgen</string>
     <string name="blog_notification_description">Du wirst benachrichtigt, wenn ein neuer Blog-Beitrag erscheint</string>
-    <string name="simpmusic_charts">OpenPulse Charts</string>
+    <string name="openpulse_charts">OpenPulse Charts</string>
     <string name="crossfading">Crossfade läuft</string>
     <string name="your_320kbps_url">Deine 320-kbps-URL</string>
     <string name="your_320kbps_url_description">Lass das Feld leer, damit automatisch eine funktionierende URL aus dem Verfügbarkeitsprüfer gewählt wird.</string>

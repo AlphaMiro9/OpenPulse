@@ -118,11 +118,9 @@
     <string name="about_us">Sobre nós</string>
     <string name="version">Versão</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="buy_me_a_coffee">Compre-me um café</string>
     <string name="developer_blog">Blog do Desenvolvedor</string>
     <string name="developer_blog_tagline">Leia notas de desenvolvimento, tutoriais &amp; nos bastidores</string>
-    <string name="blog_promo_title">Algo novo do desenvolvimento</string>
     <string name="visit_blog">Visite o Blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Título</string>
@@ -410,8 +408,6 @@
     <string name="other_version">Outra versão</string>
     <string name="later">Depois</string>
     <string name="give_a_star">Dê uma estrela</string>
-    <string name="enjoying_simpmusic">Aproveitando o OpenPulse</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Se gosta de usar o OpenPulse, dê-nos uma estrela no GitHub ou deixe-nos uma avaliação</string>
     <string name="if_you_love_my_work_consider">"Se aprecia o meu trabalho, considere "</string>
     <string name="buying_me_a_coffee">compre-me um café.</string>
     <string name="fade_audio_effect">Efeito de Áudio em Fade</string>
@@ -464,8 +460,8 @@
     <string name="contributor_name">Nome do colaborador</string>
     <string name="contributor_email">E-mail do colaborador</string>
     <string name="anonymous">Anônimo</string>
-    <string name="simpmusic_lyrics">OpenPulse Letras</string>
-    <string name="lyrics_provider_simpmusic">Lyrics provided by OpenPulse Lyrics</string>
+    <string name="openpulse_lyrics">OpenPulse Letras</string>
+    <string name="lyrics_provider_openpulse">Lyrics provided by OpenPulse Lyrics</string>
     <string name="backup_in_progress">Recuperação Em Progresso</string>
     <string name="restore_in_progress">Restauração Em Progresso</string>
     <string name="backup_downloaded">Recuperação dos dados baixados</string>
@@ -535,7 +531,7 @@
     <string name="quit_app">Sair do app</string>
     <string name="local_tracking_title">Histórico de reprodução local</string>
     <string name="local_tracking_description">Registrar seu histórico de reprodução no banco de dados local</string>
-    <string name="simpmusic_charts">Paradas OpenPulse</string>
+    <string name="openpulse_charts">Paradas OpenPulse</string>
     <string name="crossfading">Crossfading</string>
     <string name="your_320kbps_url">Sua URL de 320kbps</string>
     <string name="your_320kbps_url_description">Deixe vazio para escolher automaticamente uma URL de trabalho do verificador.</string>

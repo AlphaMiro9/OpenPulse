@@ -14,7 +14,7 @@ kotlin {
     // which platforms this KMP module supports.
     // See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
     android {
-        namespace = "com.maxrave.ktorext"
+        namespace = "app.openpulse.ktorext"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

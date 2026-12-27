@@ -11,7 +11,7 @@ kotlin {
 }
 
 android {
-    namespace = "org.simpmusic.crashlytics"
+    namespace = "app.openpulse.crashlytics"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

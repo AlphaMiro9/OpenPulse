@@ -9,7 +9,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "org.simpmusic.lastfm"
+        namespace = "app.openpulse.lastfm"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

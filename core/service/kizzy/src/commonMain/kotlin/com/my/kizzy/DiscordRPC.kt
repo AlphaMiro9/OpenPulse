@@ -1,7 +1,7 @@
 package com.my.kizzy
 
-import com.maxrave.common.DiscordPresenceLinks
-import com.maxrave.domain.data.entities.SongEntity
+import app.openpulse.common.DiscordPresenceLinks
+import app.openpulse.domain.data.entities.SongEntity
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import kotlin.time.Clock

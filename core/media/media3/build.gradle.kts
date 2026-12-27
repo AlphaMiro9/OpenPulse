@@ -18,7 +18,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.maxrave.media3"
+    namespace = "app.openpulse.media3"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

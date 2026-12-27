@@ -11,8 +11,8 @@
  */
 package com.my.kizzy.remote
 
-import com.maxrave.ktorext.curl.CurlLogger
-import com.maxrave.logger.Logger
+import app.openpulse.ktorext.curl.CurlLogger
+import app.openpulse.logger.Logger
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation

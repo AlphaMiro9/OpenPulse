@@ -127,12 +127,10 @@
     <string name="about_us">關於我們</string>
     <string name="version">版本</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">在X上追蹤我</string>
     <string name="buy_me_a_coffee">求贊助QAQ</string>
     <string name="developer_blog">部落格</string>
     <string name="developer_blog_tagline">閱讀開發日誌、教學及幕後花絮</string>
-    <string name="blog_promo_title">來自開發者的最新動態</string>
     <string name="visit_blog">訪問紀錄</string>
     <string name="paypal">Paypal</string>
     <string name="title">標題</string>
@@ -495,12 +493,8 @@
     <string name="other_version">其他版本</string>
     <string name="later">以後再說</string>
     <string name="give_a_star">給個星吧</string>
-    <string name="enjoying_simpmusic">享受OpenPulse</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">如果你享受使用OpenPulse，就在GitHub給個星或者評論吧</string>
     <string name="if_you_love_my_work_consider">"若你認可我的工作，考慮 "</string>
     <string name="buying_me_a_coffee">請我喝杯咖啡。</string>
-    <string name="footguns_promo_title">我跌入的每個陷阱</string>
-    <string name="footguns_promo_message">OpenPulse讓我浪費了無數個夜晚在Kotlin和Compose的陷阱上，而這些陷阱沒有任何文件警告過我。我把它們全都記錄在了 kotlin-footguns裡，這樣你們就不會白白浪費時間了。如果它能幫你們節省哪怕一個夜晚，我都會非常感激。</string>
     <string name="fade_audio_effect">淡入/淡出音頻效果</string>
     <string name="disabled">停用</string>
     <string name="fade_audio_effect_duration">音訊淡入淡出效果持續時間（毫秒）（設為 0 表示停用）</string>
@@ -559,8 +553,8 @@
     <string name="contributor_name">貢獻者姓名或稱謂</string>
     <string name="contributor_email">貢獻者電子郵件</string>
     <string name="anonymous">匿名</string>
-    <string name="simpmusic_lyrics">OpenPulse 歌詞資料庫</string>
-    <string name="lyrics_provider_simpmusic">歌詞由 OpenPulse 歌詞資料庫提供</string>
+    <string name="openpulse_lyrics">OpenPulse 歌詞資料庫</string>
+    <string name="lyrics_provider_openpulse">歌詞由 OpenPulse 歌詞資料庫提供</string>
     <string name="backup_in_progress">正在準備備份</string>
     <string name="restore_in_progress">正在準備還原</string>
     <string name="backup_downloaded">備份已下載的資料</string>
@@ -688,7 +682,7 @@
     <string name="local_tracking_description">將您的收聽歷史記錄到本機資料庫</string>
     <string name="blog_notification_title">部落格文章通知</string>
     <string name="blog_notification_description">在新文章發佈時接收通知</string>
-    <string name="simpmusic_charts">OpenPulse排行榜</string>
+    <string name="openpulse_charts">OpenPulse排行榜</string>
     <string name="crossfading">交叉淡入淡出</string>
     <string name="your_320kbps_url">您的 320kbps URL</string>
     <string name="your_320kbps_url_description">保持空白以自動選擇上一次工作中的URL。</string>
@@ -889,7 +883,7 @@
     <string name="login_sync_code_expired">您電腦上的代碼已經過期。請重新建立一個，然後再試一次。</string>
     <string name="login_sync_failed">呃喔，出了一些問題，請再試一次。</string>
     <string name="modified_build_title">非官方應用程式</string>
-    <string name="modified_build_message">您使用的是非官方的OpenPulse版本，該版本經過他人修改或重新打包，無法使用。請從simpmusic.org下載官方版本。</string>
+    <string name="modified_build_message">您使用的是非官方的OpenPulse版本，該版本經過他人修改或重新打包，無法使用。請從openpulse.org下載官方版本。</string>
     <string name="receipt_open">收聽明細</string>
     <string name="receipt_share_title">分享這張明細</string>
     <string name="receipt_order">%2$s 的訂單 #%1$s</string>

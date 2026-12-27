@@ -11,7 +11,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-// desktopApp — JVM application module for SimpMusic Desktop.
+// desktopApp — JVM application module for OpenPulse Desktop.
 //
 // Per JetBrains 2026 KMP guidance (AGP 9 + new default structure), the
 // platform-app entry points live in dedicated modules separate from the
@@ -120,7 +120,7 @@ dependencies {
     windowsAmd64(libs.compose.windows.x64)
 }
 
-// Append SimpMusic-specific keys to Conveyor's generated config file and
+// Append OpenPulse-specific keys to Conveyor's generated config file and
 // — crucially — replace the auto-detected `app.inputs` classpath with
 // ProGuard's shrunk jar directory so the packaged AppImage carries
 // obfuscated + size-reduced bytecode instead of raw Gradle output.
@@ -131,9 +131,9 @@ tasks.named<hydraulic.conveyor.gradle.WriteConveyorConfigTask>("writeConveyorCon
     doLast {
         destination.get().asFile.appendText(
             """
-            |app.fsname = simpmusic
+            |app.fsname = openpulse
             |app.display-name = OpenPulse
-            |app.rdns-name = com.maxrave.simpmusic
+            |app.rdns-name = app.openpulse
             |
             |// Override the Gradle-detected classpath with the ProGuard'd
             |// jar directory. Conveyor expands a directory entry to every
@@ -189,7 +189,7 @@ fun installerVersion(): String {
 
 compose.desktop {
     application {
-        mainClass = "com.maxrave.simpmusic.MainKt"
+        mainClass = "app.openpulse.MainKt"
         jvmArgs += "--add-opens=java.base/java.nio=ALL-UNNAMED"
         if (isDevBuild) {
             // Own ~/.openpulse-dev (database, settings, logins) and own app id, so it runs beside
@@ -259,7 +259,7 @@ compose.desktop {
                             <key>CFBundleTypeRole</key>
                             <string>Viewer</string>
                             <key>CFBundleURLName</key>
-                            <string>com.maxrave.simpmusic.deeplink</string>
+                            <string>app.openpulse.deeplink</string>
                             <key>CFBundleURLSchemes</key>
                             <array>
                                 <string>openpulse</string>
@@ -322,7 +322,7 @@ afterEvaluate {
         jvmArgs("-XX:ErrorFile=${rootProject.layout.buildDirectory.get().asFile}/hs_err_pid%p.log")
 
         // Marks a dev run, so the app reads remote-config-dev.json instead of the one real users get.
-        systemProperty("simpmusic.dev", "true")
+        systemProperty("openpulse.dev", "true")
 
         // Skiko's frame counter: prints "[timestamp] FPS avg (min-max)" to the console every 2 s.
         // Temporary, to measure what liquid glass costs per frame on Desktop.
@@ -367,7 +367,7 @@ afterEvaluate {
             jvmArgs("--add-opens", "java.desktop/sun.lwawt.macosx=ALL-UNNAMED")
         }
 
-        // forceLinuxWmClass() in Main.kt needs this to rename the window "SimpMusic"; without it
+        // forceLinuxWmClass() in Main.kt needs this to rename the window "OpenPulse"; without it
         // the dock falls back to the class name. Packaged builds get it from conveyor.conf.
         if (System.getProperty("os.name").contains("Linux")) {
             jvmArgs("--add-opens", "java.desktop/sun.awt.X11=ALL-UNNAMED")
@@ -419,7 +419,7 @@ tasks.register("packageLinuxAppImage") {
 tasks.register("packageConveyorAppImage") {
     group = "distribution"
     description = "Wrap Conveyor's linux-app output (./output) into a portable .AppImage."
-    wrapAsAppImage(rootDir.resolve("output"), "simpmusic")
+    wrapAsAppImage(rootDir.resolve("output"), "openpulse")
 }
 
 /** Wraps [appFolder], whose program is bin/[launcher], into build/compose/binaries/main/appimage/. */
@@ -438,9 +438,9 @@ fun Task.wrapAsAppImage(
 
     doLast {
         val appName = if (isDevBuild) "OpenPulse Dev" else "OpenPulse"
-        // The normal app keeps the id the media widget looks for (JvmMediaPlayerHandlerImpl).
+        // The id stays as it was up to 1.0.31: docks keep the pinned app under it, and the media widget
+        // looks for it (JvmMediaPlayerHandlerImpl).
         val desktopId = "com-maxrave-simpmusic-MainKt" + if (isDevBuild) "-dev" else ""
-        // Our own icon name: "simpmusic" is SimpMusic's, and an installed SimpMusic would put its icon on ours.
         val iconName = if (isDevBuild) "openpulse-dev" else "openpulse"
         // Must match forceLinuxWmClass() in Main.kt, or the dock cannot tie the window to this entry.
         val wmClass = if (isDevBuild) "OpenPulse-Dev" else "OpenPulse"
@@ -608,7 +608,7 @@ fun Task.wrapAsAppImage(
 // Single command for users: `./gradlew :desktopApp:buildLinuxAppImage --no-configuration-cache`
 tasks.register("buildLinuxAppImage") {
     group = "distribution"
-    description = "Full SimpMusic Desktop Linux AppImage build pipeline (mpvSetupAll → conveyor → AppImage)."
+    description = "Full OpenPulse Desktop Linux AppImage build pipeline (mpvSetupAll → conveyor → AppImage)."
     dependsOn(conveyorMakeLinuxApp)
     finalizedBy("packageConveyorAppImage")
 }
@@ -652,13 +652,13 @@ val conveyorMakeMacZipAarch64 =
 
 tasks.register("buildMacZipAmd64") {
     group = "distribution"
-    description = "Full SimpMusic Desktop macOS Intel .zip pipeline (mpvSetupAll → conveyor)."
+    description = "Full OpenPulse Desktop macOS Intel .zip pipeline (mpvSetupAll → conveyor)."
     dependsOn(conveyorMakeMacZipAmd64)
 }
 
 tasks.register("buildMacZipAarch64") {
     group = "distribution"
-    description = "Full SimpMusic Desktop macOS Apple Silicon .zip pipeline (mpvSetupAll → conveyor)."
+    description = "Full OpenPulse Desktop macOS Apple Silicon .zip pipeline (mpvSetupAll → conveyor)."
     dependsOn(conveyorMakeMacZipAarch64)
 }
 
@@ -684,7 +684,7 @@ val conveyorMakeWindowsMsix =
 
 tasks.register("buildWindowsMsix") {
     group = "distribution"
-    description = "Full SimpMusic Desktop Windows .msix pipeline (mpvSetupAll → conveyor)."
+    description = "Full OpenPulse Desktop Windows .msix pipeline (mpvSetupAll → conveyor)."
     dependsOn(conveyorMakeWindowsMsix)
 }
 

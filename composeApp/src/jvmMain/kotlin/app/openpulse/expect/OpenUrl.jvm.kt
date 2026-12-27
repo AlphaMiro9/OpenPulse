@@ -1,0 +1,88 @@
+package app.openpulse.expect
+
+import app.openpulse.logger.Logger
+import kotlinx.coroutines.runBlocking
+import multiplatform.network.cmptoast.showToast
+import java.awt.Desktop
+import java.awt.Toolkit
+import java.awt.datatransfer.Clipboard
+import java.awt.datatransfer.StringSelection
+import java.net.URI
+import org.jetbrains.compose.resources.getString
+import openpulse.composeapp.generated.resources.Res
+import openpulse.composeapp.generated.resources.copied_to_clipboard
+import openpulse.composeapp.generated.resources.op_link_failed
+
+private const val TAG = "OpenUrl"
+
+/**
+ * Opens [url] in the user's browser. Never throws, and never fails silently.
+ *
+ * `java.awt.Desktop` is tried first because it is the one path that honours the user's
+ * configured default handler on every OS — but it cannot be relied on. On Linux it hangs off a
+ * dlopen of the system libgio, which fails outright once another native library has claimed the
+ * libglib soname (see the Desktop API warm-up at the top of `runDesktopApp`). This used to be
+ * the ONLY path, wrapped in an `if` with no `else`, so the moment the Desktop API went
+ * unsupported every external link in the app quietly did nothing — no error, no log, no toast.
+ *
+ * Hence the per-OS launcher below it, and a toast when even that fails.
+ */
+actual fun openUrl(url: String) {
+    if (openWithDesktopApi(url)) return
+    if (openWithSystemLauncher(url)) return
+
+    Logger.e(TAG, "Could not open $url by any means")
+    showToast(runBlocking { getString(Res.string.op_link_failed) })
+}
+
+private fun openWithDesktopApi(url: String): Boolean =
+    runCatching {
+        if (!Desktop.isDesktopSupported()) return@runCatching false
+        val desktop = Desktop.getDesktop()
+        if (!desktop.isSupported(Desktop.Action.BROWSE)) return@runCatching false
+        desktop.browse(URI(url))
+        true
+    }.getOrElse { error ->
+        Logger.w(TAG, "Desktop.browse failed for $url: ${error.message}")
+        false
+    }
+
+/**
+ * Hands the URL to whatever the platform ships for the job.
+ *
+ * The Linux list is ordered by how likely each one is to be present: `xdg-open` is the
+ * convention but is not guaranteed to be installed, `gio` comes with glib so it is on every
+ * desktop that runs GTK at all, and `$BROWSER` is the last thing a minimal setup may still
+ * honour. A successful `start()` only proves the binary exists — waiting for an exit code would
+ * block the caller (these run on the AWT event thread), so we take that as good enough.
+ */
+private fun openWithSystemLauncher(url: String): Boolean {
+    val os = System.getProperty("os.name", "").lowercase()
+    val candidates =
+        when {
+            os.contains("mac") -> listOf(listOf("open", url))
+            os.contains("windows") -> listOf(listOf("rundll32", "url.dll,FileProtocolHandler", url))
+            else ->
+                listOfNotNull(
+                    listOf("xdg-open", url),
+                    listOf("gio", "open", url),
+                    System.getenv("BROWSER")?.takeIf { it.isNotBlank() }?.let { listOf(it, url) },
+                )
+        }
+
+    return candidates.any { command ->
+        runCatching { ProcessBuilder(command).start() }
+            .onFailure { error -> Logger.w(TAG, "${command.first()} failed for $url: ${error.message}") }
+            .isSuccess
+    }
+}
+
+actual fun shareUrl(
+    title: String,
+    url: String,
+) {
+    val stringSelection = StringSelection(url)
+    val clipboard: Clipboard = Toolkit.getDefaultToolkit().systemClipboard
+    clipboard.setContents(stringSelection, null)
+    showToast(runBlocking { getString(Res.string.copied_to_clipboard) })
+}

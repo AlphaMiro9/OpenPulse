@@ -134,13 +134,10 @@
     <string name="about_us">À propos de nous</string>
     <string name="version">Version</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">Suivez-moi sur X</string>
     <string name="buy_me_a_coffee">Offrez-moi un café ! ☕</string>
     <string name="developer_blog">Blog des développeurs</string>
     <string name="developer_blog_tagline">Lisez les notes des développeurs, les tutoriels &amp; les coulisses du projet</string>
-    <string name="blog_promo_title">Une nouveauté du développeur</string>
-    <string name="blog_promo_message">Je viens de lancer le blog OpenPulse sur simpmusic.org — j'y partage l'histoire de OpenPulse, des analyses approfondies sur les technologies musicales et des notes d'ingénierie. N'hésitez pas à y jeter un œil si ça vous intéresse. ✨</string>
     <string name="visit_blog">Consultez le blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Titre</string>
@@ -512,12 +509,8 @@
     <string name="other_version">Autre version</string>
     <string name="later">Plus tard</string>
     <string name="give_a_star">Donner une étoile</string>
-    <string name="enjoying_simpmusic">Profiter de OpenPulse</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Si vous appréciez OpenPulse, ajoutez-le à vos favoris sur GitHub ou laissez un avis sur</string>
     <string name="if_you_love_my_work_consider">"Si vous appréciez mon travail, pensez à "</string>
     <string name="buying_me_a_coffee">m'offrir un café.</string>
-    <string name="footguns_promo_title">Tous les pièges dans lesquels je suis tombé</string>
-    <string name="footguns_promo_message">OpenPulse m'a coûté de nombreuses nuits passées à me débattre avec les pièges de Kotlin et de Compose dont aucune documentation ne m'avait jamais prévenu. Je les ai tous répertoriés dans « kotlin-footguns », pour que vous n'ayez pas à passer les mêmes nuits blanches. Si cela vous en épargne ne serait-ce qu'une seule, une étoile signifierait beaucoup pour moi.</string>
     <string name="fade_audio_effect">Effet audio de fondu</string>
     <string name="disabled">Désactiver</string>
     <string name="fade_audio_effect_duration">Durée de l'effet de fondu audio (ms) (Régler sur 0 pour le désactiver)</string>
@@ -583,8 +576,8 @@
     <string name="contributor_name">Nom du contributeur</string>
     <string name="contributor_email">Email du contributeur</string>
     <string name="anonymous">Anonyme</string>
-    <string name="simpmusic_lyrics">Paroles de OpenPulse</string>
-    <string name="lyrics_provider_simpmusic">Paroles fournies par OpenPulse</string>
+    <string name="openpulse_lyrics">Paroles de OpenPulse</string>
+    <string name="lyrics_provider_openpulse">Paroles fournies par OpenPulse</string>
     <string name="backup_in_progress">Sauvegarde en cours</string>
     <string name="restore_in_progress">Restauration en cours</string>
     <string name="backup_downloaded">Sauvegarder les données téléchargées</string>
@@ -712,7 +705,7 @@
     <string name="local_tracking_description">Enregistrez votre historique d'écoute dans une base de données locale</string>
     <string name="blog_notification_title">Notifications relatives aux articles de blog</string>
     <string name="blog_notification_description">Recevez une notification dès qu'un nouvel article de blog est publié</string>
-    <string name="simpmusic_charts">Classements OpenPulse</string>
+    <string name="openpulse_charts">Classements OpenPulse</string>
     <string name="crossfading">Fondu enchaîné</string>
     <string name="your_320kbps_url">Votre URL 320 kbps</string>
     <string name="your_320kbps_url_description">Laissez ce champ vide pour que le système sélectionne automatiquement une URL valide à partir de l'outil de vérification de disponibilité.</string>
@@ -915,7 +908,7 @@
     <string name="login_sync_code_expired">Le code affiché sur votre ordinateur a expiré. Affichez-en un nouveau et relancez la numérisation.</string>
     <string name="login_sync_failed">Une erreur s'est produite. Veuillez réessayer.</string>
     <string name="modified_build_title">Application non officielle</string>
-    <string name="modified_build_message">Vous utilisez une copie non officielle de OpenPulse qui a été modifiée ou reconditionnée par un tiers. Elle ne peut pas être utilisée. Téléchargez la version officielle sur simpmusic.org.</string>
+    <string name="modified_build_message">Vous utilisez une copie non officielle de OpenPulse qui a été modifiée ou reconditionnée par un tiers. Elle ne peut pas être utilisée. Téléchargez la version officielle sur github.com/AlphaMiro9/OpenPulse.</string>
     <string name="receipt_open">Accusé de réception de l'écoute</string>
     <string name="receipt_share_title">Partagez votre reçu</string>
     <string name="receipt_order">Commander %1$s pour %2$s</string>

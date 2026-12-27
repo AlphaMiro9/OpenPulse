@@ -132,13 +132,10 @@
     <string name="about_us">Về tôi</string>
     <string name="version">Phiên bản</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">Theo dõi tôi trên X</string>
     <string name="buy_me_a_coffee">Hỗ trợ tôi</string>
     <string name="developer_blog">Blog của nhà phát triển</string>
     <string name="developer_blog_tagline">Đọc các ghi chép của nhà phát triển, hướng dẫn &amp; đằng sau các tính năng</string>
-    <string name="blog_promo_title">Một vài điều mới đến từ nhà phát triển</string>
-    <string name="blog_promo_message">Tôi vừa ra mắt blog cá nhân của mình tại simpmusic.org — nơi chia sẻ câu chuyện đằng sau OpenPulse, những phân tích chuyên sâu về công nghệ âm nhạc và những ghi chú kỹ thuật. Hãy ghé thăm nếu bạn tò mò nhé ✨</string>
     <string name="visit_blog">Ghé thăm blog</string>
     <string name="paypal">PayPal</string>
     <string name="title">Tiêu đề</string>
@@ -509,12 +506,8 @@
     <string name="other_version">Phiên bản khác</string>
     <string name="later">Để sau</string>
     <string name="give_a_star">Tặng một sao</string>
-    <string name="enjoying_simpmusic">Yêu thích OpenPulse</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">Nếu bạn yêu thích OpenPulse, sao OpenPulse trên GitHub hoặc để lại một đánh giá trên</string>
     <string name="if_you_love_my_work_consider">"Nếu bạn cảm thấy yêu thích những gì tôi làm, có thể "</string>
     <string name="buying_me_a_coffee">mua cho tôi một ly cà phê.</string>
-    <string name="footguns_promo_title">Mỗi cái bẫy tôi rơi vào</string>
-    <string name="footguns_promo_message">OpenPulse đã khiến tôi mất rất nhiều đêm sử dụng bẫy Kotlin và Compose mà chưa có tài liệu nào cảnh báo tôi. Tôi đã viết từng điều trong số đó bằng kotlin-footguns, để bạn không bị thua trong những đêm tương tự. Nếu nó cứu được dù chỉ một người trong số các bạn, một ngôi sao sẽ có ý nghĩa rất lớn đối với tôi.</string>
     <string name="fade_audio_effect">Hiệu ứng làm mờ âm thanh</string>
     <string name="disabled">Tắt</string>
     <string name="fade_audio_effect_duration">Thời gian làm mờ âm thanh (ms) (Đưa về 0 để tắt)</string>
@@ -580,8 +573,8 @@
     <string name="contributor_name">Tên người đóng góp</string>
     <string name="contributor_email">Email người đóng góp</string>
     <string name="anonymous">Ẩn danh</string>
-    <string name="simpmusic_lyrics">OpenPulse Lyrics</string>
-    <string name="lyrics_provider_simpmusic">Lời bài hát được cung cấp bởi OpenPulse Lyrics</string>
+    <string name="openpulse_lyrics">OpenPulse Lyrics</string>
+    <string name="lyrics_provider_openpulse">Lời bài hát được cung cấp bởi OpenPulse Lyrics</string>
     <string name="backup_in_progress">Đang sao lưu</string>
     <string name="restore_in_progress">Đang tiến hành khôi phục</string>
     <string name="backup_downloaded">Sao lưu dữ liệu đã tải xuống</string>
@@ -709,7 +702,7 @@
     <string name="local_tracking_description">Ghi lại lịch sử nghe nhạc vào cơ sở dữ liệu cục bộ</string>
     <string name="blog_notification_title">Thông báo về các bài blog mới</string>
     <string name="blog_notification_description">Nhận thông báo khi có bài blog mới được phát hành</string>
-    <string name="simpmusic_charts">OpenPulse Charts</string>
+    <string name="openpulse_charts">OpenPulse Charts</string>
     <string name="crossfading">Đang chuyển bài mượt mà</string>
     <string name="your_320kbps_url">Đường dẫn link 320kbps của bạn</string>
     <string name="your_320kbps_url_description">Để trống để tự động chọn một URL hoạt động từ hệ thống kiểm tra.</string>
@@ -910,7 +903,7 @@
     <string name="login_sync_code_expired">Mã trên máy tính của bạn đã hết hạn. Hãy tạo mã mới rồi quét lại.</string>
     <string name="login_sync_failed">Đã xảy ra lỗi. Vui lòng thử lại.</string>
     <string name="modified_build_title">Ứng dụng không chính thức</string>
-    <string name="modified_build_message">Bạn đang dùng một bản OpenPulse không chính thức do người khác chỉnh sửa hoặc đóng gói lại. Bản này không thể sử dụng. Hãy tải bản chính thức tại simpmusic.org.</string>
+    <string name="modified_build_message">Bạn đang dùng một bản OpenPulse không chính thức do người khác chỉnh sửa hoặc đóng gói lại. Bản này không thể sử dụng. Hãy tải bản chính thức tại github.com/AlphaMiro9/OpenPulse.</string>
     <string name="receipt_open">Hóa đơn nghe nhạc</string>
     <string name="receipt_share_title">Chia sẻ hóa đơn của bạn</string>
     <string name="receipt_order">Đơn #%1$s của %2$s</string>

@@ -19,7 +19,7 @@ val openPulseDevBuild: Int? = (findProperty("openpulseDevBuild") as String?)?.tr
 android {
     val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
 
-    namespace = "com.maxrave.simpmusic"
+    namespace = "app.openpulse"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -229,7 +229,7 @@ dependencies {
 }
 
 sentry {
-    org.set("simpmusic")
+    org.set("openpulse")
     projectName.set("android")
     ignoredFlavors.set(setOf("foss"))
     ignoredBuildTypes.set(setOf("debug"))

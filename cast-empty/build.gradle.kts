@@ -12,7 +12,7 @@ kotlin {
 }
 
 android {
-    namespace = "org.simpmusic.cast"
+    namespace = "app.openpulse.cast"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }

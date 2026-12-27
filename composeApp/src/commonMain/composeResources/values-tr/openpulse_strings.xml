@@ -88,7 +88,7 @@
     <string name="op_about_releases_sub">En yeni OpenPulse sürümünü indir</string>
     <string name="op_about_based_on">Temel alınan projeler</string>
     <string name="op_about_based_on_text">OpenPulse bu açık kaynak projeler üzerine kuruludur (GPL-3.0). Geliştiricilerine teşekkürler!</string>
-    <string name="op_about_simpmusic">SimpMusic – müzik bölümü, maxrave-dev</string>
+    <string name="op_about_music_part">SimpMusic – müzik bölümü, maxrave-dev</string>
     <string name="op_about_freetube">FreeTube – video bölümüne ilham verdi</string>
     <string name="op_about_newpipe">NewPipe Extractor – YouTube videolarını okur</string>
     <string name="op_about_copyright">© %1$s OpenPulse · GPL-3.0</string>

@@ -9,7 +9,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "org.simpmusic.loginsync"
+        namespace = "app.openpulse.loginsync"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

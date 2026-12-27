@@ -137,13 +137,10 @@
     <string name="about_us">אודות</string>
     <string name="version">גרסה</string>
     <string name="github">GitHub</string>
-    <string name="maxrave_dev">maxrave-dev</string>
     <string name="follow_me_on_x">עקוב אחריי ב-X</string>
     <string name="buy_me_a_coffee">קנה לי קפה</string>
     <string name="developer_blog">בלוג המפתח</string>
     <string name="developer_blog_tagline">קרא הערות מפתח, מדריכים &amp; ומאחורי-הקלעים</string>
-    <string name="blog_promo_title">משהו חדש מהמפתח</string>
-    <string name="blog_promo_message">השקתי את הבלוג של OpenPulse ב-simpmusic.org - אני משתף את הסיפור מאחורי OpenPulse, צלילות מעמיקות בטכנולוגיית מוזיקה והערות הנדסיות. קראו אותו אם אתם סקרנים ✨</string>
     <string name="visit_blog">בקרו בבלוג</string>
     <string name="paypal">PayPal</string>
     <string name="title">כותרת</string>
@@ -516,12 +513,8 @@
     <string name="other_version">גרסא אחרת</string>
     <string name="later">מאוחר יותר</string>
     <string name="give_a_star">סימון בכוכב</string>
-    <string name="enjoying_simpmusic">נהנים מאפליקציית OpenPulse</string>
-    <string name="if_you_enjoy_using_simpmusic_star_simpmusic_on_github_or_leave_a_review_on">אם אתם נהנים מהשימוש ב-OpenPulse, סמנו את OpenPulse בכוכב ב-GitHub או השאירו חוות דעת ב</string>
     <string name="if_you_love_my_work_consider">"אם אתם אוהבים את העבודה שלי, תשקלו "</string>
     <string name="buying_me_a_coffee">לקנות לי קפה.</string>
-    <string name="footguns_promo_title">כל מלכודת שנפלתי בה</string>
-    <string name="footguns_promo_message">הפרויקט עלה לי הרבה לילות של מלכודות Kotlin ו-Compose שאף רופא לא הזהיר אותי לגביהן. כתבתי כל אחת מהן, שלא תאבדו את אותם הלילות כמוני. אם זה חסך לכם אפילו לילה אחד, סימון בכוכב יראה לי הערכה רבה.</string>
     <string name="fade_audio_effect">אפקט פייד לאודיו</string>
     <string name="disabled">השבת</string>
     <string name="fade_audio_effect_duration">אורך אפקט פייד לאודיו (מילישניות) (הגדר ל-0 כדי להשבית)</string>
@@ -587,8 +580,8 @@
     <string name="contributor_name">שם התורם</string>
     <string name="contributor_email">אימייל התורם</string>
     <string name="anonymous">אנונימי</string>
-    <string name="simpmusic_lyrics">מילים של OpenPulse</string>
-    <string name="lyrics_provider_simpmusic">מילים מסופקות על ידי OpenPulse Lyrics</string>
+    <string name="openpulse_lyrics">מילים של OpenPulse</string>
+    <string name="lyrics_provider_openpulse">מילים מסופקות על ידי OpenPulse Lyrics</string>
     <string name="backup_in_progress">גיבוי בתהליך</string>
     <string name="restore_in_progress">שחזור בתהליך</string>
     <string name="backup_downloaded">גבה מידע שהורד</string>
@@ -716,7 +709,7 @@
     <string name="local_tracking_description">רשום את היסטוריית ההאזנה שלך למסד הנתונים המקומי</string>
     <string name="blog_notification_title">עדכוני פוסט הבלוג</string>
     <string name="blog_notification_description">קבל התראה כאשר פוסט בלוג חדש מפורסם</string>
-    <string name="simpmusic_charts">מצעדי OpenPulse</string>
+    <string name="openpulse_charts">מצעדי OpenPulse</string>
     <string name="crossfading">משלב בין השירים</string>
     <string name="your_320kbps_url">קישור ה-320kbps שלך</string>
     <string name="your_320kbps_url_description">השאר ריק כדי לבחור אוטומטית את הקישור העובד מבודק זמן הפעילות.</string>
@@ -917,7 +910,7 @@
     <string name="login_sync_code_expired">הקוד במחשב שלך פג. הצג אחד חדש וסרוק אותו שוב.</string>
     <string name="login_sync_failed">משהו השתבש. אנא נסה שוב.</string>
     <string name="modified_build_title">אפליקציה לא רשמית</string>
-    <string name="modified_build_message">אתה משתמש בעותק לא רשמי של OpenPulse ששונה או נארז מחדש על ידי מישהו אחר. לא ניתן להשתמש בו. הורד את הגרסה הרשמית מהאתר simpmusic.org.</string>
+    <string name="modified_build_message">אתה משתמש בעותק לא רשמי של OpenPulse ששונה או נארז מחדש על ידי מישהו אחר. לא ניתן להשתמש בו. הורד את הגרסה הרשמית מהאתר github.com/AlphaMiro9/OpenPulse.</string>
     <string name="receipt_open">קבלת האזנה</string>
     <string name="receipt_share_title">שתף את הקבלה שלך</string>
     <string name="receipt_order">הזמנה #%1$s עבור %2$s</string>

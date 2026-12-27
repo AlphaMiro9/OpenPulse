@@ -18,7 +18,7 @@ kotlin {
     // which platforms this KMP module supports.
     // See: https://kotlinlang.org/docs/multiplatform-discover-project.html#targets
     android {
-        namespace = "com.maxrave.kotlinytmusicscraper"
+        namespace = "app.openpulse.kotlinytmusicscraper"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

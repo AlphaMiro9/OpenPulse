@@ -1,0 +1,127 @@
+package app.openpulse.ui.component
+
+import androidx.compose.material3.Icon
+import app.openpulse.ui.navigation.destination.videos.VideosDestination
+import app.openpulse.ui.icon.PlayCircle
+import openpulse.composeapp.generated.resources.op_videos_tab
+import androidx.compose.runtime.Composable
+import androidx.navigation.NavController
+import app.openpulse.expect.ui.PlatformBackdrop
+import app.openpulse.ui.icon.Home
+import app.openpulse.ui.icon.LibraryMusic
+import app.openpulse.ui.icon.MusicNote
+import app.openpulse.ui.icon.Search
+import app.openpulse.ui.icon.Sensors
+import app.openpulse.ui.icon.SimpIcons
+import app.openpulse.ui.navigation.destination.home.HomeDestination
+import app.openpulse.ui.navigation.destination.home.MusicDestination
+import app.openpulse.ui.navigation.destination.library.LibraryDestination
+import app.openpulse.ui.navigation.destination.library.MixForYouDestination
+import app.openpulse.ui.navigation.destination.search.SearchDestination
+import app.openpulse.viewModel.SharedViewModel
+import org.jetbrains.compose.resources.StringResource
+import openpulse.composeapp.generated.resources.Res
+import openpulse.composeapp.generated.resources.home
+import openpulse.composeapp.generated.resources.library
+import openpulse.composeapp.generated.resources.mix
+import openpulse.composeapp.generated.resources.op_music_tab
+import openpulse.composeapp.generated.resources.search
+import kotlin.reflect.KClass
+
+@Composable
+expect fun LiquidGlassAppBottomNavigationBar(
+    startDestination: Any = HomeDestination,
+    navController: NavController,
+    backdrop: PlatformBackdrop,
+    viewModel: SharedViewModel,
+    isScrolledToTop: Boolean = false,
+    showMixForYouTab: Boolean = false,
+    onOpenNowPlaying: () -> Unit = {},
+    // False draws the same folding bar in the flat material (liquid glass turned off).
+    liquidGlass: Boolean = true,
+    reloadDestinationIfNeeded: (KClass<*>) -> Unit = { _ -> },
+)
+
+sealed class BottomNavScreen(
+    val ordinal: Int,
+    val destination: Any,
+    val title: StringResource,
+    val icon: @Composable () -> Unit,
+) {
+    data object Home : BottomNavScreen(
+        ordinal = 0,
+        destination = HomeDestination,
+        title = Res.string.home,
+        icon = {
+            Icon(
+                SimpIcons.Home,
+                contentDescription = null,
+            )
+        },
+    )
+
+    data object Search : BottomNavScreen(
+        ordinal = 1,
+        destination = SearchDestination,
+        title = Res.string.search,
+        icon = {
+            Icon(
+                SimpIcons.Search,
+                contentDescription = null,
+            )
+        },
+    )
+
+    data object Library : BottomNavScreen(
+        ordinal = 2,
+        destination = LibraryDestination,
+        title = Res.string.library,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.LibraryMusic,
+                contentDescription = null,
+            )
+        },
+    )
+
+    // OpenPulse, Desktop: the music home on its own, beside "Start" with music and videos together.
+    data object Music : BottomNavScreen(
+        ordinal = 6,
+        destination = MusicDestination,
+        title = Res.string.op_music_tab,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.MusicNote,
+                contentDescription = null,
+            )
+        },
+    )
+
+    // OpenPulse: the FreeTube-style video home.
+    data object Videos : BottomNavScreen(
+        ordinal = 5,
+        destination = VideosDestination,
+        title = Res.string.op_videos_tab,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.PlayCircle,
+                contentDescription = null,
+            )
+        },
+    )
+
+    // Only shown while signed in to YouTube — an anonymous session gets no mixes.
+    // Labelled "Mix", not "Mix for you": the full title is the widest label in the bar and forces
+    // every tab to be that wide. The screen itself still uses the full title.
+    data object MixForYou : BottomNavScreen(
+        ordinal = 4,
+        destination = MixForYouDestination,
+        title = Res.string.mix,
+        icon = {
+            Icon(
+                imageVector = SimpIcons.Sensors,
+                contentDescription = null,
+            )
+        },
+    )
+}

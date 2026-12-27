@@ -35,7 +35,7 @@ plugins {
 // Force it to `always` so `Res` is generated for this app module.
 compose.resources {
     // Fixed so the generated Res package does not follow the Gradle root project name.
-    packageOfResClass = "simpmusic.composeapp.generated.resources"
+    packageOfResClass = "openpulse.composeapp.generated.resources"
     generateResClass = always
 }
 
@@ -47,7 +47,7 @@ kotlin {
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
     android {
-        namespace = "com.maxrave.simpmusic.composeapp"
+        namespace = "app.openpulse.composeapp"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }
@@ -657,7 +657,7 @@ val mpvSetupLinuxCi by tasks.registering {
             return@doLast
         }
 
-        val tag = "simpmusic-libmpv:$mpvVersion"
+        val tag = "openpulse-libmpv:$mpvVersion"
         logger.lifecycle("[mpv-multi] Building $tag (libplacebo + FFmpeg + mpv from source, ~20-40 min cold)")
         runChecked("docker", "build", "-t", tag, dockerDir.absolutePath)
 
@@ -710,7 +710,7 @@ val mpvSetupLinuxCi by tasks.registering {
 // only downloads and unpacks them: no toolchain, no host requirements, same shape as the old
 // vlcSetupAll.
 // ===========================================================================
-// Kept in a repo of its own rather than SimpMusic's own releases: these archives are ~196 MB per
+// Kept in a repo of its own rather than OpenPulse's own releases: these archives are ~196 MB per
 // mpv bump and would otherwise sit in the release list users browse for the app itself.
 val mpvNativesRepo = "maxrave-dev/simpmusic-files"
 val mpvNativesTag = "abc"
@@ -836,7 +836,7 @@ val mpvSetupAll by tasks.registering {
 }
 
 buildkonfig {
-    packageName = "com.maxrave.simpmusic"
+    packageName = "app.openpulse"
     exposeObjectWithName = "BuildKonfig"
     defaultConfigs {
         val versionName =

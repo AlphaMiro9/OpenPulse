@@ -12,7 +12,7 @@ plugins {
 kotlin {
     jvmToolchain(21)
     android {
-        namespace = "com.maxrave.domain"
+        namespace = "app.openpulse.domain"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

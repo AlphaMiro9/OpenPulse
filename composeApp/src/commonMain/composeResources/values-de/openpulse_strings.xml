@@ -91,7 +91,7 @@
     <string name="op_about_releases_sub">Neueste OpenPulse-Version herunterladen</string>
     <string name="op_about_based_on">Basiert auf</string>
     <string name="op_about_based_on_text">OpenPulse baut auf diesen Open-Source-Projekten auf (GPL-3.0). Danke an ihre Entwickler!</string>
-    <string name="op_about_simpmusic">SimpMusic – Musik-Teil, von maxrave-dev</string>
+    <string name="op_about_music_part">SimpMusic – Musik-Teil, von maxrave-dev</string>
     <string name="op_about_freetube">FreeTube – Vorbild für den Video-Teil</string>
     <string name="op_about_newpipe">NewPipe Extractor – liest YouTube-Videos aus</string>
     <string name="op_about_copyright">© %1$s OpenPulse · GPL-3.0</string>

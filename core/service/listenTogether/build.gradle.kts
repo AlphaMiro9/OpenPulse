@@ -9,7 +9,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "org.simpmusic.listentogether"
+        namespace = "app.openpulse.listentogether"
         compileSdk {
             version = release(37) { minorApiLevel = 2 }
         }

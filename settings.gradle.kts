@@ -62,6 +62,7 @@ include(
     ":discord",
     ":listenTogether",
     ":loginSync",
+    ":deviceSync",
 )
 
 // core modules
@@ -80,6 +81,7 @@ project(":kizzy").projectDir = File(serviceDir, "kizzy")
 project(":discord").projectDir = File(serviceDir, "discord")
 project(":listenTogether").projectDir = File(serviceDir, "listenTogether")
 project(":loginSync").projectDir = File(serviceDir, "loginSync")
+project(":deviceSync").projectDir = File(serviceDir, "deviceSync")
 
 // media modules
 project(":media-jvm").projectDir = File(mediaDir, "media-jvm")

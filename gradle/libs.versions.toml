@@ -88,6 +88,8 @@ uri = "0.0.21"
 buildkonfig = "0.24.1"
 jna = "5.19.1"
 jnaPlatform = "5.19.1"
+# scripts/iroh/build.sh builds the libraries it lacks from the same version.
+iroh = "2.0.0"
 material = "1.14.0"
 osdetector = "1.7.3"
 tray = "2.1.7"
@@ -152,6 +154,7 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 legacy-support-v4 = { group = "androidx.legacy", name = "legacy-support-v4", version.ref = "legacy-support-v4" }
 coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines-android" }
+coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines-android" }
 coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version.ref = "coroutines-guava" }
 navigation-compose = { group = "org.jetbrains.androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
@@ -239,6 +242,8 @@ nucleus-notification = { module = "dev.nucleusframework:nucleus.notification-com
 #JVM
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jnaPlatform" }
+iroh = { module = "computer.iroh:iroh", version.ref = "iroh" }
+iroh-android = { module = "computer.iroh:iroh-android", version.ref = "iroh" }
 nowplaying = { module = "org.simpmusic:nowplayingcenter", version = "0.0.3" }
 jmtc = { module = "org.simpmusic:jmtc", version = "0.0.3" }
 

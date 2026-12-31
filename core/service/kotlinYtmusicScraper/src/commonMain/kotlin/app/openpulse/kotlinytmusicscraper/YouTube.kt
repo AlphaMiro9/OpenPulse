@@ -60,6 +60,7 @@ import app.openpulse.kotlinytmusicscraper.models.response.OpenPulseChartResponse
 import app.openpulse.kotlinytmusicscraper.models.response.TidalSearchResponse
 import app.openpulse.kotlinytmusicscraper.models.response.TidalOAuthResponse
 import app.openpulse.kotlinytmusicscraper.models.response.RemoteConfig
+import app.openpulse.kotlinytmusicscraper.models.response.ResolveUrlResponse
 import app.openpulse.kotlinytmusicscraper.models.response.toLikeStatus
 import app.openpulse.kotlinytmusicscraper.models.response.toListAccountInfo
 import app.openpulse.kotlinytmusicscraper.models.openpulse.FdroidResponse
@@ -2247,6 +2248,17 @@ class YouTube {
             val FILTER_PODCAST: SearchFilter = SearchFilter("EgWKAQJQAWoIEBAQERADEBU%3D")
         }
     }
+
+    /** The id of the page YouTube Music opens for the shared list [listId]: an album, a podcast or a playlist. */
+    suspend fun pageOfList(listId: String): Result<String?> =
+        runCatching {
+            ytMusic
+                .resolveUrl(WEB_REMIX, "https://music.youtube.com/playlist?list=$listId")
+                .body<ResolveUrlResponse>()
+                .endpoint
+                ?.browseEndpoint
+                ?.browseId
+        }
 
     suspend fun getYTMusicSearchSuggestions(query: String) =
         runCatching {

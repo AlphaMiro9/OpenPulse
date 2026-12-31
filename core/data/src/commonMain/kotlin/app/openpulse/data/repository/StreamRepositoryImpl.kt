@@ -179,7 +179,12 @@ internal class StreamRepositoryImpl(
                             audioFormat
                         }
                     if (format == null) {
-                        format = formatList.lastOrNull { it.url.isNullOrEmpty().not() }
+                        format =
+                            if (isVideo || muxed) {
+                                formatList.lastOrNull { it.url.isNullOrEmpty().not() }
+                            } else {
+                                response.streamingData?.soundInstead()
+                            }
                     }
                     if (muxed) {
                         format = formatList

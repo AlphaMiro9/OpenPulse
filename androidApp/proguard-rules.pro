@@ -225,3 +225,7 @@
 -dontwarn io.sentry.instrumentation.file.SentryFileOutputStream$Factory
 -dontwarn io.sentry.okhttp.SentryOkHttpEventListener
 -dontwarn io.sentry.okhttp.SentryOkHttpInterceptor
+
+# Protobuf lite looks its fields up by name. Renamed, BravePipe cannot read the language of a sound
+# track and returns no sound at all.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }

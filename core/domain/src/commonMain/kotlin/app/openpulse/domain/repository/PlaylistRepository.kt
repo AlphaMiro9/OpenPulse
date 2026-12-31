@@ -9,6 +9,7 @@ import app.openpulse.domain.data.model.searchResult.playlists.PlaylistsResult
 import app.openpulse.domain.data.type.ChartItem
 import app.openpulse.domain.data.type.PlaylistType
 import app.openpulse.domain.utils.Resource
+import app.openpulse.domain.utils.SharedList
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDateTime
 
@@ -67,6 +68,9 @@ interface PlaylistRepository {
         playlistId: String,
         viewString: String,
     ): Flow<Resource<Pair<PlaylistBrowse, String?>>>
+
+    /** The page the shared list [listId] belongs to. Without an answer from YouTube it opens as a playlist. */
+    suspend fun getSharedList(listId: String): SharedList
 
     fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?>
 

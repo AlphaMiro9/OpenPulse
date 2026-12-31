@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.lastOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import app.openpulse.domain.utils.SharedList
 import kotlinx.datetime.LocalDateTime
 
 internal class PlaylistRepositoryImpl(
@@ -560,6 +562,15 @@ internal class PlaylistRepositoryImpl(
                     }
             }
         }.flowOn(Dispatchers.IO)
+
+    override suspend fun getSharedList(listId: String): SharedList {
+        if (!SharedList.needsAnswer(listId)) return SharedList.of(listId)
+        val page =
+            withContext(Dispatchers.IO) {
+                withTimeoutOrNull(5_000) { youTube.pageOfList(listId.removePrefix("VL")).getOrNull() }
+            }
+        return SharedList.of(listId, page)
+    }
 
     override fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?> =
         flow {

@@ -89,7 +89,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -394,6 +396,7 @@ class JvmMediaPlayerHandlerImpl(
     private var toggleLikeJob: Job? = null
 
     private var loadJob: Job? = null
+    private var restoreJob: Job? = null
     private val restoreQueueMutex = Mutex()
 
     private var songEntityJob: Job? = null
@@ -1385,7 +1388,7 @@ class JvmMediaPlayerHandlerImpl(
 
     override fun resetSongAndQueue() {
         player.clearMediaItems()
-        _queueData.value = QueueData()
+        reset()
     }
 
     override fun sleepStart(minutes: Int) {
@@ -1625,7 +1628,7 @@ class JvmMediaPlayerHandlerImpl(
         Logger.w("Check loadMore", continuation.toString())
         if (continuation != null && playlistId != null) {
             if (playlistId.startsWith(LOCAL_PLAYLIST_ID)) {
-                coroutineScope.launch {
+                loadJob = coroutineScope.launch {
                     _queueData.update {
                         it.copy(
                             queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -1801,7 +1804,7 @@ class JvmMediaPlayerHandlerImpl(
                     }
                 }
             } else {
-                coroutineScope.launch {
+                loadJob = coroutineScope.launch {
                     _queueData.update {
                         it.copy(
                             queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -1892,7 +1895,8 @@ class JvmMediaPlayerHandlerImpl(
 
     override fun getRelated(videoId: String) {
         if (queueData.value.queueState == QueueData.StateSource.STATE_INITIALIZING) return
-        coroutineScope.launch {
+        loadJob?.cancel()
+        loadJob = coroutineScope.launch {
             songRepository.getRelatedData(videoId).collect { response ->
                 when (response) {
                     is Resource.Success -> {
@@ -2007,6 +2011,9 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun reset() {
+        // Whatever still fills the previous queue would add its songs to the new one.
+        restoreJob?.cancel()
+        loadJob?.cancel()
         _queueData.value = QueueData()
     }
 
@@ -2033,6 +2040,7 @@ class JvmMediaPlayerHandlerImpl(
         isAddToQueue: Boolean,
     ) {
         Logger.d("Queue", listTrack.map { it.title }.toString())
+        currentCoroutineContext().ensureActive()
         _queueData.update {
             it.copy(
                 queueState = QueueData.StateSource.STATE_INITIALIZING,
@@ -2040,6 +2048,7 @@ class JvmMediaPlayerHandlerImpl(
         }
         val catalogMetadata: ArrayList<Track> = arrayListOf()
         for (i in 0 until listTrack.size) {
+            currentCoroutineContext().ensureActive()
             val track = listTrack[i]
             var thumbUrl =
                 track.thumbnails?.lastOrNull()?.url
@@ -2146,6 +2155,7 @@ class JvmMediaPlayerHandlerImpl(
         if (!player.playWhenReady && isAddToQueue) {
             player.playWhenReady = false
         }
+        currentCoroutineContext().ensureActive()
         _queueData.update {
             it
                 .copy(
@@ -2185,6 +2195,7 @@ class JvmMediaPlayerHandlerImpl(
             Logger.w("SimpleMediaServiceHandler", "Catalog size: ${tempQueue.size}")
             Logger.w("SimpleMediaServiceHandler", "Skip index: $index")
             for (i in list.indices) {
+                currentCoroutineContext().ensureActive()
                 val track = list[i]
                 if (track == current) continue
                 var thumbUrl =
@@ -2361,6 +2372,7 @@ class JvmMediaPlayerHandlerImpl(
                     Logger.d("MusicSource", "updateCatalog: ${track.title}")
                 }
             }
+            currentCoroutineContext().ensureActive()
             _queueData.update {
                 it.addTrackList(catalogMetadata)
             }
@@ -2713,7 +2725,7 @@ class JvmMediaPlayerHandlerImpl(
     }
 
     override fun mayBeRestoreQueue() {
-        coroutineScope.launch { restoreSavedQueue(playWhenReady = false) }
+        restoreJob = coroutineScope.launch { restoreSavedQueue(playWhenReady = false) }
     }
 
     override suspend fun restoreQueueAndPlay(): Boolean = restoreSavedQueue(playWhenReady = true)
@@ -2777,7 +2789,10 @@ class JvmMediaPlayerHandlerImpl(
             // it on the saved index and position.
             addMediaItem(currentPlayingTrack.toGenericMediaItem(), playWhenReady = playWhenReady)
             loadPlaylistOrAlbum(index = index)
-            loadJob?.join()
+            val load = loadJob
+            load?.join()
+            // Another queue took over meanwhile: its place in the player is not the saved one.
+            if (load?.isCancelled == true) return@withLock true
             resetCrossfade()
             player.seekTo(index, savedPosition)
             // Announce the restored position once. Nothing plays after a restore

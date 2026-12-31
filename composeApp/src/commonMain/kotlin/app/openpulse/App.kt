@@ -78,6 +78,7 @@ import app.openpulse.common.currentAppLink
 import app.openpulse.domain.data.player.GenericMediaItem
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.manager.DataStoreManager.Values.TRUE
+import app.openpulse.domain.utils.SharedList
 import app.openpulse.expect.Orientation
 import app.openpulse.expect.currentOrientation
 import app.openpulse.expect.downloadAndInstallUpdate
@@ -117,6 +118,7 @@ import app.openpulse.ui.navigation.destination.library.MixForYouDestination
 import app.openpulse.ui.navigation.destination.list.AlbumDestination
 import app.openpulse.ui.navigation.destination.list.ArtistDestination
 import app.openpulse.ui.navigation.destination.list.PlaylistDestination
+import app.openpulse.ui.navigation.destination.list.PodcastDestination
 import app.openpulse.ui.navigation.destination.player.FullscreenDestination
 import app.openpulse.ui.navigation.destination.search.SearchDestination
 import app.openpulse.ui.navigation.destination.videos.VideoChannelDestination
@@ -192,6 +194,21 @@ fun App(
 ) {
     val windowSize = currentWindowAdaptiveInfo().windowSizeClass
     val navController = rememberNavController()
+    val linkScope = rememberCoroutineScope()
+
+    // In its own scope: YouTube may have to be asked first, and the link's effect ends before the answer.
+    fun openSharedList(listId: String) {
+        linkScope.launch {
+            navController.navigate(
+                when (val list = viewModel.sharedList(listId)) {
+                    is SharedList.Album -> AlbumDestination(browseId = list.id)
+                    is SharedList.Podcast -> PodcastDestination(podcastId = list.id)
+                    is SharedList.Playlist -> PlaylistDestination(playlistId = list.id)
+                },
+            )
+        }
+    }
+
     val isDesktopShell = getPlatform() == Platform.Desktop
 
     val sleepTimerState by viewModel.sleepTimerState.collectAsStateWithLifecycle()
@@ -350,13 +367,7 @@ fun App(
 
                     "playlist" -> {
                         data.getQueryParameter("list")?.let { playlistId ->
-                            if (playlistId.startsWith("OLAK5uy_")) {
-                                navController.navigate(AlbumDestination(browseId = playlistId))
-                            } else if (playlistId.startsWith("VL")) {
-                                navController.navigate(PlaylistDestination(playlistId = playlistId))
-                            } else {
-                                navController.navigate(PlaylistDestination(playlistId = "VL$playlistId"))
-                            }
+                            openSharedList(playlistId)
                         }
                     }
 
@@ -467,25 +478,7 @@ fun App(
                             .getQueryParameter("list")
                             ?.let { playlistId ->
                                 viewModel.setIntent(null)
-                                if (playlistId.startsWith("OLAK5uy_")) {
-                                    navController.navigate(
-                                        AlbumDestination(
-                                            browseId = playlistId,
-                                        ),
-                                    )
-                                } else if (playlistId.startsWith("VL")) {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = playlistId,
-                                        ),
-                                    )
-                                } else {
-                                    navController.navigate(
-                                        PlaylistDestination(
-                                            playlistId = "VL$playlistId",
-                                        ),
-                                    )
-                                }
+                                openSharedList(playlistId)
                             }
                     }
 

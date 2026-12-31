@@ -15,6 +15,7 @@ import app.openpulse.common.Config.SONG_CLICK
 import app.openpulse.common.Config.VIDEO_CLICK
 import app.openpulse.common.LibraryChipType
 import app.openpulse.common.STATUS_DONE
+import app.openpulse.domain.utils.SharedList
 import app.openpulse.domain.data.entities.AlbumEntity
 import app.openpulse.domain.data.entities.DownloadState
 import app.openpulse.domain.data.entities.LocalPlaylistEntity
@@ -1084,6 +1085,8 @@ class SharedViewModel(
         }
     }
 
+    suspend fun sharedList(listId: String): SharedList = playlistRepository.getSharedList(listId)
+
     fun loadSharedMediaItem(
         videoId: String,
         startSeconds: Long = 0L,
@@ -1093,7 +1096,7 @@ class SharedViewModel(
             val localSong = songRepository.getSongById(videoId).firstOrNull()
             if (localSong != null) {
                 val track = localSong.toTrack()
-                mediaPlayerHandler.setQueueData(
+                setQueueData(
                     QueueData.Data(
                         listTracks = arrayListOf(track),
                         firstPlayedTrack = track,
@@ -1109,7 +1112,7 @@ class SharedViewModel(
                     val track = response.data
                     when (response) {
                         is Resource.Success if (track != null) -> {
-                            mediaPlayerHandler.setQueueData(
+                            setQueueData(
                                 QueueData.Data(
                                     listTracks = arrayListOf(track),
                                     firstPlayedTrack = track,

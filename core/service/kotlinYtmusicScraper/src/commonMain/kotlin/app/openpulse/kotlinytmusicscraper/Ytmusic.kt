@@ -26,6 +26,7 @@ import app.openpulse.kotlinytmusicscraper.models.body.SubscribeBody
 import app.openpulse.kotlinytmusicscraper.models.body.NextBody
 import app.openpulse.kotlinytmusicscraper.models.body.PerformCommentActionBody
 import app.openpulse.kotlinytmusicscraper.models.body.PlayerBody
+import app.openpulse.kotlinytmusicscraper.models.body.ResolveUrlBody
 import app.openpulse.kotlinytmusicscraper.models.body.SearchBody
 import app.openpulse.kotlinytmusicscraper.models.response.DownloadProgress
 import app.openpulse.kotlinytmusicscraper.models.response.RemoteConfig
@@ -879,6 +880,15 @@ class Ytmusic {
                 context = client.toContext(locale, visitorData),
             ),
         )
+    }
+
+    /** Which page a YouTube Music link opens. */
+    suspend fun resolveUrl(
+        client: YouTubeClient,
+        url: String,
+    ) = httpClient.post("navigation/resolve_url") {
+        ytClient(client)
+        setBody(ResolveUrlBody(context = client.toContext(locale, visitorData), url = url))
     }
 
     suspend fun next(

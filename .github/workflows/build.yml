@@ -137,6 +137,15 @@ jobs:
       - name: Fetch mpv natives
         if: runner.os != 'Linux' || runner.arch != 'ARM64'
         run: ./gradlew :composeApp:mpvSetupAll --no-configuration-cache
+      # iroh (device sync) publishes nothing for these two either; compiled once, then cached.
+      - uses: actions/cache@v4
+        if: matrix.os == 'windows-11-arm' || matrix.os == 'macos-15-intel'
+        with:
+          path: iroh-natives
+          key: iroh-natives-${{ matrix.os }}-${{ hashFiles('scripts/iroh/**') }}
+      - name: Build iroh natives
+        if: matrix.os == 'windows-11-arm' || matrix.os == 'macos-15-intel'
+        run: bash scripts/iroh/build.sh
       - name: Package
         # One installer per system: on Windows the combined task also builds the app image, which
         # writes into the folder the MSI is made from, and Gradle stops the build.

@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 internal class DeviceSyncRepositoryImpl(
@@ -78,6 +80,13 @@ internal class DeviceSyncRepositoryImpl(
 
     init {
         scope.launch { recorder.recorded.collect { links.touch() } }
+        scope.launch {
+            // History switched back on: fetch the plays that were left out meanwhile.
+            settings.localTracking.drop(1).filter { it }.collect {
+                engine.restart()
+                links.touch()
+            }
+        }
     }
 
     override fun invite() = links.invite()

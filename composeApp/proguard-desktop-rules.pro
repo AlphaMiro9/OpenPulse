@@ -415,3 +415,11 @@
 # JNA references the signature-polymorphic java.lang.invoke.MethodHandle.invoke(...) overloads, which
 # ProGuard can't resolve as concrete methods. JNA itself is kept above; suppress these warnings.
 -dontwarn com.sun.jna.**
+
+# iroh (device sync): its generated code finds structures, callbacks and native functions by name.
+-keep class computer.iroh.** { *; }
+-keep class com.sun.jna.** { *; }
+-keep class * extends com.sun.jna.Structure { *; }
+-keep class * implements com.sun.jna.Callback { *; }
+-dontwarn com.sun.jna.**
+-dontwarn java.awt.**

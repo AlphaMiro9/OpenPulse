@@ -7,7 +7,9 @@ import androidx.navigation.toRoute
 import app.openpulse.ui.navigation.destination.home.AppLogDestination
 import app.openpulse.ui.navigation.destination.home.CreditDestination
 import app.openpulse.ui.navigation.destination.home.FavoriteArtistsDestination
+import app.openpulse.ui.navigation.destination.home.DeviceSyncDestination
 import app.openpulse.ui.navigation.destination.home.LearnedTasteDestination
+import app.openpulse.ui.screen.other.DeviceSyncScreen
 import app.openpulse.ui.navigation.destination.home.ListenTogetherDestination
 import app.openpulse.ui.navigation.destination.home.ListenTogetherSettingsDestination
 import app.openpulse.ui.navigation.destination.home.MoodDestination
@@ -62,6 +64,12 @@ fun NavGraphBuilder.homeScreenGraph(
     }
     screen<FavoriteArtistsDestination> {
         FavoriteArtistsScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
+    }
+    screen<DeviceSyncDestination> {
+        DeviceSyncScreen(
             navController = navController,
             innerPadding = innerPadding,
         )

@@ -42,13 +42,12 @@ import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.mediaservice.handler.MediaPlayerHandler
 import app.openpulse.domain.mediaservice.handler.ToastType
 import app.openpulse.domain.notification.DesktopNotificationManager
-import app.openpulse.domain.repository.LibrarySyncHostRepository
+import app.openpulse.domain.repository.DeviceSyncRepository
 import app.openpulse.data.io.APP_DATA_DIR
 import app.openpulse.data.io.getHomeFolderPath
 import app.openpulse.logger.Logger
 import app.openpulse.di.viewModelModule
 import app.openpulse.expect.DesktopFullscreen
-import app.openpulse.expect.ui.LibrarySyncLoginPrompt
 import app.openpulse.ui.component.MacAppearance
 import app.openpulse.ui.mini_player.MiniPlayerManager
 import app.openpulse.ui.mini_player.MiniPlayerWindow
@@ -310,7 +309,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     desktopNotificationManager.initialize()
 
     // Library sync (#2663): reopens the server for paired phones. Off the startup path: it binds a port.
-    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<LibrarySyncHostRepository>().start() }
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<DeviceSyncRepository>().network(metered = false) }
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
     WindowIcon.restore(sharedViewModel.getString(DESKTOP_APP_ICON_KEY))
@@ -598,7 +597,6 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         // macOS only; full screen hides the title bar, so the panels get their gap back.
                         desktopPanelTop = if (isMacOS && !DesktopFullscreen.isFullscreen) 0.dp else 8.dp,
                     )
-                    LibrarySyncLoginPrompt(sharedViewModel)
                     ToastHost()
                 }
             }

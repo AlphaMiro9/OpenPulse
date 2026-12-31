@@ -148,6 +148,7 @@ import app.openpulse.ui.component.SectionHeaderButton
 import app.openpulse.ui.component.ShareSavedLyricsDialog
 import app.openpulse.ui.component.TopBarBackWidth
 import app.openpulse.ui.component.TopSearch
+import app.openpulse.ui.component.ResumeOfferCard
 import app.openpulse.ui.component.WrappedStartBanner
 import app.openpulse.ui.component.homeCardAspectRatio
 import app.openpulse.ui.component.liquidGlass
@@ -802,6 +803,7 @@ fun HomeScreen(
                                             ),
                                         )
                                     }
+                                    if (index == 0) ResumeOfferCard()
                                     if (index == 0) WrappedStartBanner(onOpen = { navController.navigate(WrappedDestination(it)) })
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.

@@ -55,3 +55,6 @@ build/
 
 # Build folder of tools/sqlite-arm64
 tools/sqlite-arm64/work/
+
+# Built by scripts/iroh/build.sh
+/iroh-natives/

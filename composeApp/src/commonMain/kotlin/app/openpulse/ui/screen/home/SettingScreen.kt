@@ -109,7 +109,6 @@ import app.openpulse.common.VIDEO_QUALITY
 import app.openpulse.domain.extension.now
 import app.openpulse.domain.data.model.lyrics.RomanizationDictionaryState
 import app.openpulse.domain.data.model.lyrics.RomanizationLanguage
-import app.openpulse.domain.data.model.librarysync.LibrarySyncProblem
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.manager.DataStoreManager.Values.TRUE
 import app.openpulse.domain.utils.LocalResource
@@ -119,7 +118,6 @@ import app.openpulse.expect.AppIconStyle
 import app.openpulse.expect.currentAppIcon
 import app.openpulse.expect.setAppIcon
 import app.openpulse.expect.ui.DesktopMiniPlayerClearance
-import app.openpulse.expect.ui.LibrarySyncDialog
 import app.openpulse.expect.ui.LoginSyncDialog
 import app.openpulse.expect.ui.PlatformBackdrop
 import app.openpulse.expect.ui.VerticalScrollBar
@@ -166,6 +164,7 @@ import app.openpulse.ui.navigation.destination.home.AnalyticsDestination
 import app.openpulse.ui.navigation.destination.home.AppLogDestination
 import app.openpulse.ui.navigation.destination.home.CreditDestination
 import app.openpulse.ui.navigation.destination.home.FavoriteArtistsDestination
+import app.openpulse.ui.navigation.destination.home.DeviceSyncDestination
 import app.openpulse.ui.navigation.destination.home.LearnedTasteDestination
 import app.openpulse.ui.navigation.destination.home.WrappedDestination
 import app.openpulse.ui.navigation.destination.login.DiscordLoginDestination
@@ -417,13 +416,10 @@ import openpulse.composeapp.generated.resources.log_out_from_spotify
 import openpulse.composeapp.generated.resources.log_out_warning
 import openpulse.composeapp.generated.resources.logged_in
 import openpulse.composeapp.generated.resources.logged_in_as
-import openpulse.composeapp.generated.resources.library_sync_not_paired_android
-import openpulse.composeapp.generated.resources.library_sync_not_paired_desktop
 import openpulse.composeapp.generated.resources.library_sync_peer_not_synced
 import openpulse.composeapp.generated.resources.library_sync_peer_synced
-import openpulse.composeapp.generated.resources.library_sync_send_logins_paired
-import openpulse.composeapp.generated.resources.library_sync_title
-import openpulse.composeapp.generated.resources.library_sync_windows_public
+import openpulse.composeapp.generated.resources.op_sync_not_paired
+import openpulse.composeapp.generated.resources.op_sync_title
 import openpulse.composeapp.generated.resources.login_sync_android_description
 import openpulse.composeapp.generated.resources.login_sync_android_title
 import openpulse.composeapp.generated.resources.login_sync_desktop_description
@@ -637,7 +633,7 @@ fun SettingScreen(
 
     val language by viewModel.language.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
-    val librarySyncState by viewModel.librarySyncState.collectAsStateWithLifecycle()
+    val deviceSyncState by viewModel.deviceSyncState.collectAsStateWithLifecycle()
     val quality by viewModel.quality.collectAsStateWithLifecycle()
     val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val autoDownloadLikedSongs by viewModel.autoDownloadLikedSongs.collectAsStateWithLifecycle()
@@ -774,9 +770,6 @@ fun SettingScreen(
     var showLoginSyncDialog by rememberSaveable {
         mutableStateOf(false)
     }
-    var showLibrarySyncDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
     var showThirdPartyLibraries by rememberSaveable {
         mutableStateOf(false)
     }
@@ -872,7 +865,18 @@ fun SettingScreen(
                         title = stringResource(Res.string.login_sync_section),
                         modifier = Modifier.onSizeChanged { devicesGroupHeightPx = it.height },
                     ) {
-                        val syncPeer = librarySyncState.peers.firstOrNull()
+                        SettingItem(
+                            title = stringResource(Res.string.op_sync_title),
+                            subtitle =
+                                if (deviceSyncState.paired) {
+                                    val names = deviceSyncState.link.devices.joinToString { it.name }
+                                    deviceSyncState.syncedAt?.let { stringResource(Res.string.library_sync_peer_synced, names, syncedAgo(it)) }
+                                        ?: stringResource(Res.string.library_sync_peer_not_synced, names)
+                                } else {
+                                    stringResource(Res.string.op_sync_not_paired)
+                                },
+                            onClick = { navController.navigate(DeviceSyncDestination) },
+                        )
                         SettingItem(
                             title =
                                 stringResource(
@@ -881,36 +885,9 @@ fun SettingScreen(
                             subtitle =
                                 when {
                                     getPlatform() != Platform.Android -> stringResource(Res.string.login_sync_desktop_description)
-                                    syncPeer != null -> stringResource(Res.string.library_sync_send_logins_paired, syncPeer.name)
                                     else -> stringResource(Res.string.login_sync_android_description)
                                 },
                             onClick = { showLoginSyncDialog = true },
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.library_sync_title),
-                            subtitle =
-                                when {
-                                    librarySyncState.problem == LibrarySyncProblem.WINDOWS_PUBLIC_NETWORK -> {
-                                        stringResource(Res.string.library_sync_windows_public)
-                                    }
-
-                                    syncPeer == null -> {
-                                        stringResource(
-                                            if (getPlatform() == Platform.Android) {
-                                                Res.string.library_sync_not_paired_android
-                                            } else {
-                                                Res.string.library_sync_not_paired_desktop
-                                            },
-                                        )
-                                    }
-
-                                    else -> {
-                                        val names = librarySyncState.peers.joinToString { it.name }
-                                        librarySyncState.lastSyncAt?.let { stringResource(Res.string.library_sync_peer_synced, names, syncedAgo(it)) }
-                                            ?: stringResource(Res.string.library_sync_peer_not_synced, names)
-                                    }
-                                },
-                            onClick = { showLibrarySyncDialog = true },
                         )
                     }
                     SettingGroup(title = stringResource(Res.string.wrapped)) {
@@ -2105,7 +2082,7 @@ fun SettingScreen(
                                     message =
                                         runBlocking {
                                             val confirm = getString(Res.string.clear_listening_history_confirm)
-                                            if (viewModel.librarySyncPaired) "$confirm\n\n${getString(Res.string.clear_listening_history_unpairs)}" else confirm
+                                            if (viewModel.devicesPaired) "$confirm\n\n${getString(Res.string.clear_listening_history_unpairs)}" else confirm
                                         },
                                     confirm =
                                         runBlocking { getString(Res.string.clear) } to {
@@ -3374,9 +3351,6 @@ fun SettingScreen(
     }
     if (showLoginSyncDialog) {
         LoginSyncDialog(onDismiss = { showLoginSyncDialog = false })
-    }
-    if (showLibrarySyncDialog) {
-        LibrarySyncDialog(onDismiss = { showLibrarySyncDialog = false })
     }
     if (showYouTubeAccountDialog) {
         BasicAlertDialog(

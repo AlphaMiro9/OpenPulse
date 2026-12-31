@@ -77,9 +77,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.cancel
-import openpulse.composeapp.generated.resources.library_sync_logins_declined
-import openpulse.composeapp.generated.resources.library_sync_logins_waiting
-import openpulse.composeapp.generated.resources.library_sync_send_logins_paired
 import openpulse.composeapp.generated.resources.login_sync_allow_camera
 import openpulse.composeapp.generated.resources.login_sync_android_title
 import openpulse.composeapp.generated.resources.login_sync_camera_blocked
@@ -186,8 +183,7 @@ actual fun LoginSyncDialog(onDismiss: () -> Unit) {
                 }
                 Text(
                     text =
-                        uiState.pairedTo?.let { stringResource(Res.string.library_sync_send_logins_paired, it.name) }
-                            ?: stringResource(Res.string.login_sync_scan_hint),
+                        stringResource(Res.string.login_sync_scan_hint),
                     style = typo().bodySmall,
                     color = colors.subtitle,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -251,18 +247,6 @@ actual fun LoginSyncDialog(onDismiss: () -> Unit) {
 
                         Step.NoCamera -> {
                             Status(stringResource(Res.string.login_sync_no_camera), progress = false)
-                        }
-
-                        is Step.Waiting -> {
-                            Status(stringResource(Res.string.library_sync_logins_waiting, step.desktop.name), progress = true) {
-                                SheetButton(stringResource(Res.string.cancel), ::close)
-                            }
-                        }
-
-                        is Step.Declined -> {
-                            Status(stringResource(Res.string.library_sync_logins_declined, step.desktop.name), progress = false) {
-                                SheetButton(stringResource(Res.string.ok), ::close)
-                            }
                         }
 
                         Step.NothingSignedIn -> {

@@ -11,7 +11,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 
@@ -28,8 +31,9 @@ internal class SyncedSettings(
     private val settings: DataStore<Preferences>,
     private val prefs: SyncPrefs,
 ) {
-    /** Whether this device keeps listening history; off, it neither sends nor takes plays. */
-    suspend fun localTracking(): Boolean = settings.data.first()[stringPreferencesKey("local_tracking_enabled")] == "TRUE"
+    /** Whether this device keeps listening history; off, it neither sends nor takes plays. On until switched off. */
+    val localTracking: Flow<Boolean> =
+        settings.data.map { it[stringPreferencesKey("local_tracking_enabled")] != "FALSE" }.distinctUntilChanged()
 
     /** This device's allowlisted settings, with when they last changed as far as sync has seen. */
     suspend fun snapshot(): SettingsWire {
@@ -45,8 +49,11 @@ internal class SyncedSettings(
             if (state.settingsHash == hash) {
                 state.settingsChangedAt
             } else {
-                // Noticed now, so stamped now: close enough for "which device changed last".
-                prefs.update { it.copy(settingsHash = hash, settingsChangedAt = nowMillis()) }.settingsChangedAt
+                // Noticed now, so stamped now: close enough for "which device changed last". Seen for the
+                // first time, nobody knows when: older than any real change, and between two such devices
+                // the one with more set up counts as the later one, so a fresh install never wins.
+                val at = if (state.settingsHash == null) values.size.toLong() else nowMillis()
+                prefs.update { it.copy(settingsHash = hash, settingsChangedAt = at) }.settingsChangedAt
             }
         return SettingsWire(changedAt, values)
     }
@@ -148,7 +155,6 @@ internal class SyncedSettings(
                 "custom_theme_color",
                 "now_playing_style",
                 "home_limit",
-                "chart_key",
                 // Content.
                 "explicit_content_enabled",
                 "location",

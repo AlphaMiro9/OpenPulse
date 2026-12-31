@@ -708,7 +708,7 @@
     <string name="open_miniplayer">Mini-Player öffnen</string>
     <string name="quit_app">App beenden</string>
     <string name="local_tracking_title">Hörverlauf lokal aufzeichnen</string>
-    <string name="local_tracking_description">Speichert nur auf diesem Gerät, was du hörst. Die Statistiken brauchen das</string>
+    <string name="local_tracking_description">Speichert nur auf deinen eigenen Geräten, was du hörst. Die Statistiken brauchen das</string>
     <string name="blog_notification_title">Benachrichtigungen zu Blog-Beiträgen</string>
     <string name="blog_notification_description">Du wirst benachrichtigt, wenn ein neuer Blog-Beitrag erscheint</string>
     <string name="openpulse_charts">OpenPulse Charts</string>

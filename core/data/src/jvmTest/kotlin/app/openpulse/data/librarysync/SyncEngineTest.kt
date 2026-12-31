@@ -65,7 +65,7 @@ class SyncEngineTest {
         val engine = SyncEngine(dao, prefs, SyncApplier(dao, local), syncedSettings, resume) { backups++ }
         val device = LinkedDevice(name, name, "Test", null)
 
-        suspend fun tracking() = settingsFile.edit { it[stringPreferencesKey("local_tracking_enabled")] = "TRUE" }
+        suspend fun tracking(on: Boolean) = settingsFile.edit { it[stringPreferencesKey("local_tracking_enabled")] = if (on) "TRUE" else "FALSE" }
 
         suspend fun like(
             id: String,
@@ -213,13 +213,17 @@ class SyncEngineTest {
         runBlocking {
             val a = Device("a")
             val b = Device("b")
-            a.tracking()
-            b.tracking()
+            // Kept unless switched off, so an untouched switch counts as on.
+            b.tracking(false)
             a.dao.insertSongIfMissing(song("p"))
             // More than two pages.
             repeat(1100) { a.analytics.insertPlaybackEvent("p", listOf("artist"), null, 200, 100) }
             b.prefs.update { it.copy(options = it.options.copy(history = false)) }
             meet(a, b)
+            assertEquals(0, b.plays())
+            b.tracking(true)
+            b.engine.restart()
+            meet(b, a)
             assertEquals(0, b.plays())
             b.prefs.update { it.copy(options = it.options.copy(history = true)) }
             b.engine.restart()
@@ -231,12 +235,26 @@ class SyncEngineTest {
         }
 
     @Test
+    fun `a fresh install is offered the settings and never offers its own`() =
+        runBlocking {
+            val used = Device("a")
+            val fresh = Device("b")
+            used.settingsFile.edit { it[booleanPreferencesKey("explicit_content_enabled")] = false }
+            used.syncedSettings.snapshot()
+            later()
+            meet(fresh, used)
+            assertNotNull(fresh.prefs.current().pendingSettings)
+            assertNull(used.prefs.current().pendingSettings)
+        }
+
+    @Test
     fun `settings are asked about and listening goes on elsewhere`() =
         runBlocking {
             val a = Device("a")
             val b = Device("b")
             val key = booleanPreferencesKey("explicit_content_enabled")
             b.settingsFile.edit { it[key] = false }
+            a.syncedSettings.snapshot()
             b.syncedSettings.snapshot()
             later()
             a.settingsFile.edit { it[key] = true }

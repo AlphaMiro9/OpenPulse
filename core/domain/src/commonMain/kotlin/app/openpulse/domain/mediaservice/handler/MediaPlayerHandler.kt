@@ -174,6 +174,12 @@ interface MediaPlayerHandler {
      */
     suspend fun restoreQueueAndPlay(): Boolean
 
+    /**
+     * Replaces whatever is loaded with the persisted queue and plays it. [write] persists that queue;
+     * it runs once the current one is gone, so the player no longer saves its own over it.
+     */
+    suspend fun replaceQueueAndPlay(write: suspend () -> Boolean): Boolean
+
     // Lifecycle
     fun shouldReleaseOnTaskRemoved(): Boolean
 

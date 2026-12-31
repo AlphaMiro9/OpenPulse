@@ -16,11 +16,7 @@ import kotlinx.datetime.LocalDateTime
 internal class SyncSnapshot(
     private val dao: SyncDao,
 ) {
-    /** @param includeHistory false while local tracking is off here: such a device neither sends nor takes plays. */
-    suspend fun build(
-        deviceId: String,
-        includeHistory: Boolean,
-    ): List<SyncChangeEntity> {
+    suspend fun build(deviceId: String): List<SyncChangeEntity> {
         val changes = mutableListOf<SyncChangeEntity>()
 
         fun add(
@@ -43,7 +39,6 @@ internal class SyncSnapshot(
             changes += playlistChanges(playlist, deviceId, playlist.inLibrary.wallToMillis())
         }
 
-        if (!includeHistory) return changes
         val from = now().beforeXDays(HISTORY_WINDOW_DAYS)
         dao.eventsWithoutSyncId(from).forEach { dao.setEventSyncId(it.eventId, newSyncId()) }
         // A play's key never repeats, so its time only orders the round; the stored encoding will do.

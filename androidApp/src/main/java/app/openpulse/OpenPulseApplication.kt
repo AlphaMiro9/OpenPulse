@@ -22,11 +22,11 @@ import coil3.request.crossfade
 import app.openpulse.common.AppIdentity
 import app.openpulse.data.di.loader.loadAllModules
 import app.openpulse.domain.manager.DataStoreManager
-import app.openpulse.domain.repository.LibrarySyncPhoneRepository
+import app.openpulse.domain.repository.DeviceSyncRepository
 import app.openpulse.logger.Logger
 import app.openpulse.di.viewModelModule
 import app.openpulse.service.backup.AutoBackupScheduler
-import app.openpulse.service.sync.LibrarySyncScheduler
+import app.openpulse.service.sync.DeviceSyncScheduler
 import app.openpulse.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -97,9 +97,10 @@ class OpenPulseApplication :
             autoBackupScheduler.observeAndSchedule()
         }
 
-        val librarySyncScheduler = LibrarySyncScheduler(this, get<LibrarySyncPhoneRepository>())
+        val deviceSyncScheduler = DeviceSyncScheduler(this, get<DeviceSyncRepository>())
         applicationScope.launch {
-            librarySyncScheduler.observeAndSchedule()
+            deviceSyncScheduler.watchNetwork()
+            deviceSyncScheduler.observeAndSchedule()
         }
 
         CaocConfig.Builder

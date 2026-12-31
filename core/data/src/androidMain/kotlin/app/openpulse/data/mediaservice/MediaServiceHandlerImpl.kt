@@ -2616,6 +2616,16 @@ internal class MediaServiceHandlerImpl(
         restoreJob = coroutineScope.launch { restoreSavedQueue(playWhenReady = false) }
     }
 
+    override suspend fun replaceQueueAndPlay(write: suspend () -> Boolean): Boolean =
+        withContext(Dispatchers.Main) {
+            player.pause()
+            reset()
+            player.clearMediaItems()
+            // What pausing just saved is on its way to the disk; let it land before the new queue does.
+            delay(300)
+            if (write()) restoreSavedQueue(playWhenReady = true) else false
+        }
+
     override suspend fun restoreQueueAndPlay(): Boolean {
         playRequestedDuringRestore = true
         // A restore that is already past its addMediaItem has the saved track in the player, so

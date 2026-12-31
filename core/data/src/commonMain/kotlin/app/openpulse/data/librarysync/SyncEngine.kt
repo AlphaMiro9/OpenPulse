@@ -5,6 +5,7 @@ import app.openpulse.domain.data.entities.LocalPlaylistEntity
 import app.openpulse.domain.data.model.devicesync.ClocksApartException
 import app.openpulse.domain.data.model.devicesync.LinkedDevice
 import app.openpulse.domain.data.model.devicesync.Pipe
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -46,7 +47,7 @@ internal class SyncEngine(
             if (prefs.current().logId != null) return@withLock
             val deviceId = prefs.deviceId()
             dao.clearChanges()
-            dao.recordLoggedAll(snapshot.build(deviceId, includeHistory = settings.localTracking()))
+            dao.recordLoggedAll(snapshot.build(deviceId))
             prefs.update { it.copy(logId = newSyncId()) }
         }
 
@@ -85,7 +86,7 @@ internal class SyncEngine(
                 now = nowMillis(),
                 logId = prefs.current().logId ?: error("not paired"),
                 library = options.library,
-                history = options.history && settings.localTracking(),
+                history = options.history && settings.localTracking.first(),
                 settings = if (options.settings) settings.snapshot() else null,
                 resume = if (options.resume) resume.snapshot() else null,
             )

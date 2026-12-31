@@ -766,7 +766,7 @@
     <string name="open_miniplayer">Open mini player</string>
     <string name="quit_app">Quit app</string>
     <string name="local_tracking_title">Record listening history locally</string>
-    <string name="local_tracking_description">Saves what you play on this device only. The statistics need it</string>
+    <string name="local_tracking_description">Saves what you play on your own devices only. The statistics need it</string>
     <string name="blog_notification_title">Blog post notifications</string>
     <string name="blog_notification_description">Get notified when a new blog post is published</string>
     <string name="openpulse_charts">OpenPulse Charts</string>

@@ -35,7 +35,7 @@ import app.openpulse.domain.data.model.intent.GenericIntent
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.domain.mediaservice.handler.MediaPlayerHandler
 import app.openpulse.domain.mediaservice.handler.ToastType
-import app.openpulse.domain.repository.LibrarySyncPhoneRepository
+import app.openpulse.domain.repository.DeviceSyncRepository
 import app.openpulse.logger.Logger
 import app.openpulse.media3.di.setServiceActivitySession
 import app.openpulse.di.viewModelModule
@@ -55,14 +55,14 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 // Process-wide, so a recreated activity (rotation, theme change) does not count as opening the app.
-private var lastLibrarySyncAt = 0L
+private var lastDeviceSyncAt = 0L
 
 @Suppress("DEPRECATION")
 class MainActivity : AppCompatActivity() {
     val viewModel: SharedViewModel by inject()
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
-    private val librarySync: LibrarySyncPhoneRepository by inject()
+    private val deviceSync: DeviceSyncRepository by inject()
 
     private var mBound = false
     private var shouldUnbind = false
@@ -89,16 +89,15 @@ class MainActivity : AppCompatActivity() {
         startMusicService()
         // Every return to the screen asks; the pass itself runs at most once a day.
         viewModel.runSmartDownloadsIfDue()
-        syncLibraryIfDue()
+        syncDevicesIfDue()
     }
 
-    // ponytail: a fixed 5-minute gap between app-open rounds, since a computer that is off costs a
-    // LAN sweep each time; WorkManager covers the rest every 15 minutes, and "Sync now" ignores it.
-    private fun syncLibraryIfDue() {
+    // While the process lives, changes go out by themselves; this fetches what others did meanwhile.
+    private fun syncDevicesIfDue() {
         val now = SystemClock.elapsedRealtime()
-        if (lastLibrarySyncAt != 0L && now - lastLibrarySyncAt < 5 * 60_000L) return
-        lastLibrarySyncAt = now
-        lifecycleScope.launch { librarySync.syncNow() }
+        if (lastDeviceSyncAt != 0L && now - lastDeviceSyncAt < 60_000L) return
+        lastDeviceSyncAt = now
+        lifecycleScope.launch { deviceSync.syncNow(asked = false) }
     }
 
     override fun onStop() {

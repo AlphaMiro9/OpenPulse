@@ -29,8 +29,8 @@ import app.openpulse.domain.repository.ArtistRepository
 import app.openpulse.domain.repository.CacheRepository
 import app.openpulse.domain.repository.DiscordAccount
 import app.openpulse.domain.repository.DiscordRepository
-import app.openpulse.domain.repository.LibrarySyncRepository
-import app.openpulse.domain.data.model.librarysync.LibrarySyncState
+import app.openpulse.domain.repository.DeviceSyncRepository
+import app.openpulse.domain.data.model.devicesync.DeviceSyncState
 import app.openpulse.domain.repository.CommonRepository
 import app.openpulse.domain.repository.LyricsRomanizerRepository
 import app.openpulse.domain.repository.PersonalHomeRepository
@@ -120,7 +120,7 @@ class SettingsViewModel(
     private val artistRepository: ArtistRepository,
     private val lyricsRomanizerRepository: LyricsRomanizerRepository,
     private val discordRepository: DiscordRepository,
-    private val librarySyncRepository: LibrarySyncRepository,
+    private val deviceSyncRepository: DeviceSyncRepository,
 ) : BaseViewModel() {
     private val databasePath: String? = commonRepository.getDatabasePath()
     private val downloadUtils: DownloadHandler by inject()
@@ -171,8 +171,8 @@ class SettingsViewModel(
     val eightDAvailable: StateFlow<Boolean> get() = mediaPlayerHandler.player.eightDAvailable
 
     /** Library sync (#2663): clearing history and restoring a backup both leave the pairing. */
-    val librarySyncPaired: Boolean get() = librarySyncRepository.state.value.isPaired
-    val librarySyncState: StateFlow<LibrarySyncState> get() = librarySyncRepository.state
+    val devicesPaired: Boolean get() = deviceSyncRepository.state.value.paired
+    val deviceSyncState: StateFlow<DeviceSyncState> get() = deviceSyncRepository.state
 
     /** READY everywhere the dictionary is bundled (Desktop), so only Android ever leaves it. */
     val japaneseDictionaryState: StateFlow<RomanizationDictionaryState> =
@@ -1525,7 +1525,7 @@ class SettingsViewModel(
                         // Paired: leave the pairing first, so nothing synced lands after the wipe and
                         // the wipe itself never reaches the other device. The wipe goes on regardless.
                         try {
-                            librarySyncRepository.unpairAll()
+                            deviceSyncRepository.partAll()
                         } catch (e: Exception) {
                             Logger.e(tag, "library sync: unpair before clearing history failed", e)
                         }
@@ -1582,7 +1582,7 @@ class SettingsViewModel(
                 runCatching {
                     // The restored database replaces everything the sync log and the other device
                     // know about; pairing again starts both from it. A failure here must not stop the restore.
-                    runCatching { librarySyncRepository.unpairAll() }
+                    runCatching { deviceSyncRepository.partAll() }
                         .onFailure { Logger.e(tag, "library sync: unpair before restore failed", it) }
                     restoreNative(commonRepository, uri) {
                         getData()

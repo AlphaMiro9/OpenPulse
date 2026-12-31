@@ -13,14 +13,13 @@ import app.openpulse.viewModel.RadioBuilderViewModel
 import app.openpulse.viewModel.SoundCloudPlayerViewModel
 import app.openpulse.viewModel.FavoriteArtistsViewModel
 import app.openpulse.viewModel.HomeViewModel
+import app.openpulse.viewModel.DeviceSyncViewModel
 import app.openpulse.viewModel.LearnedTasteViewModel
 import app.openpulse.viewModel.ImportViewModel
 import app.openpulse.viewModel.LibraryDynamicPlaylistViewModel
 import app.openpulse.viewModel.LibrarySidebarViewModel
 import app.openpulse.viewModel.LibraryViewModel
 import app.openpulse.viewModel.LocalPlaylistViewModel
-import app.openpulse.viewModel.LibrarySyncHostViewModel
-import app.openpulse.viewModel.LibrarySyncPhoneViewModel
 import app.openpulse.viewModel.LogInViewModel
 import app.openpulse.viewModel.LoginSyncHostViewModel
 import app.openpulse.viewModel.LoginSyncSenderViewModel
@@ -74,12 +73,11 @@ val viewModelModule =
         // sender. Koin resolves dependencies when a ViewModel is created, not when it is declared.
         viewModel { VideosViewModel(get(), get(), get()) }
         viewModel { LoginSyncHostViewModel(get()) }
-        viewModel { LoginSyncSenderViewModel(get(), get()) }
-        viewModel { LibrarySyncHostViewModel(get()) }
-        viewModel { LibrarySyncPhoneViewModel(get()) }
+        viewModel { LoginSyncSenderViewModel(get()) }
         viewModel { BrowserLoginViewModel(get()) }
         viewModel { CommentsViewModel(get(), get()) }
         viewModel { FavoriteArtistsViewModel(get(), get(), get(), get(), get()) }
+        viewModel { DeviceSyncViewModel(get(), get()) }
         viewModel { LearnedTasteViewModel(get()) }
         viewModel { SoundCloudPlayerViewModel(get()) }
         viewModel {

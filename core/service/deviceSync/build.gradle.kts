@@ -39,6 +39,8 @@ kotlin {
         }
 
         jvmMain {
+            // Built by scripts/iroh/build.sh for the systems iroh publishes nothing for; elsewhere empty.
+            resources.srcDir(rootProject.file("iroh-natives"))
             dependencies {
                 implementation(libs.iroh)
             }

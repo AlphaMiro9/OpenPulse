@@ -47,8 +47,8 @@ internal class SyncSnapshot(
         val from = now().beforeXDays(HISTORY_WINDOW_DAYS)
         dao.eventsWithoutSyncId(from).forEach { dao.setEventSyncId(it.eventId, newSyncId()) }
         // A play's key never repeats, so its time only orders the round; the stored encoding will do.
-        dao.ownEventSyncIdsSince(from).forEach { syncId ->
-            changes += SyncChangeEntity(newSyncId(), SyncKind.HISTORY, syncId, SyncOp.ADD, null, 0L, deviceId)
+        dao.eventsWithSyncIdSince(from).forEach { play ->
+            changes += SyncChangeEntity(newSyncId(), SyncKind.HISTORY, play.syncId!!, SyncOp.ADD, null, 0L, play.deviceId ?: deviceId)
         }
         return changes
     }

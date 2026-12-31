@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.openpulse.common.SELECTED_LANGUAGE
 import app.openpulse.common.SUPPORTED_LOCATION
@@ -357,15 +359,23 @@ internal class DataStoreManagerImpl(
             preferences[RECENT_SONG_POSITION_KEY] ?: "0"
         }
 
+    override val recentHeardAt =
+        settingsDataStore.data.map { preferences ->
+            preferences[RECENT_SONG_HEARD_AT_KEY] ?: 0L
+        }
+
+    @OptIn(ExperimentalTime::class)
     override suspend fun saveRecentSong(
         mediaId: String,
         position: Long,
+        heard: Boolean,
     ) {
         Logger.d("saveRecentSong", "$mediaId $position")
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[RECENT_SONG_MEDIA_ID_KEY] = mediaId
                 settings[RECENT_SONG_POSITION_KEY] = position.toString()
+                if (heard) settings[RECENT_SONG_HEARD_AT_KEY] = Clock.System.now().toEpochMilliseconds()
             }
         }
     }
@@ -1894,6 +1904,7 @@ internal class DataStoreManagerImpl(
         val SAVE_RECENT_SONG = stringPreferencesKey("save_recent_song")
         val RECENT_SONG_MEDIA_ID_KEY = stringPreferencesKey("recent_song_media_id")
         val RECENT_SONG_POSITION_KEY = stringPreferencesKey("recent_song_position")
+        val RECENT_SONG_HEARD_AT_KEY = longPreferencesKey("recent_song_heard_at")
         val SHUFFLE_KEY = stringPreferencesKey("shuffle_key")
         val REPEAT_KEY = stringPreferencesKey("repeat_key")
         val SEND_BACK_TO_GOOGLE = stringPreferencesKey("send_back_to_google")

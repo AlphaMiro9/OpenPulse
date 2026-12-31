@@ -1,5 +1,9 @@
 package app.openpulse.devicesync
 
+import app.openpulse.domain.data.model.devicesync.LinkHost
+import app.openpulse.domain.data.model.devicesync.LinkTrouble
+import app.openpulse.domain.data.model.devicesync.LinkedDevice
+import app.openpulse.domain.data.model.devicesync.Pipe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout

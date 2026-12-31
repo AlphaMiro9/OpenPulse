@@ -39,6 +39,12 @@ internal object SyncKind {
     /** key: local playlist syncId; value the videoIds in order (filled in when sent). */
     const val LOCAL_PLAYLIST_ORDER = "lp_order"
 
+    /**
+     * key: a local playlist's former syncId, value the one it has now: two devices had the same
+     * playlist before they were paired, and the smaller of their two ids stands for both.
+     */
+    const val LOCAL_PLAYLIST_ALIAS = "lp_alias"
+
     /** key: the play's syncId; the play itself travels as an EventWire. */
     const val HISTORY = "history"
 }

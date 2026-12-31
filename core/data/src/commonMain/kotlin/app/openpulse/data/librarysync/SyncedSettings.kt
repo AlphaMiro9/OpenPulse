@@ -21,8 +21,8 @@ import kotlinx.serialization.builtins.serializer
  * tokens, AI keys, proxy, audio quality, the equalizer and every effect, playback speed, the lyrics
  * offset (it follows the listener's Bluetooth path), backups, caches and playback state.
  *
- * Settings are sent every round but never applied by themselves: a difference becomes
- * [SyncPrefsState.pendingSettings] and the user decides, then the app restarts.
+ * Settings are sent every round but not applied by themselves unless the user chose so: a difference
+ * becomes [SyncPrefsState.pendingSettings] and the user decides, then the app restarts.
  */
 internal class SyncedSettings(
     private val settings: DataStore<Preferences>,
@@ -66,6 +66,7 @@ internal class SyncedSettings(
             else -> {
                 val differing = remote.copy(values = remote.values.filter { (name, value) -> local.values[name] != value })
                 prefs.update { it.copy(pendingSettings = differing, pendingSettingsFrom = fromName) }
+                if (state.options.settingsUnasked) applyPending()
             }
         }
     }

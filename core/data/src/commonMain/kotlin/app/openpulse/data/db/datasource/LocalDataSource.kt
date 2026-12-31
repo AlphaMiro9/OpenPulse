@@ -571,7 +571,10 @@ internal class LocalDataSource(
 
     suspend fun getSongInfo(videoId: String) = databaseDao.getSongInfo(videoId)
 
-    suspend fun recoverQueue(queueEntity: QueueEntity) = databaseDao.recoverQueue(queueEntity)
+    suspend fun recoverQueue(queueEntity: QueueEntity) {
+        databaseDao.recoverQueue(queueEntity)
+        syncRecorder.playbackMoved()
+    }
 
     suspend fun getQueue() = databaseDao.getQueue()
 

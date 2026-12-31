@@ -2,219 +2,253 @@ package app.openpulse.data.librarysync
 
 import app.openpulse.data.db.SyncDao
 import app.openpulse.domain.data.entities.LocalPlaylistEntity
-import app.openpulse.domain.data.entities.sync.SyncChangeEntity
+import app.openpulse.domain.data.model.devicesync.ClocksApartException
+import app.openpulse.domain.data.model.devicesync.LinkedDevice
+import app.openpulse.domain.data.model.devicesync.Pipe
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlin.math.abs
 
-/** Changes per request and per reply; a round loops until both sides are drained. */
+/** Changes per page; the reader asks for the next one once it has written this one down. */
 internal const val SYNC_BATCH = 500
 
-/** How long a phone keeps changes the computer already took, as the record of what it did. */
-private const val SENT_KEPT_MS = 30L * 24 * 60 * 60 * 1000
+/** Further apart than this, "the newer change wins" would pick the wrong one. */
+private const val CLOCKS_APART_MS = 10L * 60 * 1000
 
 /**
- * One round of library sync, both ends, transport aside. The phone sends what it changed and applies
- * what the computer sends back; the computer merges, logs and answers. Everything about the wire is
- * the platform repository's business; everything about the data is here.
+ * What two devices tell each other once connected. Every device is equal and keeps a log of the
+ * newest change to each item, its own and those it took from others, numbered as they came in. Each
+ * reads the other's log from where it left off, writes down what is newer than its own and logs that
+ * too, so changes travel on to devices the first one never meets. Reading the same row twice does
+ * nothing, so the order and number of rounds never matter.
  */
 internal class SyncEngine(
     private val dao: SyncDao,
     private val prefs: SyncPrefs,
     private val applier: SyncApplier,
     private val settings: SyncedSettings,
+    private val resume: SyncedResume,
+    /** A copy of the database, made before the first merge and before one that removes something. */
+    private val backup: suspend () -> Unit,
 ) {
     private val snapshot = SyncSnapshot(dao)
 
-    // ===== Phone =====
+    /** Two devices may talk to this one at a time; pages are written one after the other. */
+    private val writing = Mutex()
 
-    /** A new pairing: whatever an earlier pairing left unsent is dropped, and this library goes out whole. */
-    suspend fun startPhoneOutbox() {
-        val deviceId = prefs.deviceId()
-        dao.clearChanges()
-        dao.insertChanges(snapshot.build(deviceId, includeHistory = settings.localTracking()))
+    /** Begins the log with this library as it stands, unless it is running already. */
+    private suspend fun start() =
+        writing.withLock {
+            if (prefs.current().logId != null) return@withLock
+            val deviceId = prefs.deviceId()
+            dao.clearChanges()
+            dao.recordLoggedAll(snapshot.build(deviceId, includeHistory = settings.localTracking()))
+            prefs.update { it.copy(logId = newSyncId()) }
+        }
+
+    /** The last pairing ended: nothing is noted any more, and the next one starts afresh. */
+    suspend fun stop() =
+        writing.withLock {
+            prefs.update {
+                it.copy(
+                    logId = null,
+                    cursors = emptyMap(),
+                    pendingSettings = null,
+                    pendingSettingsFrom = null,
+                    resume = null,
+                    resumeFrom = null,
+                )
+            }
+            dao.clearChanges()
+        }
+
+    /** What this device exchanges changed: every log is read again from its start, on both sides. */
+    suspend fun restart() {
+        prefs.update { if (it.logId == null) it else it.copy(logId = newSyncId(), cursors = emptyMap()) }
     }
 
-    suspend fun nextRequest(): SyncRequest {
-        val deviceId = prefs.deviceId()
-        val pending = dao.pending(SYNC_BATCH)
-        val (wires, gone) = resolve(pending.map { it.toWire() })
-        // Local tracking off here: plays are not sent, even ones noted before it was turned off.
-        val events = if (settings.localTracking()) events(wires, deviceId) else emptyMap()
-        val sendable = wires.filter { it.entity != SyncKind.HISTORY || it.key in events.keys }
-        // A playlist deleted, or a play wiped, since the change was noted: nothing is left to send, and
-        // left pending it would hold every later round open.
-        val nothingLeft = gone + wires.filter { it.entity == SyncKind.HISTORY && it.key !in events.keys }.map { it.id }
-        if (nothingLeft.isNotEmpty()) nothingLeft.chunked(CHUNK).forEach { dao.markSent(it, 0) }
-        return SyncRequest(
-            deviceId = deviceId,
-            nonce = newSyncId(),
-            since = prefs.current().lastServerSeq,
-            changes = sendable,
-            events = events.values.toList(),
-            refs = refs(sendable, events.values),
-            settings = settings.snapshot(),
-        )
-    }
-
-    /**
-     * Applies the computer's reply to [request]. Returns whether another round should follow.
-     * [backup] runs first on the first round after pairing and when the reply removes something.
-     */
-    suspend fun applyReply(
-        request: SyncRequest,
-        reply: SyncResponse,
-        desktopName: String,
-        backup: suspend () -> Unit,
+    /** Returns whether anything new came in, for devices the other one may never meet. */
+    suspend fun talk(
+        device: LinkedDevice,
+        pipe: Pipe,
+        calling: Boolean,
     ): Boolean {
-        check(reply.nonce == request.nonce) { "the reply does not answer this request" }
-        val deviceId = prefs.deviceId()
-        if (reply.acked.isNotEmpty()) reply.acked.chunked(CHUNK).forEach { dao.markSent(it, 1) }
-        if (request.since == 0L || reply.changes.any { it.toEntity().removesSomething }) backup()
-        removeDuplicatePlaylists(backup)
-        val events = reply.events.associateBy { it.syncId }
-        val tracking = settings.localTracking()
-        val sendWhole = mutableSetOf<Long>()
-        // A playlist here takes the computer's syncId only while none of it has gone out: the computer
-        // then knows it under no other id. Sent rows are pruned after 30 days, so one with nothing
-        // pending either is treated as sent.
-        val unsent: suspend (LocalPlaylistEntity) -> Boolean = { playlist ->
-            val syncId = playlist.syncId
-            syncId == null || (dao.sentPlaylistRows(syncId, "$syncId|") == 0 && dao.pendingPlaylistRows(syncId, "$syncId|") > 0)
-        }
-        withContext(SyncApplying) {
-            applier.applyRefs(reply.refs)
-            applier.ordered(reply.changes).forEach { change ->
-                // Local tracking off here: the other device's plays are not taken.
-                if (change.entity == SyncKind.HISTORY && !tracking) return@forEach
-                // Something changed here while the request was out: that change is newer than this one
-                // and goes in the next request instead. Checked right before applying, not up front.
-                val mine = dao.pendingFor(change.entity, change.key)
-                if (mine != null && mine.supersedes(change.toEntity())) return@forEach
-                val applied = applier.applyOne(change, events, deviceId, sendWhole, unsent)
-                if (!applied && change.isPlaylistDelete()) dao.localPlaylistBySyncId(change.key)?.let { sendWhole += it.id }
+        start()
+        val options = prefs.current().options
+        val mine =
+            Opening(
+                deviceId = prefs.deviceId(),
+                now = nowMillis(),
+                logId = prefs.current().logId ?: error("not paired"),
+                library = options.library,
+                history = options.history && settings.localTracking(),
+                settings = if (options.settings) settings.snapshot() else null,
+                resume = if (options.resume) resume.snapshot() else null,
+            )
+        pipe.say(Opening.serializer(), mine)
+        val theirs = pipe.hear(Opening.serializer())
+        if (abs(theirs.now - nowMillis()) > CLOCKS_APART_MS) throw ClocksApartException()
+
+        val both = Kinds(library = mine.library && theirs.library, history = mine.history && theirs.history)
+        val news =
+            if (calling) {
+                read(device, pipe, mine, theirs, both).also { answer(pipe, theirs, both) }
+            } else {
+                answer(pipe, theirs, both)
+                read(device, pipe, mine, theirs, both)
             }
-        }
-        // A deletion lost to an edit made here, the computer brought back a playlist it had deleted, or
-        // a playlist here took the computer's syncId: send it again whole, so the computer gets every
-        // song and not just the edit.
-        reply.resend.forEach { syncId -> dao.localPlaylistBySyncId(syncId)?.let { sendWhole += it.id } }
-        sendWhole.forEach { id ->
-            dao.localPlaylist(id)?.let { playlist ->
-                snapshot.playlistChanges(playlist, deviceId, nowMillis()).forEach { dao.recordPending(it) }
-            }
-        }
-        prefs.update { it.copy(lastServerSeq = reply.newSeq, lastSyncAt = nowMillis()) }
-        reply.settings?.let { settings.receive(it, desktopName) }
-        dao.pruneSent(nowMillis() - SENT_KEPT_MS)
-        return reply.hasMore || dao.pending(1).isNotEmpty()
+        if (options.settings) theirs.settings?.let { settings.receive(it, device.name) }
+        if (options.resume) theirs.resume?.let { resume.receive(it, device.name) }
+        return news
     }
 
-    // ===== Computer =====
-
-    /** The first phone ever paired: the log starts from this computer's library as it stands. */
-    suspend fun startHostLog() {
-        val deviceId = prefs.deviceId()
-        dao.clearChanges()
-        dao.recordLoggedAll(snapshot.build(deviceId, includeHistory = settings.localTracking()))
+    private class Kinds(
+        val library: Boolean,
+        val history: Boolean,
+    ) {
+        operator fun contains(change: ChangeWire) = if (change.entity == SyncKind.HISTORY) history else library
     }
 
-    /**
-     * @param historyFrom plays older than this (in the database's own timestamp encoding) are never
-     *   sent to this phone: it gets the year before it was paired and everything after.
-     */
-    suspend fun handle(
-        request: SyncRequest,
-        phoneName: String,
-        historyFrom: Long,
-        backup: suspend () -> Unit,
-    ): SyncResponse {
-        val ownId = prefs.deviceId()
-        if (request.since == 0L || request.changes.any { it.toEntity().removesSomething }) backup()
-        removeDuplicatePlaylists(backup)
+    // ===== Reading the other device's log =====
 
-        val acked = request.changes.map { it.id }
-        val events = request.events.associateBy { it.syncId }
+    private suspend fun read(
+        device: LinkedDevice,
+        pipe: Pipe,
+        mine: Opening,
+        theirs: Opening,
+        kinds: Kinds,
+    ): Boolean {
+        removeDuplicatePlaylists()
+        var since =
+            prefs
+                .current()
+                .cursors[device.id]
+                ?.takeIf { it.logId == theirs.logId }
+                ?.seq ?: 0L
+        var resend = emptyList<String>()
+        var news = false
+        while (true) {
+            pipe.say(PageRequest.serializer(), PageRequest(since, resend))
+            val page = pipe.hear(Page.serializer())
+            val written = writing.withLock { write(page, first = since == 0L, mine.deviceId, kinds) }
+            news = news || written.any
+            resend = written.resend
+            since = page.newSeq
+            // Unless what is exchanged changed meanwhile: then the next round starts over.
+            prefs.update { if (it.logId == mine.logId) it.copy(cursors = it.cursors + (device.id to LogCursor(theirs.logId, since))) else it }
+            if (!page.hasMore && resend.isEmpty()) break
+        }
+        pipe.say(PageRequest.serializer(), PageRequest(since, done = true))
+        return news
+    }
+
+    private class Written(
+        val any: Boolean,
+        val resend: List<String>,
+    )
+
+    private suspend fun write(
+        page: Page,
+        first: Boolean,
+        ownId: String,
+        kinds: Kinds,
+    ): Written {
+        val changes = page.changes.filter { it in kinds && dao.getChange(it.id) == null }
+        if (changes.isEmpty()) return Written(false, emptyList())
+        if (first || changes.any { it.toEntity().removesSomething }) backup()
+        val events = page.events.associateBy { it.syncId }
         val resend = mutableSetOf<String>()
-        val lost = mutableListOf<SyncChangeEntity>()
         val sendWhole = mutableSetOf<Long>()
-        // Local tracking off here: plays are neither taken from phones nor handed to them.
-        val tracking = settings.localTracking()
-        // A playlist here takes the phone's syncId only when nothing of it has reached that phone yet,
-        // and only while it is the only phone: another may already hold it under this side's syncId.
-        val phones = prefs.current().phones.size
-        val unseen: suspend (LocalPlaylistEntity) -> Boolean = { playlist ->
-            val syncId = playlist.syncId
-            phones <= 1 && (syncId == null || (dao.firstPlaylistSeq(syncId, "$syncId|") ?: Long.MAX_VALUE) > request.since)
-        }
-        withContext(SyncApplying) { applier.applyRefs(request.refs) }
-        applier.ordered(request.changes).forEach { change ->
-            if (change.entity == SyncKind.HISTORY && !tracking) return@forEach
-            if (dao.getChange(change.id) != null) return@forEach
-            // Checked right before applying, so a change the user made here meanwhile is not overwritten.
-            val latest = dao.latest(change.entity, change.key)
-            if (!change.toEntity().supersedes(latest)) {
-                // The phone may already be past that row (its clock ran behind); send it again so the
-                // phone ends up where the log is.
-                latest?.let { lost += it }
-                return@forEach
-            }
+        var any = false
+        withContext(SyncApplying) { applier.applyRefs(page.refs) }
+        applier.ordered(changes).forEach { change ->
+            // Looked up right before applying, so a change the user made here meanwhile is not overwritten.
+            if (!change.toEntity().supersedes(dao.latest(change.entity, change.key))) return@forEach
             val playlistId = change.playlistSyncId()
             val deletedHere = playlistId != null && dao.latest(SyncKind.LOCAL_PLAYLIST, playlistId)?.op == SyncOp.DELETE
-            val applied = withContext(SyncApplying) { applier.applyOne(change, events, ownId, sendWhole, unseen) }
+            val applied = withContext(SyncApplying) { applier.applyOne(change, events, ownId, sendWhole) }
             if (applied && deletedHere && dao.localPlaylistBySyncId(playlistId!!) != null) resend += playlistId
             when {
-                // Logged only once it holds here, so no phone is sent a state this computer does not have.
-                applied -> dao.recordLogged(change.toEntity())
-                // The deletion lost to a later edit: it is not logged (other phones would delete the
-                // playlist), and the playlist is logged again whole, for the phone that deleted it.
+                applied -> {
+                    dao.recordLogged(change.toEntity())
+                    any = true
+                }
+
+                // The deletion lost to a later edit: it is not logged, and the playlist is logged again
+                // whole, for the device that deleted it.
                 change.isPlaylistDelete() -> dao.localPlaylistBySyncId(change.key)?.let { sendWhole += it.id }
             }
         }
-        // Playlists logged again whole: one whose deletion lost here, and one that took a phone's syncId.
-        sendWhole.forEach { id ->
-            dao.localPlaylist(id)?.let { playlist ->
-                snapshot.playlistChanges(playlist, ownId, nowMillis()).forEach { dao.recordLogged(it) }
-            }
-        }
-        request.settings?.let { settings.receive(it, phoneName) }
+        sendWhole.forEach { id -> dao.localPlaylist(id)?.let { logWhole(it, ownId) } }
+        return Written(any || sendWhole.isNotEmpty(), resend.toList())
+    }
 
-        val rows = dao.since(request.since, SYNC_BATCH)
-        val newSeq = rows.lastOrNull()?.serverSeq ?: request.since
-        val ackedIds = acked.toSet()
-        // What this request just brought is not sent back. Everything else is, the phone's own older
-        // changes included, so a phone pairing again converges on the log. Its own plays never come
-        // back: a phone that cleared its history must not get it back from here.
-        val pulled =
-            rows.filter { it.changeId !in ackedIds && !(it.entity == SyncKind.HISTORY && it.deviceId == request.deviceId) }
-        val pulledIds = pulled.map { it.changeId }.toSet()
-        val theirs = (pulled + lost.filter { it.changeId !in pulledIds }.distinctBy { it.changeId }).map { it.toWire() }
-        val (wires, _) = resolve(theirs)
-        val sentEvents = if (tracking) events(wires, ownId).filterValues { it.timestamp >= historyFrom } else emptyMap()
-        val sendable = wires.filter { it.entity != SyncKind.HISTORY || it.key in sentEvents.keys }
-        return SyncResponse(
-            nonce = request.nonce,
-            acked = acked,
-            changes = sendable,
-            events = sentEvents.values.toList(),
-            refs = refs(sendable, sentEvents.values),
-            newSeq = newSeq,
+    private suspend fun logWhole(
+        playlist: LocalPlaylistEntity,
+        ownId: String,
+    ) = snapshot.playlistChanges(playlist, ownId, nowMillis()).forEach { dao.recordLogged(it) }
+
+    // ===== Handing out this device's log =====
+
+    private suspend fun answer(
+        pipe: Pipe,
+        theirs: Opening,
+        kinds: Kinds,
+    ) {
+        val ownId = prefs.deviceId()
+        while (true) {
+            val request = pipe.hear(PageRequest.serializer())
+            if (request.done) return
+            writing.withLock { request.resend.forEach { id -> dao.localPlaylistBySyncId(id)?.let { logWhole(it, ownId) } } }
+            pipe.say(Page.serializer(), page(request.since, theirs.deviceId, ownId, kinds))
+        }
+    }
+
+    private suspend fun page(
+        since: Long,
+        theirId: String,
+        ownId: String,
+        kinds: Kinds,
+    ): Page {
+        val rows = dao.since(since, SYNC_BATCH)
+        val wanted =
+            rows
+                .map { it.toWire() }
+                // A device that cleared its history must not get its own plays back from here.
+                .filter { it in kinds && !(it.entity == SyncKind.HISTORY && it.device == theirId) }
+        val wires = resolve(wanted)
+        val events = events(wires, ownId)
+        val changes = wires.filter { it.entity != SyncKind.HISTORY || it.key in events.keys }
+        return Page(
+            changes = changes,
+            events = events.values.toList(),
+            refs = refs(changes, events.values),
+            newSeq = rows.lastOrNull()?.serverSeq ?: since,
             hasMore = rows.size == SYNC_BATCH,
-            settings = settings.snapshot(),
-            resend = resend.toList(),
         )
     }
 
-    // ===== Both =====
+    private suspend fun <T> Pipe.say(
+        shape: KSerializer<T>,
+        message: T,
+    ) = send(syncJson.encodeToString(shape, message).encodeToByteArray())
+
+    private suspend fun <T> Pipe.hear(shape: KSerializer<T>): T = syncJson.decodeFromString(shape, receive().decodeToString())
+
+    // ===== Helpers =====
 
     private fun ChangeWire.isPlaylistDelete() = entity == SyncKind.LOCAL_PLAYLIST && op == SyncOp.DELETE
 
     /**
      * Once per device, the copies earlier pairings made of playlists both devices had are deleted (see
      * [SyncApplier.duplicateCopies]), after a backup. They go through the normal delete, so the other
-     * device hears of it, and it keeps the same copy by the same rule.
+     * devices hear of it, and each keeps the same copy by the same rule.
      */
-    private suspend fun removeDuplicatePlaylists(backup: suspend () -> Unit) {
+    private suspend fun removeDuplicatePlaylists() {
         if (prefs.current().playlistsDeduped) return
         val copies = applier.duplicateCopies()
         if (copies.isNotEmpty()) {
@@ -235,11 +269,10 @@ internal class SyncEngine(
 
     /**
      * Fills in what a change only points at: a playlist's name and cover, and its order, are read as
-     * they are now. Returns the changes to send, and the ids of those whose playlist is gone.
+     * they are now. A change to a playlist that is gone is left out.
      */
-    private suspend fun resolve(changes: List<ChangeWire>): Pair<List<ChangeWire>, List<String>> {
+    private suspend fun resolve(changes: List<ChangeWire>): List<ChangeWire> {
         val kept = mutableListOf<ChangeWire>()
-        val gone = mutableListOf<String>()
         val playlists = mutableMapOf<String, LocalPlaylistEntity?>()
         val metas = mutableMapOf<Long, PlaylistMeta>()
 
@@ -272,7 +305,6 @@ internal class SyncEngine(
                     }
                     val found = playlist(change.key)
                     if (found == null) {
-                        gone += change.id
                         return@forEach
                     }
                     val meta = meta(found)
@@ -289,7 +321,7 @@ internal class SyncEngine(
                 }
             }
         }
-        return kept to gone
+        return kept
     }
 
     /** The plays [changes] refer to, by syncId. A play this device made carries [ownId] as its device. */

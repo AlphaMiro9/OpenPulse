@@ -6,13 +6,14 @@ import app.openpulse.domain.data.entities.PlaylistEntity
 import app.openpulse.domain.data.entities.PodcastsEntity
 import app.openpulse.domain.data.entities.SongEntity
 import app.openpulse.domain.data.entities.sync.SyncChangeEntity
+import app.openpulse.domain.data.model.browse.album.Track
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /*
- * What one round carries, phone to computer and back. The transport seals and compresses these bytes
- * and knows nothing of their shape.
+ * What two devices tell each other. The transport encrypts and compresses these bytes and knows
+ * nothing of their shape.
  */
 
 internal val syncJson = Json { ignoreUnknownKeys = true }
@@ -157,33 +158,50 @@ internal data class SettingsWire(
     val values: Map<String, SettingWire>,
 )
 
+/** What was playing and where it stopped, with the queue around it. */
 @Serializable
-internal data class SyncRequest(
+internal data class ResumeWire(
+    /** When it was last heard, on the device that played it. */
+    val at: Long,
+    val videoId: String,
+    val positionMs: Long,
+    val queue: List<Track>,
+    val queueName: String = "",
+)
+
+/** The first message each side sends, both at the same time. */
+@Serializable
+internal data class Opening(
     val deviceId: String,
-    /** Echoed in the reply, so an old sealed reply replayed by someone on the network is refused. */
-    val nonce: String,
-    val since: Long,
-    val changes: List<ChangeWire> = emptyList(),
-    val events: List<EventWire> = emptyList(),
-    val refs: SyncRefs = SyncRefs(),
+    val now: Long,
+    val logId: String,
+    /** What this device takes and gives; the other leaves the rest out. */
+    val library: Boolean,
+    val history: Boolean,
     val settings: SettingsWire? = null,
+    val resume: ResumeWire? = null,
+)
+
+/** Asks for the next page of the other device's log. */
+@Serializable
+internal data class PageRequest(
+    val since: Long,
+    /**
+     * Local playlists this side had deleted and has just brought back from an edit in the last page:
+     * it holds only what the edit carried, so the other side sends each one again whole.
+     */
+    val resend: List<String> = emptyList(),
+    /** Everything has arrived; no page is expected. */
+    val done: Boolean = false,
 )
 
 @Serializable
-internal data class SyncResponse(
-    val nonce: String,
-    val acked: List<String> = emptyList(),
+internal data class Page(
     val changes: List<ChangeWire> = emptyList(),
     val events: List<EventWire> = emptyList(),
     val refs: SyncRefs = SyncRefs(),
     val newSeq: Long,
     val hasMore: Boolean,
-    val settings: SettingsWire? = null,
-    /**
-     * Local playlists the computer had deleted and has just brought back from an edit in this
-     * request: it holds only what the edit carried, so the phone sends each one again whole.
-     */
-    val resend: List<String> = emptyList(),
 )
 
 internal fun SyncChangeEntity.toWire(): ChangeWire = ChangeWire(changeId, entity, entityKey, op, value, changedAt, deviceId)

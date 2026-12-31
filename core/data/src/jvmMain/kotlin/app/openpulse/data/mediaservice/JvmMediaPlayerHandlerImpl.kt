@@ -2635,7 +2635,7 @@ class JvmMediaPlayerHandlerImpl(
     private fun mayBeSaveRecentPosition() {
         coroutineScope.launch {
             val videoId = nowPlayingState.value.songEntity?.videoId ?: return@launch
-            dataStoreManager.saveRecentSong(videoId, player.contentPosition)
+            dataStoreManager.saveRecentSong(videoId, player.contentPosition, heard = true)
         }
     }
 

@@ -102,9 +102,14 @@ interface DataStoreManager {
     val recentMediaId: Flow<String>
     val recentPosition: Flow<String>
 
+    /** Epoch milliseconds of when [recentMediaId] was last actually playing; 0 before the first time. */
+    val recentHeardAt: Flow<Long>
+
+    /** @param heard it was playing just now, as opposed to being loaded or restored. */
     suspend fun saveRecentSong(
         mediaId: String,
         position: Long,
+        heard: Boolean = false,
     )
 
     val playlistFromSaved: Flow<String>

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.openpulse.domain.data.model.devicesync.SyncOptions
 import app.openpulse.logger.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -22,62 +23,44 @@ private const val TAG = "LibrarySync"
 
 /**
  * Library sync's own small file, `library_sync.preferences_pb`, beside the settings file but NOT in
- * it: the app's backup copies the settings file whole, and a pairing key restored onto another
- * device would let that device pose as this one. Deleting this file is the same as unpairing.
+ * it: the app's backup copies the settings file whole, and a device id or log position restored onto
+ * another device would confuse the two.
  */
 expect fun createLibrarySyncDataStore(): DataStore<Preferences>
 
 /** Where the database copies taken before a merge that deletes something are kept. */
 expect fun syncBackupDirectory(): String
 
-/** The computer, as the phone remembers it after pairing. */
+/** How far into another device's log this one has read. */
 @Serializable
-internal data class PairedDesktop(
-    val desktopId: String,
-    val name: String,
-    val os: String,
-    val keyHex: String,
-    val port: Int,
-    /** The address the user picked when pairing: LAN, Tailscale, anything else the computer listed. */
-    val preferredHost: String,
-    /** Every address the computer last reported; IPs are not static, so this is refreshed each round. */
-    val hosts: List<String>,
-)
-
-/** A phone, as the computer remembers it. */
-@Serializable
-internal data class PairedPhone(
-    val phoneId: String,
-    val name: String,
-    val os: String,
-    val keyHex: String,
-    val since: Long,
-    val lastSyncAt: Long? = null,
+internal data class LogCursor(
+    val logId: String,
+    val seq: Long,
 )
 
 @Serializable
 internal data class SyncPrefsState(
     val deviceId: String? = null,
-    // Phone.
-    val desktop: PairedDesktop? = null,
-    val lastServerSeq: Long = 0,
-    // Computer.
-    val phones: List<PairedPhone> = emptyList(),
-    /** Phones removed while away: kept a while so they can be told, under their own key, that they are out. */
-    val revoked: List<PairedPhone> = emptyList(),
-    // Both.
-    val lastSyncAt: Long? = null,
+    /**
+     * Names this device's log; null while nothing is paired and nothing is recorded. A new one makes
+     * the others read the log from its start.
+     */
+    val logId: String? = null,
+    /** Per paired device. */
+    val cursors: Map<String, LogCursor> = emptyMap(),
+    val options: SyncOptions = SyncOptions(),
     val lastBackupAt: Long = 0,
     val settingsHash: Int? = null,
     val settingsChangedAt: Long = 0,
     val pendingSettings: SettingsWire? = null,
     val pendingSettingsFrom: String? = null,
     val dismissedSettingsAt: Long = 0,
+    val resume: ResumeWire? = null,
+    val resumeFrom: String? = null,
+    val dismissedResumeAt: Long = 0,
     /** The copies earlier pairings made of playlists both devices had were cleaned up (once per device). */
     val playlistsDeduped: Boolean = false,
-) {
-    val paired: Boolean get() = desktop != null || phones.isNotEmpty()
-}
+)
 
 internal class SyncPrefs(
     private val store: DataStore<Preferences>,

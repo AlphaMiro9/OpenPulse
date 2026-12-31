@@ -4,15 +4,19 @@ import app.openpulse.data.db.SyncDao
 import app.openpulse.domain.data.entities.sync.SyncChangeEntity
 import app.openpulse.logger.Logger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 private const val TAG = "LibrarySync"
 
 /**
  * Called by every write to a synced item (LocalDataSource, AnalyticsDatasource) to note the change
- * for the paired device. Records nothing while unpaired, and nothing while another device's changes
- * are being applied ([SyncApplying]). A phone keeps the change until the computer takes it; the
- * computer logs it at once with the next sequence number.
+ * for the paired devices. Records nothing while unpaired, and nothing while another device's changes
+ * are being applied ([SyncApplying]). Each change goes into this device's log with the next number;
+ * the other devices read it from there.
  *
  * A failure here is logged and swallowed: the user's own write has already happened and must not be
  * reported as failed because sync could not take note of it.
@@ -21,8 +25,18 @@ internal class SyncChangeRecorder(
     private val dao: SyncDao,
     private val prefs: SyncPrefs,
 ) {
+    private val _recorded = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Emits after something was noted, so it can reach the other devices within seconds. */
+    val recorded: SharedFlow<Unit> = _recorded.asSharedFlow()
+
+    /** Playback stopped or moved on: nothing to log, but where it stands is worth telling. */
+    fun playbackMoved() {
+        _recorded.tryEmit(Unit)
+    }
+
     /** Whether a change made now would be recorded. Cheap; lets callers skip reads they only need for sync. */
-    suspend fun active(): Boolean = currentCoroutineContext()[SyncApplyingKey] == null && prefs.current().paired
+    suspend fun active(): Boolean = currentCoroutineContext()[SyncApplyingKey] == null && prefs.current().logId != null
 
     suspend fun flag(
         kind: String,
@@ -108,7 +122,10 @@ internal class SyncChangeRecorder(
 
     private suspend fun store(change: SyncChangeEntity) {
         try {
-            if (prefs.current().phones.isNotEmpty()) dao.recordLogged(change) else dao.recordPending(change)
+            // Never older than what it replaces, even when this device's clock runs behind.
+            val before = dao.latest(change.entity, change.entityKey)?.changedAt ?: 0L
+            dao.recordLogged(if (change.changedAt > before) change else change.copy(changedAt = before + 1))
+            _recorded.tryEmit(Unit)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             Logger.e(TAG, "record ${change.entity} failed", e)

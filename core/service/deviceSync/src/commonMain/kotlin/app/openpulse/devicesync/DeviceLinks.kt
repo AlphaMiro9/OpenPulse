@@ -1,5 +1,12 @@
 package app.openpulse.devicesync
 
+import app.openpulse.domain.data.model.devicesync.ClocksApartException
+import app.openpulse.domain.data.model.devicesync.DeviceConnections
+import app.openpulse.domain.data.model.devicesync.LinkHost
+import app.openpulse.domain.data.model.devicesync.LinkState
+import app.openpulse.domain.data.model.devicesync.LinkTrouble
+import app.openpulse.domain.data.model.devicesync.LinkedDevice
+import app.openpulse.domain.data.model.devicesync.Pipe
 import app.openpulse.logger.Logger
 import computer.iroh.Connection
 import computer.iroh.Endpoint
@@ -56,56 +63,6 @@ private val CALM = 3.seconds
 private val AGAIN = 10.minutes
 private const val NAME = 40
 
-/** Another device of the same person. */
-data class LinkedDevice(
-    /** Its public key: it proves with every connection that it is the one paired. */
-    val id: String,
-    val name: String,
-    val os: String,
-    /** Epoch milliseconds of the last complete round; null before the first. */
-    val syncedAt: Long?,
-)
-
-enum class LinkTrouble {
-    /** No way into the network. */
-    OFFLINE,
-
-    /** The other device does not answer. */
-    AWAY,
-
-    /** The code has expired, was used already or is not one of ours. */
-    CODE,
-
-    /** The other device removed this one. */
-    PARTED,
-
-    /** The other device speaks another version, or the exchange failed half way. */
-    FAILED,
-}
-
-data class LinkState(
-    val devices: List<LinkedDevice> = emptyList(),
-    /** What the QR code says, as long as it works. */
-    val invite: String? = null,
-    /** Also through the relay, not only within the same network. */
-    val anywhere: Boolean = true,
-    val busy: Boolean = false,
-    val trouble: LinkTrouble? = null,
-)
-
-/** The app behind the connection: it knows what there is to exchange. */
-interface LinkHost {
-    /** Once per connection, on both ends; [calling] is true on one of them. Throwing ends the round. */
-    suspend fun talk(
-        device: LinkedDevice,
-        pipe: Pipe,
-        calling: Boolean,
-    )
-
-    /** The device is no longer paired, whichever side ended it. */
-    suspend fun parted(id: String)
-}
-
 /**
  * The connections between one person's devices, over iroh, after SwissEcho's sync. A relay helps them
  * find each other and passes on what it cannot read. The key exchange is X25519MLKEM768 only, so
@@ -121,7 +78,7 @@ class DeviceLinks(
     private val now: () -> Long = System::currentTimeMillis,
     /** Tests on one machine need no relay. */
     private val relays: Boolean = true,
-) {
+) : DeviceConnections {
     private val name = clean(name)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -144,7 +101,7 @@ class DeviceLinks(
     private var inviting: Job? = null
 
     private val _state = MutableStateFlow(view())
-    val state: StateFlow<LinkState> = _state.asStateFlow()
+    override val state: StateFlow<LinkState> = _state.asStateFlow()
 
     init {
         scope.launch { beat() }
@@ -153,7 +110,7 @@ class DeviceLinks(
     // ===== For the app =====
 
     /** Makes a new QR code; it shows up in [state]. */
-    fun invite() {
+    override fun invite() {
         inviting?.cancel()
         inviting =
             scope.launch {
@@ -174,7 +131,7 @@ class DeviceLinks(
             }
     }
 
-    fun endInvite() {
+    override fun endInvite() {
         inviting?.cancel()
         synchronized(lock) { invite = null }
         tell()
@@ -182,10 +139,10 @@ class DeviceLinks(
     }
 
     /** Whether a scanned code is one of ours; the camera ignores every other. */
-    fun isInvite(text: String): Boolean = PairLink.read(text) != null
+    override fun isInvite(text: String): Boolean = PairLink.read(text) != null
 
     /** Pairs with the device that shows [text] and runs the first round. Returns whether it worked. */
-    suspend fun join(text: String): Boolean =
+    override suspend fun join(text: String): Boolean =
         work {
             val link = PairLink.read(text) ?: throw Trouble(LinkTrouble.CODE)
             val endpoint = endpoint()
@@ -204,7 +161,7 @@ class DeviceLinks(
      * What was exchanged stays; the device is not let in again without a new code. It is told at once
      * if it can be reached, otherwise when it next calls.
      */
-    suspend fun part(id: String) {
+    override suspend fun part(id: String) {
         val peer = peer(id) ?: return
         forget(id)
         scope.launch {
@@ -216,16 +173,16 @@ class DeviceLinks(
     }
 
     /** Something changed here and should reach the other devices. */
-    fun touch() {
+    override fun touch() {
         synchronized(lock) { due = minOf(due, clock() + CALM.inWholeMilliseconds) }
         wake.trySend(Unit)
     }
 
     /** At once, because the user asked, or because Android gave the app a moment in the background. */
-    suspend fun syncNow(asked: Boolean = true) = round(asked)
+    override suspend fun syncNow(asked: Boolean) = round(asked)
 
     /** The network changed. While [held], nothing goes out by itself: it would cost mobile data. */
-    fun network(held: Boolean) {
+    override fun network(held: Boolean) {
         val current =
             synchronized(lock) {
                 this.held = held
@@ -239,7 +196,7 @@ class DeviceLinks(
         }
     }
 
-    fun reach(anywhere: Boolean) {
+    override fun reach(anywhere: Boolean) {
         synchronized(lock) {
             if (identity.anywhere == anywhere) return
             identity = identity.copy(anywhere = anywhere)
@@ -536,7 +493,7 @@ class DeviceLinks(
                     } catch (e: Trouble) {
                         if (e.kind == LinkTrouble.PARTED) forget(peer.id)
                         val kind = if (e.kind == LinkTrouble.AWAY && !online) LinkTrouble.OFFLINE else e.kind
-                        if (asked || kind == LinkTrouble.PARTED || kind == LinkTrouble.FAILED) wrong = Trouble(kind, e.cause) else quiet = kind
+                        if (asked || kind == LinkTrouble.PARTED || kind == LinkTrouble.CLOCK || kind == LinkTrouble.FAILED) wrong = Trouble(kind, e.cause) else quiet = kind
                     }
                 }
                 wrong?.let { throw it }
@@ -582,6 +539,8 @@ class DeviceLinks(
             synced(id)
         } catch (e: Trouble) {
             throw e
+        } catch (e: ClocksApartException) {
+            throw Trouble(LinkTrouble.CLOCK, e)
         } catch (e: TimeoutCancellationException) {
             throw Trouble(LinkTrouble.AWAY, e)
         } catch (e: Exception) {

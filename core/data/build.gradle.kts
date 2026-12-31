@@ -125,6 +125,7 @@ kotlin {
                 implementation(libs.room.ktx)
                 // Login sync: the phone sends sign-ins to the Desktop
                 implementation(projects.loginSync)
+                implementation(projects.deviceSync)
             }
         }
 
@@ -146,6 +147,7 @@ kotlin {
                 implementation(libs.jna.platform)
                 // Login sync: the Desktop receives sign-ins from the phone
                 implementation(projects.loginSync)
+                implementation(projects.deviceSync)
             }
         }
     }

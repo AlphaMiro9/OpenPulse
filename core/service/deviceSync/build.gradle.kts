@@ -28,12 +28,13 @@ kotlin {
                 // with those for Android; each target brings its own below.
                 compileOnly(libs.iroh)
                 implementation(projects.common)
+                implementation(projects.domain)
             }
         }
 
         androidMain {
             dependencies {
-                implementation(libs.iroh.android)
+                api(libs.iroh.android)
             }
         }
 

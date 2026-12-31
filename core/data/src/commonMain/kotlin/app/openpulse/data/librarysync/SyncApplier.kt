@@ -6,6 +6,7 @@ import app.openpulse.domain.data.entities.LocalPlaylistEntity
 import app.openpulse.domain.data.entities.PairSongLocalPlaylist
 import app.openpulse.domain.data.entities.SetVideoIdEntity
 import app.openpulse.domain.data.entities.analytics.PlaybackEventEntity
+import app.openpulse.domain.data.entities.sync.SyncChangeEntity
 import app.openpulse.domain.extension.now
 import app.openpulse.logger.Logger
 import kotlinx.coroutines.CancellationException
@@ -37,31 +38,28 @@ internal class SyncApplier(
 
     private fun stage(change: ChangeWire): Int =
         when {
-            change.entity == SyncKind.LOCAL_PLAYLIST && change.op == SyncOp.UPSERT -> 0
-            change.entity == SyncKind.LOCAL_PLAYLIST_ORDER -> 2
-            change.entity == SyncKind.LOCAL_PLAYLIST && change.op == SyncOp.DELETE -> 3
-            else -> 1
+            change.entity == SyncKind.LOCAL_PLAYLIST_ALIAS -> 0
+            change.entity == SyncKind.LOCAL_PLAYLIST && change.op == SyncOp.UPSERT -> 1
+            change.entity == SyncKind.LOCAL_PLAYLIST_ORDER -> 3
+            change.entity == SyncKind.LOCAL_PLAYLIST && change.op == SyncOp.DELETE -> 4
+            else -> 2
         }
 
     /**
      * Returns whether this database now holds what the change says. False when it was skipped: a
      * song for a playlist this side deleted later, a deletion that lost to a later edit here, a play
-     * already present, or a failure. The computer logs only changes that returned true, so a phone
-     * is never sent a state the computer does not have.
+     * already present, or a failure. Only changes that returned true are logged, so no other device
+     * is ever sent a state this one does not have.
      *
      * @param ownDeviceId plays this device made itself come back marked as its own.
-     * @param sendWhole collects local playlists this side must send again whole: one that just took
-     *   the other device's syncId because both were linked to the same YouTube playlist, or had the
-     *   same name and songs.
-     * @param canAdopt whether a playlist here with the same name and songs may take the other device's
-     *   syncId: only one the other device has not been sent under its own.
+     * @param sendWhole collects local playlists this side must log again whole: one that was the same
+     *   as the other device's, so each side gets the songs only the other has.
      */
     suspend fun applyOne(
         change: ChangeWire,
         events: Map<String, EventWire>,
         ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): Boolean =
         try {
             val on = change.value == ON
@@ -72,9 +70,10 @@ internal class SyncApplier(
                 SyncKind.ALBUM_LIKE -> dao.setAlbumLiked(change.key, on, at).let { true }
                 SyncKind.PLAYLIST_LIKE -> dao.setPlaylistLiked(change.key, on, at).let { true }
                 SyncKind.PODCAST_FAVORITE -> dao.setPodcastFavorite(change.key, on, at).let { true }
-                SyncKind.LOCAL_PLAYLIST -> if (change.op == SyncOp.DELETE) deletePlaylist(change) else upsertPlaylist(change, sendWhole, canAdopt)
-                SyncKind.LOCAL_PLAYLIST_TRACK -> applyTrack(change, on, sendWhole, canAdopt)
-                SyncKind.LOCAL_PLAYLIST_ORDER -> applyOrder(change, sendWhole, canAdopt)
+                SyncKind.LOCAL_PLAYLIST -> if (change.op == SyncOp.DELETE) deletePlaylist(change) else upsertPlaylist(change, ownDeviceId, sendWhole)
+                SyncKind.LOCAL_PLAYLIST_TRACK -> applyTrack(change, on, ownDeviceId, sendWhole)
+                SyncKind.LOCAL_PLAYLIST_ORDER -> applyOrder(change, ownDeviceId, sendWhole)
+                SyncKind.LOCAL_PLAYLIST_ALIAS -> applyAlias(change, ownDeviceId, sendWhole)
                 SyncKind.HISTORY -> events[change.key]?.let { addPlay(it, ownDeviceId) } ?: false
                 else -> false.also { Logger.w(TAG, "unknown change kind ${change.entity}") }
             }
@@ -87,13 +86,13 @@ internal class SyncApplier(
 
     private suspend fun upsertPlaylist(
         change: ChangeWire,
+        ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): Boolean {
         val meta = change.value?.let { syncJson.decodeFromString(PlaylistMeta.serializer(), it) } ?: return false
         val existing = dao.localPlaylistBySyncId(change.key)
         if (existing == null) {
-            ensurePlaylist(change.key, meta, sendWhole, canAdopt)
+            return ensurePlaylist(change.key, meta, ownDeviceId, sendWhole) != null
         } else {
             dao.setLocalPlaylistMeta(existing.id, meta.title, meta.thumbnail)
             dao.setLocalPlaylistLink(existing.id, meta.youtubePlaylistId, linkState(meta.youtubePlaylistId))
@@ -102,27 +101,29 @@ internal class SyncApplier(
     }
 
     /**
-     * The local playlist with [syncId], made from [meta] when this side has none. A playlist here
-     * linked to the same YouTube playlist is the same playlist imported on both devices: it takes the
-     * other device's syncId instead of a copy being made, drops what was recorded under its old one,
-     * and is sent again whole under the new one so the other side gets the songs only this side has.
-     * Both sides adopt the syncId they receive, so they agree whichever row arrives first. A playlist
-     * with the same name and songs that both devices had before they were paired is the same playlist
-     * too ([sameCopy]); without this, pairing gave every such playlist a copy on each side.
+     * The local playlist with [syncId], made from [meta] when this side has none. A playlist here that
+     * is linked to the same YouTube playlist, or has the same name and songs, is the same playlist: no
+     * copy is made, and the smaller of the two ids stands for it on every device. When that is the
+     * other device's, this side takes it ([rename]); when it is this side's own, null is returned, and
+     * the other device takes ours as soon as it reads it.
      */
     private suspend fun ensurePlaylist(
         syncId: String,
         meta: PlaylistMeta,
+        ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): LocalPlaylistEntity? {
         dao.localPlaylistBySyncId(syncId)?.let { return it }
-        val twin = meta.youtubePlaylistId?.let { dao.localPlaylistByYoutubeIds(youtubeIds(it)) } ?: sameCopy(meta, canAdopt)
+        // Known under its new id by now.
+        if (dao.latest(SyncKind.LOCAL_PLAYLIST_ALIAS, syncId) != null) return null
+        val twin = meta.youtubePlaylistId?.let { dao.localPlaylistByYoutubeIds(youtubeIds(it)) } ?: sameCopy(meta)
         if (twin != null) {
-            twin.syncId?.let { old -> dao.deletePlaylistChanges(old, "$old|") }
+            sendWhole += twin.id
+            val own = twin.syncId
+            if (own != null && own < syncId) return null
+            if (own != null) rename(own, syncId, ownDeviceId)
             dao.setLocalPlaylistSyncId(twin.id, syncId)
             dao.setLocalPlaylistMeta(twin.id, meta.title, meta.thumbnail)
-            sendWhole += twin.id
             return dao.localPlaylistBySyncId(syncId)
         }
         local.insertLocalPlaylist(
@@ -138,17 +139,63 @@ internal class SyncApplier(
         return dao.localPlaylistBySyncId(syncId)
     }
 
-    /** A playlist here with [meta]'s name and songs that [canAdopt] allows, first in [keptCopyOrder]. */
+    /** Tells every other device that [old] is now [new], and drops what was logged under the old id. */
+    private suspend fun rename(
+        old: String,
+        new: String,
+        ownDeviceId: String,
+    ) {
+        // Logged before the old rows go: the log's numbers must never run backwards.
+        dao.recordLogged(SyncChangeEntity(newSyncId(), SyncKind.LOCAL_PLAYLIST_ALIAS, old, SyncOp.SET, new, nowMillis(), ownDeviceId))
+        dao.deletePlaylistChanges(old, "$old|")
+    }
+
+    private suspend fun applyAlias(
+        change: ChangeWire,
+        ownDeviceId: String,
+        sendWhole: MutableSet<Long>,
+    ): Boolean {
+        val new = change.value ?: return false
+        val mine = dao.localPlaylistBySyncId(change.key) ?: return true
+        rename(change.key, new, ownDeviceId)
+        val other = dao.localPlaylistBySyncId(new)
+        if (other == null) {
+            dao.setLocalPlaylistSyncId(mine.id, new)
+            sendWhole += mine.id
+            return true
+        }
+        // Both are here already: what only the old one has goes into the other.
+        val present = dao.playlistOrder(other.id).toSet()
+        val missing = dao.playlistOrder(mine.id).filterNot { it in present }
+        missing.forEach { addSong(other.id, it) }
+        local.updateLocalPlaylistTracks(dao.playlistOrder(other.id), other.id)
+        local.deleteLocalPlaylist(mine.id)
+        if (missing.isNotEmpty()) sendWhole += other.id
+        return true
+    }
+
+    private suspend fun addSong(
+        playlistId: Long,
+        videoId: String,
+    ) = local.insertPairSongLocalPlaylist(
+        PairSongLocalPlaylist(
+            playlistId = playlistId,
+            songId = videoId,
+            position = dao.lastPosition(playlistId) + 1,
+            inPlaylist = now(),
+        ),
+    )
+
+    /** A playlist here with [meta]'s name and songs, first in [keptCopyOrder]. */
     private suspend fun sameCopy(
         meta: PlaylistMeta,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): LocalPlaylistEntity? {
         val songs = meta.songs ?: return null
         return dao
             .localPlaylistsByTitle(meta.title)
             .filter { songSetKey(dao.playlistOrder(it.id)) == songs }
             .sortedWith(keptCopyOrder)
-            .firstOrNull { canAdopt(it) }
+            .firstOrNull()
     }
 
     /**
@@ -179,19 +226,19 @@ internal class SyncApplier(
     private suspend fun playlistFor(
         syncId: String,
         change: ChangeWire,
+        ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): LocalPlaylistEntity? {
         dao.localPlaylistBySyncId(syncId)?.let { return it }
         val meta = change.meta ?: return null
         val last = dao.latest(SyncKind.LOCAL_PLAYLIST, syncId)
         if (last != null && last.op == SyncOp.DELETE && last.changedAt >= change.at) return null
-        return ensurePlaylist(syncId, meta, sendWhole, canAdopt)
+        return ensurePlaylist(syncId, meta, ownDeviceId, sendWhole)
     }
 
     /**
      * False when the deletion lost to a later edit and the playlist was kept. The edits weighed are
-     * the ones this side knows: on a phone its own (sent or not), on the computer the whole log.
+     * the ones in this side's log.
      */
     private suspend fun deletePlaylist(change: ChangeWire): Boolean {
         val playlist = dao.localPlaylistBySyncId(change.key) ?: return true
@@ -205,24 +252,17 @@ internal class SyncApplier(
     private suspend fun applyTrack(
         change: ChangeWire,
         inPlaylist: Boolean,
+        ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): Boolean {
         val syncId = change.key.substringBefore('|')
         val videoId = change.key.substringAfter('|')
-        val playlist = if (inPlaylist) playlistFor(syncId, change, sendWhole, canAdopt) else dao.localPlaylistBySyncId(syncId)
+        val playlist = if (inPlaylist) playlistFor(syncId, change, ownDeviceId, sendWhole) else dao.localPlaylistBySyncId(syncId)
         // Taking a song out of a playlist this side does not have leaves it as the change says.
         if (playlist == null) return !inPlaylist
         val present = dao.pairCount(playlist.id, videoId) > 0
         if (inPlaylist && !present) {
-            local.insertPairSongLocalPlaylist(
-                PairSongLocalPlaylist(
-                    playlistId = playlist.id,
-                    songId = videoId,
-                    position = dao.lastPosition(playlist.id) + 1,
-                    inPlaylist = now(),
-                ),
-            )
+            addSong(playlist.id, videoId)
             local.updateLocalPlaylistTracks((playlist.tracks ?: emptyList()) + videoId, playlist.id)
         }
         val youtubeId = playlist.youtubePlaylistId
@@ -239,11 +279,11 @@ internal class SyncApplier(
 
     private suspend fun applyOrder(
         change: ChangeWire,
+        ownDeviceId: String,
         sendWhole: MutableSet<Long>,
-        canAdopt: suspend (LocalPlaylistEntity) -> Boolean,
     ): Boolean {
         val wanted = change.value?.let { syncJson.decodeFromString(ListSerializer(String.serializer()), it) } ?: return false
-        val playlist = playlistFor(change.key, change, sendWhole, canAdopt) ?: return false
+        val playlist = playlistFor(change.key, change, ownDeviceId, sendWhole) ?: return false
         val current = dao.playlistOrder(playlist.id)
         // The order only arranges songs this side has; songs it has that the order does not name keep
         // their place at the end, and the order cannot add one.

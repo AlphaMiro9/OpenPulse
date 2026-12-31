@@ -1,5 +1,6 @@
 package app.openpulse.devicesync
 
+import app.openpulse.domain.data.model.devicesync.Pipe
 import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -8,13 +9,6 @@ import java.nio.ByteBuffer
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.time.Duration.Companion.seconds
-
-/** Whole messages to and from the other device. */
-interface Pipe {
-    suspend fun send(message: ByteArray)
-
-    suspend fun receive(): ByteArray
-}
 
 private val PATIENCE = 45.seconds
 

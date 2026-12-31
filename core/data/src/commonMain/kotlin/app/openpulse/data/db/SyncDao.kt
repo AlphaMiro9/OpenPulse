@@ -30,32 +30,6 @@ interface SyncDao {
     @Query("SELECT * FROM sync_change WHERE changeId = :changeId")
     suspend fun getChange(changeId: String): SyncChangeEntity?
 
-    /** Phone: a newer local change to the same item replaces the one still waiting to be sent. */
-    @Query("DELETE FROM sync_change WHERE entity = :entity AND entityKey = :entityKey AND serverSeq IS NULL")
-    suspend fun deletePending(
-        entity: String,
-        entityKey: String,
-    )
-
-    @Query("SELECT * FROM sync_change WHERE serverSeq IS NULL ORDER BY changedAt LIMIT :limit")
-    suspend fun pending(limit: Int): List<SyncChangeEntity>
-
-    @Query("SELECT * FROM sync_change WHERE serverSeq IS NULL AND entity = :entity AND entityKey = :entityKey LIMIT 1")
-    suspend fun pendingFor(
-        entity: String,
-        entityKey: String,
-    ): SyncChangeEntity?
-
-    /** Phone: the computer took these; they stay a while as the record of what this device did. */
-    @Query("UPDATE sync_change SET serverSeq = :seq WHERE changeId IN (:changeIds)")
-    suspend fun markSent(
-        changeIds: List<String>,
-        seq: Long,
-    )
-
-    @Query("DELETE FROM sync_change WHERE serverSeq IS NOT NULL AND changedAt < :before")
-    suspend fun pruneSent(before: Long)
-
     @Query("SELECT COALESCE(MAX(serverSeq), 0) FROM sync_change")
     suspend fun maxSeq(): Long
 
@@ -65,7 +39,7 @@ interface SyncDao {
         entityKey: String,
     ): SyncChangeEntity?
 
-    /** Computer: only the newest change per item is ever needed, so the older ones go. */
+    /** Only the newest change per item is ever needed, so the older ones go. */
     @Query("DELETE FROM sync_change WHERE entity = :entity AND entityKey = :entityKey AND changeId != :keep")
     suspend fun deleteOthers(
         entity: String,
@@ -98,24 +72,14 @@ interface SyncDao {
         prefix: String,
     ): Long?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertChanges(changes: List<SyncChangeEntity>)
-
-    /** Computer: the first round's state of this device, each change on the next sequence number. */
+    /** The first round's state of this device, each change on the next sequence number. */
     @Transaction
     suspend fun recordLoggedAll(changes: List<SyncChangeEntity>) {
         var seq = maxSeq()
         changes.forEach { insertChange(it.copy(serverSeq = ++seq)) }
     }
 
-    /** Phone: a change is recorded with the item; a newer one to the same item replaces it. */
-    @Transaction
-    suspend fun recordPending(change: SyncChangeEntity) {
-        deletePending(change.entity, change.entityKey)
-        insertChange(change)
-    }
-
-    /** Computer: the change gets the next sequence number and becomes the only one kept for its item. */
+    /** The change gets the next sequence number and becomes the only one kept for its item. */
     @Transaction
     suspend fun recordLogged(change: SyncChangeEntity): Long {
         val seq = maxSeq() + 1
@@ -262,36 +226,6 @@ interface SyncDao {
     @Query("SELECT * FROM local_playlist WHERE title = :title")
     suspend fun localPlaylistsByTitle(title: String): List<LocalPlaylistEntity>
 
-    /** Phone: changes to local playlist [syncId] the computer has already taken. */
-    @Query(
-        "SELECT COUNT(*) FROM sync_change WHERE serverSeq IS NOT NULL AND (((entity = 'lp' OR entity = 'lp_order') AND entityKey = :syncId) OR " +
-            "(entity = 'lp_track' AND substr(entityKey, 1, length(:prefix)) = :prefix))",
-    )
-    suspend fun sentPlaylistRows(
-        syncId: String,
-        prefix: String,
-    ): Int
-
-    /** Phone: changes to local playlist [syncId] still waiting to be sent. */
-    @Query(
-        "SELECT COUNT(*) FROM sync_change WHERE serverSeq IS NULL AND (((entity = 'lp' OR entity = 'lp_order') AND entityKey = :syncId) OR " +
-            "(entity = 'lp_track' AND substr(entityKey, 1, length(:prefix)) = :prefix))",
-    )
-    suspend fun pendingPlaylistRows(
-        syncId: String,
-        prefix: String,
-    ): Int
-
-    /** Computer: the earliest log position holding local playlist [syncId]; null when nothing of it is logged. */
-    @Query(
-        "SELECT MIN(serverSeq) FROM sync_change WHERE ((entity = 'lp' OR entity = 'lp_order') AND entityKey = :syncId) OR " +
-            "(entity = 'lp_track' AND substr(entityKey, 1, length(:prefix)) = :prefix)",
-    )
-    suspend fun firstPlaylistSeq(
-        syncId: String,
-        prefix: String,
-    ): Long?
-
     @Query("SELECT songId FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun playlistOrder(playlistId: Long): List<String>
 
@@ -329,9 +263,9 @@ interface SyncDao {
         syncId: String,
     )
 
-    /** This device's own plays (deviceId is null on them) from [from] on that carry a syncId. */
-    @Query("SELECT syncId FROM playback_event WHERE timestamp >= :from AND deviceId IS NULL AND syncId IS NOT NULL")
-    suspend fun ownEventSyncIdsSince(from: LocalDateTime): List<String>
+    /** Every play from [from] on that carries a syncId, whichever device it was made on. */
+    @Query("SELECT * FROM playback_event WHERE timestamp >= :from AND syncId IS NOT NULL")
+    suspend fun eventsWithSyncIdSince(from: LocalDateTime): List<PlaybackEventEntity>
 
     @Query("SELECT * FROM playback_event WHERE syncId IN (:syncIds)")
     suspend fun eventsBySyncId(syncIds: List<String>): List<PlaybackEventEntity>

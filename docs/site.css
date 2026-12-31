@@ -63,6 +63,8 @@ h3 { font-size: 1rem; margin: 24px 0 0; }
 .entry a { color: inherit; }
 .entry .event { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .entry .name { flex: 1 1 180px; }
+.own { margin-top: 18px; }
+.own img { width: 104px; height: 104px; object-fit: cover; border-radius: 16px; background: #222; flex: none; }
 .edit { list-style: none; counter-reset: place; margin: 14px 0; padding: 0; max-height: 60vh; overflow-y: auto; }
 .edit li { flex-wrap: nowrap; counter-increment: place; }
 .edit .name::before { content: counter(place) ". "; color: var(--soft); }

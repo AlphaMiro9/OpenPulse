@@ -1,13 +1,42 @@
 // The charts people publish: a playlist with a name, readable by everyone.
 import { hasRole, signedIn } from './accounts.js';
 import { note } from './log.js';
-import { body, line, MINUTE, newId, Problem, random } from './tools.js';
+import { body, fromBase64, line, MINUTE, newId, Problem, random } from './tools.js';
 
 const MAX_SONGS = 500;
 const MAX_LISTS = 50;
 const MAX_DRAFTS = 200;
 const PICTURES = /^https:\/\/(?:[a-z0-9-]+\.)*(?:ytimg\.com|googleusercontent\.com|ggpht\.com|mzstatic\.com|scdn\.co|spotifycdn\.com)\/[^\s"'<>]{1,500}$/i;
+// A picture of one's own is kept with its list, so it goes when the list goes. The page sends it as a small JPEG.
+const OWN = 'data:image/jpeg;base64,';
+const MAX_OWN = 400 * 1024;
+const isOwn = (cover) => !!cover && cover.startsWith(OWN);
 const picture = (value) => (typeof value === 'string' && PICTURES.test(value) ? value : null);
+
+const bytesOf = (own) => fromBase64(own.slice(OWN.length).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''));
+
+function ownPicture(value) {
+  if (value.length > MAX_OWN || !isOwn(value)) throw new Problem('picture');
+  let bytes;
+  try {
+    bytes = bytesOf(value);
+  } catch {
+    throw new Problem('picture');
+  }
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new Problem('picture');
+  return value;
+}
+
+/** Where everybody finds the picture of a list. A changed list has a new address, so no old picture stays in sight. */
+const coverOf = (request, { id, cover, changed }) => (isOwn(cover) ? `${new URL(request.url).origin}/api/lists/${id}/cover?v=${changed}` : cover);
+
+/** A list as somebody signed in sends it: [before] is the picture it has so far, which the page only names by its address. */
+function cleanWithPicture(data, before = null) {
+  const list = clean(data);
+  if (typeof data.cover !== 'string') return list;
+  if (data.cover.startsWith('data:')) return { ...list, cover: ownPicture(data.cover) };
+  return isOwn(before?.cover) && data.cover.includes(`/api/lists/${before.id}/cover?`) ? { ...list, cover: before.cover } : list;
+}
 
 /** A list as the app or the page sends it, reduced to what is shown. */
 function clean(data) {
@@ -26,9 +55,9 @@ function clean(data) {
   return { title, about: line(data.about, 300), cover: picture(data.cover) || (songs.find((song) => song.picture) || {}).picture || null, songs };
 }
 
-export async function all(db) {
-  const { results } = await db.prepare('SELECT l.id, l.title, l.about, l.cover, l.count, l.changed, l.pinned, u.name AS author FROM list l JOIN user u ON u.id = l.user WHERE u.blocked = 0 ORDER BY l.pinned DESC, l.changed DESC LIMIT 200').all();
-  return Response.json({ lists: results }, { headers: { 'Cache-Control': 'max-age=60' } });
+export async function all(request, db) {
+  const { results } = await db.prepare(`SELECT l.id, l.title, l.about, CASE WHEN substr(l.cover, 1, 5) = 'data:' THEN substr(l.cover, 1, ${OWN.length}) ELSE l.cover END AS cover, l.count, l.changed, l.pinned, u.name AS author FROM list l JOIN user u ON u.id = l.user WHERE u.blocked = 0 ORDER BY l.pinned DESC, l.changed DESC LIMIT 200`).all();
+  return Response.json({ lists: results.map((list) => ({ ...list, cover: coverOf(request, list) })) }, { headers: { 'Cache-Control': 'max-age=60' } });
 }
 
 async function find(db, id) {
@@ -37,14 +66,21 @@ async function find(db, id) {
   return { ...list, songs: JSON.parse(list.songs) };
 }
 
-export async function one(db, id) {
+export async function one(request, db, id) {
   const { user, ...list } = await find(db, id);
-  return Response.json(list);
+  return Response.json({ ...list, cover: coverOf(request, list) });
+}
+
+export async function cover(db, id) {
+  const list = await find(db, id);
+  if (!isOwn(list.cover)) throw new Problem('missing', 404);
+  return new Response(bytesOf(list.cover), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' } });
 }
 
 /** The list as a file the app imports, see ImportData.kt: by video if every song has one, else by name. */
-export async function file(db, id) {
-  const { title, cover, songs } = await find(db, id);
+export async function file(request, db, id) {
+  const list = await find(db, id);
+  const { title, songs } = list;
   const known = songs.every((song) => song.videoId);
   const key = known ? 'videoId' : 'key';
   const entries = songs.map((song) => ({
@@ -57,7 +93,7 @@ export async function file(db, id) {
   }));
   return Response.json({
     songs: [...new Map(entries.map((entry) => [entry[key], entry])).values()],
-    playlists: [{ title, thumbnail: cover, [known ? 'videoIds' : 'keys']: entries.map((entry) => entry[key]) }],
+    playlists: [{ title, thumbnail: coverOf(request, list), [known ? 'videoIds' : 'keys']: entries.map((entry) => entry[key]) }],
   });
 }
 
@@ -69,7 +105,7 @@ export async function mine(request, db) {
 
 export async function publish(request, db) {
   const user = await signedIn(request, db);
-  const list = clean(await body(request));
+  const list = cleanWithPicture(await body(request));
   const id = newId();
   const done = await db.prepare(`INSERT INTO list (id, user, title, about, cover, songs, count, changed)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT count(*) FROM list WHERE user = ?2) < ?9 RETURNING id`)
@@ -81,15 +117,15 @@ export async function publish(request, db) {
 
 async function editable(request, db, id) {
   const user = await signedIn(request, db);
-  const list = await db.prepare('SELECT user, title FROM list WHERE id = ?').bind(id).first();
+  const list = await db.prepare('SELECT id, user, title, cover FROM list WHERE id = ?').bind(id).first();
   if (!list) throw new Problem('missing', 404);
   if (list.user !== user.id && !hasRole(user, 'admin')) throw new Problem('forbidden', 403);
-  return { user, title: list.title };
+  return { user, list };
 }
 
 export async function change(request, db, id) {
-  const { user } = await editable(request, db, id);
-  const list = clean(await body(request));
+  const { user, list: before } = await editable(request, db, id);
+  const list = cleanWithPicture(await body(request), before);
   await db.prepare('UPDATE list SET title = ?, about = ?, cover = ?, songs = ?, count = ?, changed = ? WHERE id = ?')
     .bind(list.title, list.about, list.cover, JSON.stringify(list.songs), list.songs.length, Date.now(), id).run();
   await note(db, user.name, 'changed', list.title);
@@ -108,9 +144,9 @@ export async function pin(request, db, id) {
 }
 
 export async function remove(request, db, id) {
-  const { user, title } = await editable(request, db, id);
+  const { user, list } = await editable(request, db, id);
   await db.prepare('DELETE FROM list WHERE id = ?').bind(id).run();
-  await note(db, user.name, 'deleted', title);
+  await note(db, user.name, 'deleted', list.title);
   return new Response(null, { status: 204 });
 }
 

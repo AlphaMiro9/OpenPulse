@@ -219,6 +219,32 @@ async function test() {
   equal([file.songs.length, file.songs[0].videoId, file.songs[0].duration, file.playlists[0].videoIds], [1, song.videoId, '1:01', [song.videoId, song.videoId]]);
   equal((await browser()('GET', 'lists')).body.lists.map((entry) => entry.title), ['Neu']);
   equal((await admin('PUT', `lists/${id}`, { title: 'Vom Chef', songs: [song] })).status, 200);
+
+  // A picture of one's own: a JPEG that is kept with the list and shown at an address of its own.
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(3000)]);
+  const own = `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+  const wrong = [`data:image/svg+xml;base64,${jpeg.toString('base64')}`, `data:image/jpeg;base64,${Buffer.from('<script>').toString('base64')}`, 'data:image/jpeg;base64,', 'data:image/jpeg;base64,<b>', `data:image/jpeg;base64,/9j/${'A'.repeat(410000)}`];
+  for (const cover of wrong) equal((await partner('PUT', `lists/${id}`, { title: 'Bild', cover, songs: [song] })).error, 'picture', cover.slice(0, 40));
+  equal((await partner('PUT', `lists/${id}`, { title: 'Bild', cover: own, songs: [song] })).status, 200);
+  const shown = (await browser()('GET', `lists/${id}`)).body.cover;
+  equal(shown.startsWith(`${SITE}/api/lists/${id}/cover?v=`), true);
+  equal((await browser()('GET', 'lists')).body.lists.map((entry) => entry.cover), [shown]);
+  equal((await browser()('GET', `lists/${id}/file`)).body.playlists[0].thumbnail, shown);
+  const seen = await answer(new Request(shown));
+  equal([seen.status, seen.headers.get('Content-Type'), seen.headers.get('X-Content-Type-Options'), Buffer.from(await seen.arrayBuffer()).equals(jpeg)], [200, 'image/jpeg', 'nosniff', true]);
+  // Saving again keeps it; another list cannot take it over; without one a song's picture is back.
+  equal((await partner('PUT', `lists/${id}`, { title: 'Bild 2', cover: shown, songs: [song] })).status, 200);
+  equal((await answer(new Request(shown))).status, 200);
+  const copy = (await partner('POST', 'lists', { title: 'Kopie', cover: shown, songs: [song] })).body.id;
+  equal((await browser()('GET', `lists/${copy}`)).body.cover, song.picture);
+  equal((await partner('DELETE', `lists/${copy}`)).status, 204);
+  equal((await partner('PUT', `lists/${id}`, { title: 'Vom Chef', cover: null, songs: [song] })).status, 200);
+  equal((await browser()('GET', `lists/${id}`)).body.cover, song.picture);
+  equal((await browser()('GET', `lists/${id}/cover`)).error, 'missing');
+  // The app is not signed in, so it cannot leave one.
+  const withPicture = (await browser(null)('POST', 'drafts', { title: 'Entwurf', cover: own, songs: [song] })).body.id;
+  equal((await partner('GET', `drafts/${withPicture}`)).body.cover, song.picture);
+
   for (let i = 1; i < 50; i++) await partner('POST', 'lists', { title: `${i}`, songs: [song] });
   equal((await partner('POST', 'lists', { title: 'zu viel', songs: [song] })).error, 'many-lists');
   equal((await admin('DELETE', `lists/${id}`)).status, 204);

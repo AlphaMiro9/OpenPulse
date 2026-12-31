@@ -26,6 +26,7 @@ const PROBLEMS = {
   'no-songs': t('Füge mindestens einen Song hinzu.', 'Add at least one song.'),
   'many-songs': t('Charts können höchstens 500 Songs haben.', 'Charts can have at most 500 songs.'),
   'many-lists': t('Du hast schon 50 Charts. Lösche zuerst alte.', 'You already have 50 charts. Delete old ones first.'),
+  picture: t('Dieses Bild lässt sich nicht verwenden. Nimm ein JPG, PNG oder WebP.', 'This picture cannot be used. Take a JPG, PNG or WebP.'),
   missing: t('Das gibt es nicht mehr.', 'This no longer exists.'),
   link: t('Das ist kein Link zu einer Playlist oder einem Album von Spotify oder Apple Music.', 'That is not a link to a playlist or an album on Spotify or Apple Music.'),
   'not-found': t('Unter diesem Link sind keine Songs zu finden. Ist die Playlist öffentlich?', 'There are no songs at this link. Is the playlist public?'),

@@ -3,6 +3,7 @@ import { api, element, explain, t } from '../site.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_SONGS = 500;
+const SIDE = 640;
 let id = null;
 let cover = null;
 let songs = [];
@@ -22,7 +23,30 @@ function move(from, to) {
   (button.disabled ? buttons[to < from ? 1 : 0] : button).focus();
 }
 
+const isOwn = () => !!cover && (cover.startsWith('data:') || cover.startsWith(`${location.origin}/api/`));
+
+/** The picture people will see: without one of its own, a list shows the picture of a song. */
+function drawCover() {
+  $('cover').src = cover || (songs.find((song) => song.picture) || {}).picture || '../icon.png';
+  $('nopicture').hidden = !isOwn();
+}
+
+/** The middle of a picture as a small square JPEG. Drawing it anew also leaves out where and with what it was taken. */
+async function square(file) {
+  const picture = await createImageBitmap(file);
+  const side = Math.min(picture.width, picture.height);
+  const canvas = element('canvas', { width: SIDE, height: SIDE });
+  const context = canvas.getContext('2d');
+  context.imageSmoothingQuality = 'high';
+  context.fillStyle = '#12121c';
+  context.fillRect(0, 0, SIDE, SIDE);
+  context.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, SIDE, SIDE);
+  picture.close();
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
 function draw() {
+  drawCover();
   const button = (label, sign, action, disabled = false) => element('button', { type: 'button', class: 'small', 'aria-label': label, title: label, onclick: action, disabled }, sign);
   $('songs').replaceChildren(...songs.map((song, i) => element('li', {},
     element('span', { class: 'name' }, song.title, element('span', { class: 'soft' }, song.artist ? ` · ${song.artist}` : '')),
@@ -116,6 +140,24 @@ $('import').addEventListener('change', async () => {
     console.error(error);
     say(t('Das ist keine Datei von unseren Tools, oder sie enthält keine Songs.', 'This is not a file from our tools, or there are no songs in it.'), true);
   }
+});
+$('picture').addEventListener('change', async () => {
+  const file = $('picture').files[0];
+  $('picture').value = '';
+  if (!file) return;
+  try {
+    cover = await square(file);
+    drawCover();
+    say('');
+  } catch (error) {
+    console.error(error);
+    say(explain('picture'), true);
+  }
+});
+$('nopicture').addEventListener('click', () => {
+  cover = null;
+  drawCover();
+  $('picture').focus();
 });
 $('cancel').addEventListener('click', close);
 $('publish').addEventListener('click', async () => {

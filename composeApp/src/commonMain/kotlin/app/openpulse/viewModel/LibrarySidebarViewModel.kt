@@ -32,7 +32,7 @@ import kotlinx.datetime.LocalDateTime
  * Feeds the Desktop sidebar: the pinned collections, everything else the user keeps (local and
  * saved playlists, saved albums, followed artists, favourite podcasts) as one list, which queue is
  * playing, and whether the sidebar is folded. The five library sources are one-shot reads, not
- * observed queries, so the list is read again on [refresh].
+ * observed queries, so the list is read again on [refresh] and when a local playlist changes.
  */
 class LibrarySidebarViewModel(
     private val dataStoreManager: DataStoreManager,
@@ -52,7 +52,7 @@ class LibrarySidebarViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: StateFlow<List<LibrarySidebarItem>> =
-        refreshes
+        combine(refreshes, localPlaylistRepository.countLocalPlaylists()) { _, _ -> }
             .flatMapLatest {
                 combine(
                     localPlaylistRepository.getAllLocalPlaylists(),

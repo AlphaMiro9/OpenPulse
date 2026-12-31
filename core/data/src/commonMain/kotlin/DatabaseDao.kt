@@ -634,6 +634,10 @@ interface DatabaseDao {
     ): List<PlaylistEntity>
 
     // Local Playlist
+    /** Speaks up again with every change to a local playlist, also when their number stays the same. */
+    @Query("SELECT count(*) FROM local_playlist")
+    fun countLocalPlaylists(): Flow<Int>
+
     @Query("SELECT * FROM local_playlist ORDER BY inLibrary DESC LIMIT :limit OFFSET :offset")
     suspend fun getAllLocalPlaylists(
         limit: Int,

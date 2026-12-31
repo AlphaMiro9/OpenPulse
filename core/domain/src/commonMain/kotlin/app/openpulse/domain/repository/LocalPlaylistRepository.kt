@@ -15,6 +15,10 @@ import kotlinx.datetime.LocalDateTime
 interface LocalPlaylistRepository {
     fun getLocalPlaylist(id: Long): Flow<LocalResource<LocalPlaylistEntity?>>
 
+    /** How many there are. Emits again with every change to one of them. */
+    fun countLocalPlaylists(): Flow<Int>
+
+    /** Read once, see [countLocalPlaylists] for changes. */
     fun getAllLocalPlaylists(): Flow<List<LocalPlaylistEntity>>
 
     suspend fun updateLocalPlaylistTracks(

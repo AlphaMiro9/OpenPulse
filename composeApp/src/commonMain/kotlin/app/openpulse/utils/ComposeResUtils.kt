@@ -10,7 +10,7 @@ import openpulse.composeapp.generated.resources.new_singles
 import openpulse.composeapp.generated.resources.op_radio_other_direction
 import openpulse.composeapp.generated.resources.sponsorblock_skip_segment
 import openpulse.composeapp.generated.resources.this_app_needs_to_access_your_notification
-import openpulse.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
+import openpulse.composeapp.generated.resources.op_playback_not_possible
 
 object ComposeResUtils {
     suspend fun getResString(
@@ -27,7 +27,7 @@ object ComposeResUtils {
             }
 
             StringType.TIME_OUT_ERROR -> {
-                getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, *format)
+                getString(Res.string.op_playback_not_possible, *format)
             }
 
             StringType.NEW_SINGLES -> {

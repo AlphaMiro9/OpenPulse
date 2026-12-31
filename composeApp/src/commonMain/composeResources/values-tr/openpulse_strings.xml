@@ -144,6 +144,7 @@
     <string name="op_browse_moods">Ruh halleri ve türler</string>
     <string name="op_remove_recent_search">Son aramalardan kaldır</string>
     <string name="op_update_check_failed">Güncellemeler denetlenemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="op_update_not_for_debug">Hata ayıklama sürümü kendini güncellemez.</string>
     <string name="app_icon_glass">Açık cam</string>
     <string name="app_icon_glass_dark">Koyu cam</string>
     <string name="display_size">Görüntü boyutu</string>
@@ -160,4 +161,5 @@
     <string name="op_channel_popular">En popüler</string>
     <string name="op_channel_oldest">En eski</string>
     <string name="op_channel_no_videos">Video bulunamadı.</string>
+    <string name="op_playback_not_possible">Şu anda oynatılamıyor. YouTube vermiyor olabilir veya internet bağlantısı yok (%1$s)</string>
 </resources>

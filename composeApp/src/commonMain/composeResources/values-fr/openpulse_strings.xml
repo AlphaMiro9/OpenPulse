@@ -144,6 +144,7 @@
     <string name="op_browse_moods">Ambiances et genres</string>
     <string name="op_remove_recent_search">Retirer des recherches récentes</string>
     <string name="op_update_check_failed">Impossible de rechercher une mise à jour. Vérifie ta connexion et réessaie.</string>
+    <string name="op_update_not_for_debug">La version de débogage ne se met pas à jour elle-même.</string>
     <string name="app_icon_glass">Verre clair</string>
     <string name="app_icon_glass_dark">Verre sombre</string>
     <string name="display_size">Taille d\'affichage</string>
@@ -160,4 +161,5 @@
     <string name="op_channel_popular">Plus populaires</string>
     <string name="op_channel_oldest">Plus anciennes</string>
     <string name="op_channel_no_videos">Aucune vidéo trouvée.</string>
+    <string name="op_playback_not_possible">Lecture impossible pour le moment. YouTube ne le fournit peut-être pas, ou la connexion internet est coupée (%1$s)</string>
 </resources>

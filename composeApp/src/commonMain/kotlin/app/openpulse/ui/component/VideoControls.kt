@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -54,12 +55,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.openpulse.domain.manager.DataStoreManager
 import app.openpulse.Platform
+import app.openpulse.expect.ui.HiddenPointerIcon
 import app.openpulse.getPlatform
 import app.openpulse.ui.icon.SimpIcons
 import app.openpulse.ui.icon.VolumeDown
@@ -258,14 +261,32 @@ fun Modifier.volumeWheel(
         }
     }
 
-/** Calls [onMove] when the mouse moves over the video, which brings the controls back. */
+/** The mouse pointer disappears over the video together with the controls. */
+fun Modifier.hidePointer(hidden: Boolean): Modifier =
+    if (hidden && getPlatform() == Platform.Desktop) pointerHoverIcon(HiddenPointerIcon, overrideDescendants = true) else this
+
+/**
+ * Calls [onMove] when the mouse moves over the video, which brings the controls back.
+ *
+ * Compose also reports a move when only the layout under a resting mouse changed, and the seek bar
+ * changes it all the time. Without comparing the position the controls would never go away.
+ */
 fun Modifier.onMouseMove(onMove: () -> Unit): Modifier =
     composed {
         val move by rememberUpdatedState(onMove)
         if (getPlatform() != Platform.Desktop) return@composed this
         pointerInput(Unit) {
             awaitPointerEventScope {
-                while (true) if (awaitPointerEvent().type == PointerEventType.Move) move()
+                var last: Offset? = null
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.type != PointerEventType.Move) continue
+                    val position = event.changes.firstOrNull()?.position ?: continue
+                    val before = last
+                    if (before != null && (position - before).getDistance() < 1f) continue
+                    last = position
+                    move()
+                }
             }
         }
     }

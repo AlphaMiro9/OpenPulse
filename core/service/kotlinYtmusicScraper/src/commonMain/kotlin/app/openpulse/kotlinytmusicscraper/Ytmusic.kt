@@ -8,6 +8,7 @@ import app.openpulse.kotlinytmusicscraper.models.WatchEndpoint
 import app.openpulse.kotlinytmusicscraper.models.YouTubeClient
 import app.openpulse.kotlinytmusicscraper.models.YouTubeClient.Companion.ANDROID
 import app.openpulse.kotlinytmusicscraper.models.YouTubeClient.Companion.IOS
+import app.openpulse.kotlinytmusicscraper.models.YouTubeClient.Companion.IOS_PRODUCER
 import app.openpulse.kotlinytmusicscraper.models.YouTubeClient.Companion.TVHTML5
 import app.openpulse.kotlinytmusicscraper.models.YouTubeClient.Companion.WEB_REMIX
 import app.openpulse.kotlinytmusicscraper.models.YouTubeLocale
@@ -407,22 +408,34 @@ class Ytmusic {
     suspend fun liveStreamPlayer(
         videoId: String,
         anonymousVisitorData: String,
+    ) = anonymousPlayer(ANDROID, videoId, anonymousVisitorData)
+
+    /** The player request made as [IOS_PRODUCER], for videos made for kids. */
+    suspend fun kidsVideoPlayer(
+        videoId: String,
+        anonymousVisitorData: String,
+    ) = anonymousPlayer(IOS_PRODUCER, videoId, anonymousVisitorData)
+
+    private suspend fun anonymousPlayer(
+        client: YouTubeClient,
+        videoId: String,
+        anonymousVisitorData: String,
     ) = httpClient.post("https://www.youtube.com/youtubei/v1/player") {
-            contentType(ContentType.Application.Json)
-            header(HttpHeaders.UserAgent, ANDROID.userAgent)
-            header("X-YouTube-Client-Name", "${ANDROID.xClientName}")
-            header("X-YouTube-Client-Version", ANDROID.clientVersion)
-            header("X-Goog-Visitor-Id", anonymousVisitorData)
-            setBody(
-                PlayerBody(
-                    context = ANDROID.toContext(locale, anonymousVisitorData),
-                    videoId = videoId,
-                    playlistId = null,
-                    cpn = null,
-                ),
-            )
-            parameter("prettyPrint", false)
-        }
+        contentType(ContentType.Application.Json)
+        header(HttpHeaders.UserAgent, client.userAgent)
+        header("X-YouTube-Client-Name", "${client.xClientName}")
+        header("X-YouTube-Client-Version", client.clientVersion)
+        header("X-Goog-Visitor-Id", anonymousVisitorData)
+        setBody(
+            PlayerBody(
+                context = client.toContext(locale, anonymousVisitorData),
+                videoId = videoId,
+                playlistId = null,
+                cpn = null,
+            ),
+        )
+        parameter("prettyPrint", false)
+    }
 
     suspend fun noLogInPlayer(
         videoId: String,

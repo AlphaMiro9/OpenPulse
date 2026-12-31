@@ -123,6 +123,7 @@ import app.openpulse.lastfm.completeLogin
 import openpulse.composeapp.generated.resources.Res
 import openpulse.composeapp.generated.resources.no_update
 import openpulse.composeapp.generated.resources.op_update_check_failed
+import openpulse.composeapp.generated.resources.op_update_not_for_debug
 import openpulse.composeapp.generated.resources.update_available
 import openpulse.composeapp.generated.resources.added_local_playlist
 import openpulse.composeapp.generated.resources.added_to_queue
@@ -1426,6 +1427,11 @@ class SharedViewModel(
     val updateCheckResult: StateFlow<StringResource?> = _updateCheckResult
 
     fun checkForUpdate() {
+        // A debug build has no releases of its own: the update would install the normal app next to it.
+        if (VersionManager.isDebugRun) {
+            _updateCheckResult.value = Res.string.op_update_not_for_debug
+            return
+        }
         // Raised before the coroutine starts, so Home's launch banner, which reads it right after
         // startup, can never miss a check that is already under way but not yet marked.
         _isCheckingUpdate.value = true

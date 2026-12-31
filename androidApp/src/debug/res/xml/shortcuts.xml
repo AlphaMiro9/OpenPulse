@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same as in main, but opening this app instead of the normal one. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="home"
+        android:enabled="true"
+        android:icon="@drawable/round_home_24"
+        android:shortcutShortLabel="@string/home">
+        <intent
+            android:targetClass="app.openpulse.MainActivity"
+            android:targetPackage="app.openpulse.debug"
+            android:action="app.openpulse.action.HOME" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/round_search_24"
+        android:shortcutShortLabel="@string/search">
+        <intent
+            android:targetClass="app.openpulse.MainActivity"
+            android:targetPackage="app.openpulse.debug"
+            android:action="app.openpulse.action.SEARCH" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="library"
+        android:enabled="true"
+        android:icon="@drawable/round_library_music_24"
+        android:shortcutShortLabel="@string/library">
+        <intent
+            android:targetClass="app.openpulse.MainActivity"
+            android:targetPackage="app.openpulse.debug"
+            android:action="app.openpulse.action.LIBRARY" />
+    </shortcut>
+</shortcuts>

@@ -144,6 +144,7 @@
     <string name="op_browse_moods">Estados de ánimo y géneros</string>
     <string name="op_remove_recent_search">Quitar de las búsquedas recientes</string>
     <string name="op_update_check_failed">No se pudo buscar actualizaciones. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="op_update_not_for_debug">La versión de depuración no se actualiza sola.</string>
     <string name="app_icon_glass">Cristal claro</string>
     <string name="app_icon_glass_dark">Cristal oscuro</string>
     <string name="display_size">Tamaño de la pantalla</string>
@@ -160,4 +161,5 @@
     <string name="op_channel_popular">Más populares</string>
     <string name="op_channel_oldest">Más antiguos</string>
     <string name="op_channel_no_videos">No se encontraron vídeos.</string>
+    <string name="op_playback_not_possible">No se puede reproducir ahora. Puede que YouTube no lo entregue o que falte la conexión a internet (%1$s)</string>
 </resources>

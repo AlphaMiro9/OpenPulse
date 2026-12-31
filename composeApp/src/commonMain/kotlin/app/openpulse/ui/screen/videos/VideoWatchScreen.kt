@@ -78,6 +78,7 @@ import app.openpulse.ui.component.VideoQualityBottomSheet
 import app.openpulse.ui.component.VideoSpeedButton
 import app.openpulse.ui.component.VideoVolume
 import app.openpulse.ui.component.VideoVolumeControl
+import app.openpulse.ui.component.hidePointer
 import app.openpulse.ui.component.onMouseMove
 import app.openpulse.ui.component.rememberVideoVolume
 import app.openpulse.ui.component.videoKeys
@@ -290,7 +291,7 @@ private fun WatchPlayer(
         }
     val white = Color.White
     val isDesktop = getPlatform() == Platform.Desktop
-    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).onMouseMove(onActive)) {
+    Box(modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black).onMouseMove(onActive).hidePointer(!controls)) {
         MediaPlayerViewWithSubtitle(
             modifier = Modifier.fillMaxSize(),
             playerName = MAIN_PLAYER,

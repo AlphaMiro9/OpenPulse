@@ -106,7 +106,7 @@ import openpulse.composeapp.generated.resources.op_radio_other_direction
 import openpulse.composeapp.generated.resources.open_app
 import openpulse.composeapp.generated.resources.open_miniplayer
 import openpulse.composeapp.generated.resources.quit_app
-import openpulse.composeapp.generated.resources.time_out_check_internet_connection_or_change_piped_instance_in_settings
+import openpulse.composeapp.generated.resources.op_playback_not_possible
 import java.awt.Canvas
 import java.awt.Container
 import java.awt.event.ComponentAdapter
@@ -288,7 +288,7 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                 }
 
                 is ToastType.PlayerError -> {
-                    runBlocking { getString(Res.string.time_out_check_internet_connection_or_change_piped_instance_in_settings, type.error) }
+                    runBlocking { getString(Res.string.op_playback_not_possible, type.error) }
                 }
 
                 is ToastType.SponsorBlockSkip -> {

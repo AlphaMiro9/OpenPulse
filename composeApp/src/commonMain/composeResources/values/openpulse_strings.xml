@@ -149,6 +149,7 @@
     <string name="op_browse_moods">Moods and genres</string>
     <string name="op_remove_recent_search">Remove from recent searches</string>
     <string name="op_update_check_failed">Could not check for updates. Check your connection and try again.</string>
+    <string name="op_update_not_for_debug">The debug version does not update itself.</string>
     <string name="app_icon_glass">Light glass</string>
     <string name="app_icon_glass_dark">Dark glass</string>
     <string name="display_size">Display size</string>
@@ -165,4 +166,5 @@
     <string name="op_channel_popular">Popular</string>
     <string name="op_channel_oldest">Oldest</string>
     <string name="op_channel_no_videos">No videos found.</string>
+    <string name="op_playback_not_possible">This can't be played right now. YouTube may not be handing it out, or the internet connection is down (%1$s)</string>
 </resources>

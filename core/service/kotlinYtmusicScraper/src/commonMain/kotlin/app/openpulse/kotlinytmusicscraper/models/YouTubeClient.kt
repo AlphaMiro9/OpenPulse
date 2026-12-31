@@ -75,6 +75,24 @@ data class YouTubeClient(
                 xClientName = 3,
             )
 
+        /**
+         * YouTube's app for producers. It is given ready-to-play addresses up to 1080p for videos made
+         * for kids, which the extractors' clients are refused. Values follow yt-dlp's INNERTUBE_CLIENTS
+         * (master, 2026-12-31).
+         */
+        val IOS_PRODUCER =
+            YouTubeClient(
+                clientName = "IOS_PRODUCER",
+                clientVersion = "0.147.945",
+                deviceMake = "Apple",
+                deviceModel = "iPhone16,2",
+                userAgent = "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+                api_key = "",
+                osName = "iPhone",
+                osVersion = "18.3.2.22D82",
+                xClientName = 92,
+            )
+
         val WEB =
             YouTubeClient(
                 clientName = "WEB",

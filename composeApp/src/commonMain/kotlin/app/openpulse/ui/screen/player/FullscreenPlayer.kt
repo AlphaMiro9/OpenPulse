@@ -77,6 +77,7 @@ import app.openpulse.ui.component.ValueSlider
 import app.openpulse.ui.component.VideoSpeedButton
 import app.openpulse.ui.component.VideoSwipeIndicator
 import app.openpulse.ui.component.VideoVolumeControl
+import app.openpulse.ui.component.hidePointer
 import app.openpulse.ui.component.onMouseMove
 import app.openpulse.ui.component.rememberVideoSwipe
 import app.openpulse.ui.component.rememberVideoVolume
@@ -213,7 +214,8 @@ fun FullscreenPlayer(
                 onFullscreen = { navController.navigateUp() },
                 onActive = { activity++ },
             ).volumeWheel(volume) { activity++ }
-            .onMouseMove { activity++ },
+            .onMouseMove { activity++ }
+            .hidePointer(!showHideFullscreenOverlay),
     ) {
         MediaPlayerViewWithSubtitle(
             playerName = MAIN_PLAYER,

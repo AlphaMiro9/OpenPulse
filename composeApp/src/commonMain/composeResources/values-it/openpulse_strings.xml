@@ -144,6 +144,7 @@
     <string name="op_browse_moods">Atmosfere e generi</string>
     <string name="op_remove_recent_search">Rimuovi dalle ricerche recenti</string>
     <string name="op_update_check_failed">Impossibile cercare aggiornamenti. Controlla la connessione e riprova.</string>
+    <string name="op_update_not_for_debug">La versione di debug non si aggiorna da sola.</string>
     <string name="app_icon_glass">Vetro chiaro</string>
     <string name="app_icon_glass_dark">Vetro scuro</string>
     <string name="display_size">Dimensione schermo</string>
@@ -160,4 +161,5 @@
     <string name="op_channel_popular">Più popolari</string>
     <string name="op_channel_oldest">Meno recenti</string>
     <string name="op_channel_no_videos">Nessun video trovato.</string>
+    <string name="op_playback_not_possible">Riproduzione non possibile al momento. Forse YouTube non lo fornisce, o manca la connessione a internet (%1$s)</string>
 </resources>

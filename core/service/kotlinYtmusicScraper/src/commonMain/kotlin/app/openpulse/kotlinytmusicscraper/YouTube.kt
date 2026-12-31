@@ -9,6 +9,7 @@ import app.openpulse.kotlinytmusicscraper.extension.toListFormat
 import app.openpulse.kotlinytmusicscraper.extractor.ExtractSource
 import app.openpulse.kotlinytmusicscraper.extractor.contentLengthOf
 import app.openpulse.kotlinytmusicscraper.extractor.orderByAudioTrack
+import app.openpulse.kotlinytmusicscraper.extractor.playableAsIs
 import app.openpulse.kotlinytmusicscraper.models.AccountInfo
 import app.openpulse.kotlinytmusicscraper.models.AlbumItem
 import app.openpulse.kotlinytmusicscraper.models.Artist
@@ -112,10 +113,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
@@ -1710,6 +1713,30 @@ class YouTube {
             Logger.w(TAG, "YouTube client request failed for $videoId: ${it.message}")
         }.getOrNull()
 
+    /**
+     * Videos the extractors were refused and [kidsVideoPlayer] could play. Remembered while the app
+     * runs, so the second request (the sound) and the next play skip three attempts known to fail.
+     */
+    private val kidsVideos = MutableStateFlow(emptySet<String>())
+
+    /** A video made for kids, which the extractors' clients are refused; null unless it is playable. */
+    private suspend fun kidsVideoPlayer(videoId: String): PlayerResponse? =
+        runCatching {
+            val anonymousVisitorData = visitorData() ?: return@runCatching null
+            val response = ytMusic.kidsVideoPlayer(videoId, anonymousVisitorData).body<PlayerResponse>()
+            response.playableAsIs()?.takeIf { playable ->
+                val url = playable.streamingData?.adaptiveFormats?.firstNotNullOfOrNull { it.url }
+                url != null && !is403Url(url)
+            }
+        }.onFailure {
+            Logger.w(TAG, "Kids video request failed for $videoId: ${it.message}")
+        }.getOrNull()
+            ?.also {
+                kidsVideos.update { known -> known + videoId }
+                ExtractSource.record(videoId, "YouTube")
+                Logger.i(TAG, "$videoId: refused by the extractors, played as a video for kids")
+            }
+
     @OptIn(ExperimentalTime::class)
     suspend fun player(
         videoId: String,
@@ -1826,7 +1853,12 @@ class YouTube {
                 return@runCatching Triple(cpn, tempRes.asLiveStream(liveHlsUrl), MediaType.Video)
             }
 
-            val response = newPipePlayer(videoId, tempRes, preferredAudioLanguage)
+            val response =
+                if (videoId in kidsVideos.value) {
+                    kidsVideoPlayer(videoId) ?: newPipePlayer(videoId, tempRes, preferredAudioLanguage)
+                } else {
+                    newPipePlayer(videoId, tempRes, preferredAudioLanguage) ?: kidsVideoPlayer(videoId)
+                }?.let { it.copy(playbackTracking = tempRes.playbackTracking ?: it.playbackTracking) }
             if (response != null) {
                 decodedSigResponse = response
                 Logger.d(TAG, "YouTube Player found URL")

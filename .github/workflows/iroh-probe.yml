@@ -1,0 +1,23 @@
+name: iroh-Probe
+on:
+  push:
+    branches: [geraete-sync]
+    paths: ['scripts/iroh/**', '.github/workflows/iroh-probe.yml']
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/iroh/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iroh-${{ matrix.os }}
+          path: iroh-natives/

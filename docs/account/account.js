@@ -137,8 +137,12 @@ async function fill() {
       small(t('Neuer Anmeldelink', 'New sign-in link'), () => showInvite({ user: account.id }, t(`Mit diesem Link richtet ${account.name} die Anmeldung neu ein. Er gilt einmal und sieben Tage.`, `With this link ${account.name} sets up signing in again. It works once, for seven days.`))),
       small(t('Löschen', 'Delete'), () => removeAccount(account)),
     ])))));
+  // Alone there is nobody to manage, so the page says where the buttons will be. An admin always sees the owner.
+  if (accounts.length === 1) $('accounts').append(element('li', { class: 'soft' }, t('Noch niemand sonst. Lade oben jemanden ein: Neben jedem Konto kannst du dann den Rang ändern, sperren, einen neuen Anmeldelink machen und löschen.', 'Nobody else yet. Invite somebody above: next to each account you can then change the role, block, make a new sign-in link and delete.')));
   $('everything').replaceChildren(...all.lists.map((list) => entry(list, list.author, ...(isOwner ? [small(list.pinned ? t('Lösen', 'Unpin') : t('Anheften', 'Pin'), () => setPinned(list))] : []), small(t('Bearbeiten', 'Edit'), () => change(list)), small(t('Löschen', 'Delete'), () => remove(list)))));
-  if (!all.lists.length) $('everything').append(element('li', { class: 'soft' }, t('Noch keine.', 'None yet.')));
+  if (!all.lists.length) $('everything').append(element('li', { class: 'soft' }, isOwner
+    ? t('Noch keine. Hier kannst du später alle Charts bearbeiten, löschen und anheften.', 'None yet. Later you can edit, delete and pin all charts here.')
+    : t('Noch keine. Hier kannst du später alle Charts bearbeiten und löschen.', 'None yet. Later you can edit and delete all charts here.')));
   if (isOwner) await fillOverview(accounts, all.lists);
 }
 

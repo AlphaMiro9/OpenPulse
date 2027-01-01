@@ -1,4 +1,4 @@
-# OpenPulse in Rust
+# OpenPulse Rust
 
 The Windows version of OpenPulse, written in Rust. It stands beside the Kotlin app, looks like it, and keeps
 its own data in `~/.openpulse-rust`.
@@ -14,8 +14,9 @@ another data folder, for trying things out.
 
 | File | What it does |
 | --- | --- |
-| `src/ui.rs`, `assets/style.css` | The interface |
+| `src/ui.rs`, `src/ui/`, `assets/style.css` | The interface, with the settings and the videos part in files of their own |
 | `src/player.rs` | Playback and queue |
 | `src/youtube.rs` | Start page, search, playlists and streams |
+| `src/videos.rs` | YouTube videos: search, lists and channels |
 | `src/feed.rs`, `src/taste.rs` | The personal start page, worked out on the computer itself |
 | `src/store.rs` | Hearts, playlists and settings, in SQLite |

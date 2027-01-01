@@ -1,4 +1,4 @@
-//! OpenPulse for Windows in Rust. The Kotlin app beside it stays as it is.
+//! OpenPulse Rust: OpenPulse for Windows in Rust. The Kotlin app beside it stays as it is.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -8,6 +8,7 @@ mod player;
 mod store;
 mod taste;
 mod ui;
+mod videos;
 mod youtube;
 
 use base64::Engine;
@@ -20,14 +21,20 @@ use dioxus::prelude::*;
 const FONT: &[u8] = include_bytes!("../assets/poppins_medium.ttf");
 const STYLE: &str = include_str!("../assets/style.css");
 
+/// A video without a sharp cover is given a grey picture of this width; the plain cover then takes its place.
+const SCRIPT: &str = "addEventListener('load', event => {
+    const image = event.target;
+    if (image.naturalWidth === 120 && image.src.includes('/hq720.jpg')) image.src = image.src.replace('hq720', 'mqdefault');
+}, true);";
+
 fn main() {
     // The font travels inside the page, so the program stays a single file.
     let font = base64::engine::general_purpose::STANDARD.encode(FONT);
     let head = format!(
-        "<meta name=\"referrer\" content=\"no-referrer\"><style>@font-face{{font-family:Poppins;src:url(data:font/ttf;base64,{font})}}{STYLE}</style>"
+        "<meta name=\"referrer\" content=\"no-referrer\"><style>@font-face{{font-family:Poppins;src:url(data:font/ttf;base64,{font})}}{STYLE}</style><script>{SCRIPT}</script>"
     );
     let window = WindowBuilder::new()
-        .with_title("OpenPulse")
+        .with_title("OpenPulse Rust")
         .with_inner_size(LogicalSize::new(1280.0, 800.0))
         .with_min_inner_size(LogicalSize::new(760.0, 520.0));
     LaunchBuilder::desktop()

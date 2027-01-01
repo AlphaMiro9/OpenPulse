@@ -1,13 +1,20 @@
 //! The interface, laid out like the Kotlin app's Windows version: sizes and colours are taken from it.
 
+use dioxus::document;
 use dioxus::prelude::*;
+
+mod settings;
+mod videos;
 
 use crate::feed::{self, Artist, Feed, Mix};
 use crate::icons;
 use crate::player::{Command, Player, Repeat, Status, use_player};
 use crate::store::{self, Playlist};
 use crate::taste::MixKind;
+use crate::videos::{List, Narrow, Video};
 use crate::youtube::{self, Filter, Item, Kind, Page, Shelf, Song};
+use settings::{Choice, Question};
+use videos::{Tab, VideoMenu};
 
 #[derive(Debug, Clone, PartialEq)]
 enum View {
@@ -23,14 +30,21 @@ enum View {
     Mix(MixKind),
     /// Where favourite artists are picked.
     Artists,
+    Settings,
+    /// What the personal page builds on.
+    Learned,
+    /// A YouTube channel, by its id.
+    Channel(String),
     Online { kind: Kind, id: String },
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Dialog {
     Create,
     Rename(Playlist),
     Delete(Playlist),
+    Choose(Choice),
+    Ask(Question),
 }
 
 /// The menu of one song, open at a point of the window.
@@ -59,6 +73,20 @@ struct State {
     menu: Signal<Option<Menu>>,
     queue_open: Signal<bool>,
     notice: Signal<Option<String>>,
+    /// Counted up whenever a setting changes, so what depends on one reads it again.
+    settings: Signal<u32>,
+    /// What is typed into the search of the settings.
+    sought: Signal<String>,
+    tab: Signal<Tab>,
+    video_typed: Signal<String>,
+    /// The lists of videos loaded so far.
+    lists: Signal<Vec<(Tab, Result<List, String>)>>,
+    /// The list the video that plays was started from, with more about each than the queue knows.
+    playing_list: Signal<Vec<Video>>,
+    video_menu: Signal<Option<VideoMenu>>,
+    /// Whether the picture of a playing video is open, and whether it fills the screen.
+    watching: Signal<bool>,
+    full: Signal<bool>,
 }
 
 impl State {
@@ -91,6 +119,22 @@ impl State {
         }
     }
 
+    fn set(mut self, name: &str, value: &str) {
+        if !store::set_setting(name, value) {
+            self.say("Das liess sich nicht speichern");
+        }
+        self.settings += 1;
+    }
+
+    fn choose(mut self, title: &'static str, options: Vec<(String, String)>, chosen: &str, done: Callback<String>) {
+        self.dialog.set(Some(Dialog::Choose(Choice { title, options, chosen: chosen.to_owned(), done })));
+    }
+
+    /// Does it only after a yes.
+    fn ask(mut self, title: &'static str, text: &'static str, action: &'static str, done: Callback<()>) {
+        self.dialog.set(Some(Dialog::Ask(Question { title, text, action, done })));
+    }
+
     fn say(mut self, text: &str) {
         self.notice.set(Some(text.to_owned()));
     }
@@ -120,7 +164,17 @@ pub fn App() -> Element {
         menu: Signal::new(None),
         queue_open: Signal::new(false),
         notice: Signal::new(None),
+        settings: Signal::new(0),
+        sought: Signal::new(String::new()),
+        tab: Signal::new(videos::start_tab()),
+        video_typed: Signal::new(String::new()),
+        lists: Signal::new(Vec::new()),
+        playing_list: Signal::new(Vec::new()),
+        video_menu: Signal::new(None),
+        watching: Signal::new(false),
+        full: Signal::new(false),
     });
+    use_hook(settings::apply_zoom);
     use_future(move || async move { state.home.set(Some(youtube::home().await)) });
     // One selection as long as the app runs, another one the next time.
     let seed = use_hook(|| std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0));
@@ -144,6 +198,25 @@ pub fn App() -> Element {
             state.say(&problem);
         }
     });
+    // A video counts as watched from its first picture on, not when it is only left over from last time.
+    let mut noted = use_signal(String::new);
+    use_effect(move || {
+        if (playing.status)() != Status::Playing {
+            return;
+        }
+        if let Some(song) = playing.song().filter(|song| song.video && song.id != *noted.peek()) {
+            let known = state.playing_list.peek().iter().find(|video| video.id == song.id).cloned();
+            store::watch(&known.or_else(|| store::video(&song.id)).unwrap_or_else(|| Video::of(&song)));
+            noted.set(song.id);
+            state.library += 1;
+        }
+    });
+    // Music after a video has no picture, nor has an empty queue.
+    use_effect(move || {
+        if (state.watching)() && playing.song().is_none_or(|song| !song.video) {
+            videos::leave_watching(&mut state);
+        }
+    });
     // A notice goes by itself; a newer one gets its full time.
     use_resource(move || async move {
         if (state.notice)().is_some() {
@@ -154,13 +227,36 @@ pub fn App() -> Element {
 
     let view = state.view();
     let shown = playing.song().is_some();
+    let watched = playing.song().filter(|song| song.video && (state.watching)());
+    (state.settings)();
+    let plain = store::setting("system_font").as_deref() == Some("on");
     rsx! {
         div {
-            class: "window",
+            class: if plain { "window plain-font" } else { "window" },
+            style: settings::accent_style(),
             tabindex: "-1",
             onkeydown: move |event| {
+                let step = match event.key() {
+                    Key::Character(key) if event.modifiers().ctrl() => match key.as_str() {
+                        "+" | "=" => Some(1),
+                        "-" => Some(-1),
+                        "0" => Some(0),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                if let Some(step) = step {
+                    event.prevent_default();
+                    return settings::step_zoom(state, step);
+                }
+                let open = state.dialog.peek().is_some() || state.video_menu.peek().is_some();
+                let watching = (state.watching)() && playing.song().is_some_and(|song| song.video);
+                if watching && !open && videos::watch_key(state, playing, &event.key()) {
+                    return event.prevent_default();
+                }
                 match event.key() {
                     Key::Escape => {
+                        state.video_menu.set(None);
                         state.menu.set(None);
                         state.dialog.set(None);
                         state.queue_open.set(false);
@@ -182,7 +278,10 @@ pub fn App() -> Element {
                     div { class: "page", key: "{view:?}",
                         match view {
                             View::Start | View::Music => rsx! { Start {} },
-                            View::Videos => rsx! { Empty { icon: icons::PLAY_CIRCLE, text: "Videos kommen in einem späteren Schritt" } },
+                            View::Videos => rsx! { videos::Videos {} },
+                            View::Channel(id) => rsx! { videos::ChannelView { id } },
+                            View::Settings => rsx! { settings::Settings {} },
+                            View::Learned => rsx! { settings::Learned {} },
                             View::Search => rsx! { Search {} },
                             View::Library => rsx! { Library {} },
                             View::Liked => rsx! { Collection { title: "Favoriten", icon: icons::FAVORITE, colour: "#d50000", plays: false } },
@@ -196,17 +295,26 @@ pub fn App() -> Element {
                     }
                 }
             }
-            if (state.queue_open)() && shown {
+            if (state.queue_open)() && shown && watched.is_none() {
                 Queue {}
             }
-            if shown {
+            if let Some(song) = watched.clone() {
+                videos::Watch { song }
+            } else if shown {
                 Capsule {}
+            }
+            if let Some(menu) = (state.video_menu)() {
+                videos::VideoMenuBox { menu }
             }
             if let Some(menu) = (state.menu)() {
                 SongMenu { menu }
             }
             if let Some(dialog) = (state.dialog)() {
-                DialogBox { dialog }
+                match dialog {
+                    Dialog::Choose(choice) => rsx! { settings::ChoiceBox { choice } },
+                    Dialog::Ask(question) => rsx! { settings::QuestionBox { question } },
+                    dialog => rsx! { DialogBox { dialog } },
+                }
             }
             if let Some(text) = (state.notice)() {
                 div { class: "notice glass", role: "status", "{text}" }
@@ -368,10 +476,14 @@ fn Cover(thumb: String, title: String) -> Element {
 }
 
 fn colours(title: &str) -> (String, String) {
-    // Java's string hash, so both apps come to the same colours.
-    let hash = title.encode_utf16().fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(unit.into()));
+    let hash = hash(title);
     let hue = |byte: i32| f64::from(byte & 0xff) / 255.0 * 360.0;
     (hsv(hue(hash), 0.7, 0.9), hsv(hue(hash >> 8), 0.7, 0.85))
+}
+
+/// Java's string hash, so both apps come to the same colours.
+fn hash(text: &str) -> i32 {
+    text.encode_utf16().fold(0, |hash, unit| hash.wrapping_mul(31).wrapping_add(unit.into()))
 }
 
 fn hsv(hue: f64, saturation: f64, value: f64) -> String {
@@ -385,31 +497,57 @@ fn hsv(hue: f64, saturation: f64, value: f64) -> String {
 #[component]
 fn TopBar() -> Element {
     let mut state = app();
-    let on_search = state.view() == View::Search;
+    let view = state.view();
+    let on_search = view == View::Search;
+    // One field, for what the page is about.
+    let videos = matches!(view, View::Videos | View::Channel(_));
+    let (hint, mut typed) = match view {
+        View::Settings => ("Einstellungen durchsuchen", state.sought),
+        _ if videos => ("YouTube-Videos suchen", state.video_typed),
+        _ => ("Was möchtest du hören oder sehen?", state.typed),
+    };
+    let searching_music = !videos && view != View::Settings;
     let mut search = move || {
-        let text = state.typed.cloned().trim().to_owned();
-        if !text.is_empty() {
+        let text = typed.cloned().trim().to_owned();
+        if text.is_empty() {
+        } else if videos {
+            let narrow = match &*state.tab.peek() {
+                Tab::Search(_, narrow) => *narrow,
+                _ => Narrow::default(),
+            };
+            state.tab.set(Tab::Search(text, narrow));
+            state.open(View::Videos);
+        } else if searching_music {
             state.searched.set(text);
             state.open(View::Search);
         }
     };
+    let searched = videos && matches!(*state.tab.read(), Tab::Search(..)) && state.view() == View::Videos;
     rsx! {
         header {
             button {
                 class: "round glass",
                 aria_label: "Zurück",
                 disabled: state.views.read().len() < 2,
-                onclick: move |_| state.back(),
+                onclick: move |_| {
+                    if searched {
+                        // First back from what was found to the lists.
+                        state.video_typed.set(String::new());
+                        state.tab.set(videos::start_tab());
+                    } else {
+                        state.back();
+                    }
+                },
                 Icon { shape: icons::ARROW_BACK_IOS_NEW, size: 18 }
             }
             div { class: "field glass",
                 Icon { shape: icons::SEARCH, size: 22 }
                 input {
-                    placeholder: "Was möchtest du hören oder sehen?",
-                    value: "{state.typed}",
-                    oninput: move |event| state.typed.set(event.value()),
+                    placeholder: hint,
+                    value: "{typed}",
+                    oninput: move |event| typed.set(event.value()),
                     onfocus: move |_| {
-                        if !on_search {
+                        if searching_music && !on_search {
                             state.open(View::Search);
                         }
                     },
@@ -421,14 +559,30 @@ fn TopBar() -> Element {
                         }
                     },
                 }
-                if !state.typed.read().is_empty() {
-                    button { class: "plain", aria_label: "Leeren", onclick: move |_| state.typed.set(String::new()),
+                if !typed.read().is_empty() {
+                    button { class: "plain", aria_label: "Leeren", onclick: move |_| typed.set(String::new()),
                         Icon { shape: icons::CLOSE, size: 20 }
                     }
                 }
             }
-            button { class: "round glass", aria_label: "Neue Playlist", title: "Neue Playlist", onclick: move |_| state.dialog.set(Some(Dialog::Create)),
-                Icon { shape: icons::ADD }
+            if videos {
+                button { class: "round glass", aria_label: "Neu laden", title: "Neu laden", onclick: move |_| {
+                    let tab = state.tab.cloned();
+                    state.lists.write().retain(|(other, _)| *other != tab);
+                },
+                    Icon { shape: icons::REFRESH }
+                }
+            }
+            div { class: "pair glass",
+                button { aria_label: "Neue Playlist", title: "Neue Playlist", onclick: move |_| state.dialog.set(Some(Dialog::Create)),
+                    Icon { shape: icons::ADD }
+                }
+                button { aria_label: "Einstellungen", title: "Einstellungen", onclick: move |_| {
+                    state.sought.set(String::new());
+                    state.open(View::Settings);
+                },
+                    Icon { shape: icons::SETTINGS }
+                }
             }
         }
     }
@@ -449,7 +603,7 @@ fn Start() -> Element {
         for (index, row) in feed.rows.iter().enumerate() {
             FeedRow { key: "feed-{index}", row: row.clone() }
         }
-        if feed.rows.is_empty() {
+        if feed.rows.is_empty() && store::is_on("personal") {
             button { class: "invite glass", onclick: move |_| state.open(View::Artists),
                 Icon { shape: icons::FAVORITE }
                 span { class: "about",
@@ -1019,7 +1173,7 @@ fn Loading() -> Element {
 }
 
 #[component]
-fn Empty(icon: (&'static str, &'static str), text: &'static str) -> Element {
+fn Empty(icon: (&'static str, &'static str), #[props(into)] text: String) -> Element {
     rsx! { div { class: "middle", Icon { shape: icon, size: 48 } p { "{text}" } } }
 }
 
@@ -1039,7 +1193,6 @@ fn Problem(text: String, retry: EventHandler<MouseEvent>) -> Element {
 fn Capsule() -> Element {
     let mut state = app();
     let player = player();
-    let mut before_mute = use_signal(|| 1.0);
     let Some(song) = player.song() else { return rsx! {} };
     let (second, length) = (player.time)();
     let part = if length > 0.0 { (second / length * 100.0).clamp(0.0, 100.0) } else { 0.0 };
@@ -1048,7 +1201,6 @@ fn Capsule() -> Element {
         store::is_liked(&song.id)
     };
     let repeat = (player.repeat)();
-    let volume = (player.volume)();
     let hearted = song.clone();
     rsx! {
         footer { class: "capsule glass",
@@ -1106,37 +1258,52 @@ fn Capsule() -> Element {
                     onclick: move |_| state.changed(store::set_liked(&hearted, !liked)),
                     Icon { shape: if liked { icons::FAVORITE } else { icons::FAVORITE_BORDER } }
                 }
+                if song.video {
+                    button { class: "plain", aria_label: "Video zeigen", title: "Video zeigen", onclick: move |_| state.watching.set(true),
+                        Icon { shape: icons::PLAY_CIRCLE }
+                    }
+                }
                 button { class: if (state.queue_open)() { "plain on" } else { "plain" }, aria_label: "Warteschlange", onclick: move |_| state.queue_open.toggle(),
                     Icon { shape: icons::QUEUE_MUSIC }
                 }
-                div { class: "volume",
-                    button { class: "plain", aria_label: if volume > 0.0 { "Ton aus" } else { "Ton ein" }, 
-                        onclick: move |_| {
-                            if volume > 0.0 {
-                                before_mute.set(volume);
-                            }
-                            player.tell.send(Command::Volume(if volume > 0.0 { 0.0 } else { before_mute() }));
-                        },
-                        Icon { shape: if volume == 0.0 { icons::VOLUME_OFF } else if volume < 0.5 { icons::VOLUME_DOWN } else { icons::VOLUME_UP } }
-                    }
-                    input {
-                        class: "line",
-                        r#type: "range",
-                        aria_label: "Lautstärke",
-                        min: "0",
-                        max: "100",
-                        style: "--part: {volume * 100.0}%",
-                        value: "{volume * 100.0}",
-                        oninput: move |event| {
-                            if let Ok(volume) = event.value().parse::<f64>() {
-                                player.tell.send(Command::Volume(volume / 100.0));
-                            }
-                        },
-                    }
-                }
+                Volume {}
                 button { class: "plain", aria_label: "Wiedergabe schliessen", onclick: move |_| player.tell.send(Command::Close),
                     Icon { shape: icons::CLOSE }
                 }
+            }
+        }
+    }
+}
+
+#[component]
+fn Volume() -> Element {
+    let player = player();
+    let mut before_mute = use_signal(|| 1.0);
+    let volume = (player.volume)();
+    rsx! {
+        div { class: "volume",
+            button { class: "plain", aria_label: if volume > 0.0 { "Ton aus" } else { "Ton ein" }, 
+                onclick: move |_| {
+                    if volume > 0.0 {
+                        before_mute.set(volume);
+                    }
+                    player.tell.send(Command::Volume(if volume > 0.0 { 0.0 } else { before_mute() }));
+                },
+                Icon { shape: if volume == 0.0 { icons::VOLUME_OFF } else if volume < 0.5 { icons::VOLUME_DOWN } else { icons::VOLUME_UP } }
+            }
+            input {
+                class: "line",
+                r#type: "range",
+                aria_label: "Lautstärke",
+                min: "0",
+                max: "100",
+                style: "--part: {volume * 100.0}%",
+                value: "{volume * 100.0}",
+                oninput: move |event| {
+                    if let Ok(volume) = event.value().parse::<f64>() {
+                        player.tell.send(Command::Volume(volume / 100.0));
+                    }
+                },
             }
         }
     }
@@ -1267,7 +1434,7 @@ fn SongMenu(menu: Menu) -> Element {
                     button {
                         key: "{what}",
                         onclick: move |_| {
-                            state.changed(store::set_hidden(&id, !hidden));
+                            state.changed(if hidden { store::unhide(&id) } else { store::hide(&id, &song()) });
                             state.feed_wanted += 1;
                             state.say(if hidden { "Wird wieder vorgeschlagen" } else { "Wird nicht mehr vorgeschlagen" });
                             close();
@@ -1296,6 +1463,7 @@ fn DialogBox(dialog: Dialog) -> Element {
         Dialog::Create => ("Neue Playlist".to_owned(), "Erstellen"),
         Dialog::Rename(_) => ("Playlist umbenennen".to_owned(), "Speichern"),
         Dialog::Delete(list) => (format!("„{}“ löschen?", list.title), "Löschen"),
+        Dialog::Choose(_) | Dialog::Ask(_) => return rsx! {},
     };
     let finish = use_callback(move |()| {
         let title = name.read().trim().to_owned();
@@ -1312,6 +1480,7 @@ fn DialogBox(dialog: Dialog) -> Element {
                 }
                 done
             }
+            Dialog::Choose(_) | Dialog::Ask(_) => return,
         };
         state.changed(done);
         state.dialog.set(None);

@@ -1,4 +1,4 @@
-//! What the user keeps: liked songs, own playlists, plays and a few settings, in one SQLite file.
+//! What the user keeps: liked songs, own playlists, plays, videos and the settings, in one SQLite file.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use rusqlite::{Connection, OptionalExtension, Result, params};
 
 use crate::taste::Listen;
+use crate::videos::{Channel, Video};
 use crate::youtube::Song;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +85,9 @@ pub fn history() -> History {
 /// Writes down how long a song has been heard so far. `row` is what the last call for this playing
 /// returned; `left` is whether the listener is done with it, so leaving early says something.
 pub fn note_listen(row: Option<i64>, song: &Song, heard: f64, length: f64, left: bool) -> Option<i64> {
+    if !is_on("listening") {
+        return None;
+    }
     let mut noted = row;
     write(|store| {
         noted = Some(store.note_listen(row, song, heard, length, left)?);
@@ -102,9 +106,64 @@ pub fn is_hidden(id: &str) -> bool {
     read(|store| store.file.query_row("SELECT EXISTS (SELECT 1 FROM hidden WHERE id = ?1)", [id], |row| row.get(0)))
 }
 
-pub fn set_hidden(id: &str, hidden: bool) -> bool {
-    let change = if hidden { "INSERT OR IGNORE INTO hidden VALUES (?1)" } else { "DELETE FROM hidden WHERE id = ?1" };
-    write(|store| store.file.execute(change, [id]).map(|_| ()))
+/// `id` is the song's own or its artist's.
+pub fn hide(id: &str, song: &Song) -> bool {
+    write(|store| store.hide(id, song))
+}
+
+pub fn unhide(id: &str) -> bool {
+    write(|store| store.file.execute("DELETE FROM hidden WHERE id = ?1", [id]).map(|_| ()))
+}
+
+/// What is not suggested: its id and its name.
+pub fn hidden() -> Vec<(String, String)> {
+    read(Store::hidden)
+}
+
+/// The suggestions start from nothing; hearts, playlists and what was heard stay.
+pub fn forget_taste() -> bool {
+    write(|store| store.forget_taste())
+}
+
+/// Every listen goes, and with them the songs that are in no list.
+pub fn clear_listens() -> bool {
+    write(|store| store.clear_listens())
+}
+
+pub fn watch_later() -> Vec<Video> {
+    read(|store| store.videos("saved_at"))
+}
+
+pub fn watched() -> Vec<Video> {
+    read(|store| store.videos("watched_at"))
+}
+
+pub fn video(id: &str) -> Option<Video> {
+    read(|store| store.video(id))
+}
+
+pub fn is_saved(id: &str) -> bool {
+    read(|store| store.file.query_row("SELECT EXISTS (SELECT 1 FROM video WHERE id = ?1 AND saved_at IS NOT NULL)", [id], |row| row.get(0)))
+}
+
+pub fn save_video(video: &Video, saved: bool) -> bool {
+    write(|store| store.mark_video(video, "saved_at", saved))
+}
+
+pub fn watch(video: &Video) -> bool {
+    is_on("listening") && write(|store| store.mark_video(video, "watched_at", true))
+}
+
+pub fn clear_watched() -> bool {
+    write(|store| store.file.execute_batch("UPDATE video SET watched_at = NULL; DELETE FROM video WHERE saved_at IS NULL"))
+}
+
+pub fn channels() -> Vec<Channel> {
+    read(Store::channels)
+}
+
+pub fn follow(channel: &Channel, follow: bool) -> bool {
+    write(|store| store.follow(channel, follow))
 }
 
 pub fn playlists() -> Vec<Playlist> {
@@ -144,6 +203,25 @@ pub fn set_setting(name: &str, value: &str) -> bool {
     write(|store| store.set_setting(name, value))
 }
 
+/// A switch of the settings; all of them are on until turned off.
+pub fn is_on(name: &str) -> bool {
+    setting(name).as_deref() != Some("off")
+}
+
+/// The size of a file, or of all files in a folder, in bytes.
+pub fn size(path: &std::path::Path) -> u64 {
+    let Ok(about) = path.metadata() else { return 0 };
+    if !about.is_dir() {
+        return about.len();
+    }
+    path.read_dir().into_iter().flatten().flatten().map(|entry| size(&entry.path())).sum()
+}
+
+/// Back to what it is without the user's choice.
+pub fn unset(name: &str) -> bool {
+    write(|store| store.file.execute("DELETE FROM setting WHERE name = ?1", [name]).map(|_| ()))
+}
+
 struct Store {
     file: Connection,
 }
@@ -174,6 +252,14 @@ impl Store {
                  song TEXT NOT NULL REFERENCES song(id)
              );
              CREATE INDEX IF NOT EXISTS playlist_song_playlist ON playlist_song(playlist);
+             CREATE TABLE IF NOT EXISTS video (
+                 id TEXT PRIMARY KEY, title TEXT NOT NULL, channel TEXT NOT NULL,
+                 channel_id TEXT NOT NULL, face TEXT NOT NULL, length INTEGER NOT NULL,
+                 views INTEGER, at INTEGER, saved_at INTEGER, watched_at INTEGER
+             );
+             CREATE TABLE IF NOT EXISTS channel (
+                 id TEXT PRIMARY KEY, name TEXT NOT NULL, face TEXT NOT NULL
+             );
              CREATE TABLE IF NOT EXISTS setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);",
         )?;
         Ok(Self { file })
@@ -202,6 +288,7 @@ impl Store {
                     thumb: row.get(3)?,
                     length: row.get(4)?,
                     artist_id: row.get(5)?,
+                    video: false,
                 })
             })?
             .collect()
@@ -257,22 +344,105 @@ impl Store {
 
     fn history(&self) -> Result<History> {
         let now = self.now()?;
+        // Nothing from before the suggestions were last reset.
+        let reset = self.setting("taste_from")?.and_then(|text| text.parse().ok()).unwrap_or(0);
         // Closing the app in the middle of a song is no verdict on it, so that one counts only from half on.
         let listens = self
             .file
             .prepare("SELECT song, at, heard, length FROM listen WHERE at > ?1 AND (done OR heard * 2 >= length)")?
-            .query_map([now - 365 * 86400], |row| {
+            .query_map([reset.max(now - 365 * 86400)], |row| {
                 Ok(Listen { song: row.get(0)?, at: row.get(1)?, heard: row.get(2)?, length: row.get(3)? })
             })?
             .collect::<Result<_>>()?;
         let hearts = self
             .file
-            .prepare("SELECT id, liked_at FROM song WHERE liked_at IS NOT NULL")?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .prepare("SELECT id, liked_at FROM song WHERE liked_at > ?1")?
+            .query_map([reset], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect::<Result<_>>()?;
         let hidden = self.file.prepare("SELECT id FROM hidden")?.query_map([], |row| row.get(0))?.collect::<Result<_>>()?;
         let songs = self.songs("", [])?.into_iter().map(|song| (song.id.clone(), song)).collect();
         Ok(History { now, listens, hearts, songs, hidden })
+    }
+
+    fn hide(&self, id: &str, song: &Song) -> Result<()> {
+        // Its row is where the name comes from later.
+        self.keep(song)?;
+        self.file.execute("INSERT OR IGNORE INTO hidden VALUES (?1)", [id])?;
+        Ok(())
+    }
+
+    fn hidden(&self) -> Result<Vec<(String, String)>> {
+        self.file
+            .prepare(
+                "SELECT id, COALESCE((SELECT title FROM song WHERE song.id = hidden.id),
+                                     (SELECT artist FROM song WHERE artist_id = hidden.id LIMIT 1), 'Unbekannt')
+                 FROM hidden ORDER BY hidden.rowid DESC",
+            )?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
+    fn forget_taste(&mut self) -> Result<()> {
+        let now = self.now()?;
+        let change = self.file.transaction()?;
+        change.execute_batch("DELETE FROM hidden; DELETE FROM setting WHERE name IN ('artists', 'new_mix')")?;
+        change.execute("INSERT OR REPLACE INTO setting VALUES ('taste_from', ?1)", [now.to_string()])?;
+        change.commit()
+    }
+
+    fn clear_listens(&mut self) -> Result<()> {
+        let change = self.file.transaction()?;
+        change.execute_batch(
+            "DELETE FROM listen;
+             DELETE FROM song WHERE liked_at IS NULL
+                 AND id NOT IN (SELECT song FROM playlist_song)
+                 AND id NOT IN (SELECT id FROM hidden)
+                 AND artist_id NOT IN (SELECT id FROM hidden);",
+        )?;
+        change.commit()
+    }
+
+    /// The videos with a time in this column, the latest first.
+    fn videos(&self, column: &str) -> Result<Vec<Video>> {
+        self.file
+            .prepare(&format!("SELECT {VIDEO} FROM video WHERE {column} IS NOT NULL ORDER BY {column} DESC LIMIT 500"))?
+            .query_map([], read_video)?
+            .collect()
+    }
+
+    fn video(&self, id: &str) -> Result<Option<Video>> {
+        self.file.query_row(&format!("SELECT {VIDEO} FROM video WHERE id = ?1"), [id], read_video).optional()
+    }
+
+    fn mark_video(&self, video: &Video, column: &str, on: bool) -> Result<()> {
+        self.file.execute(
+            "INSERT INTO video (id, title, channel, channel_id, face, length, views, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             ON CONFLICT (id) DO UPDATE SET views = COALESCE(excluded.views, views), length = MAX(excluded.length, length)",
+            params![video.id, video.title, video.channel.name, video.channel.id, video.channel.face, video.length, video.views, video.at],
+        )?;
+        // Two in one second still keep their order.
+        self.file.execute(
+            &format!("UPDATE video SET {column} = CASE WHEN ?2 THEN (SELECT MAX(?3, COALESCE(MAX({column}), 0) + 1) FROM video) END WHERE id = ?1"),
+            params![video.id, on, self.now()?],
+        )?;
+        self.file.execute("DELETE FROM video WHERE saved_at IS NULL AND watched_at IS NULL", [])?;
+        Ok(())
+    }
+
+    fn channels(&self) -> Result<Vec<Channel>> {
+        self.file
+            .prepare("SELECT id, name, face FROM channel ORDER BY name COLLATE NOCASE")?
+            .query_map([], |row| Ok(Channel { id: row.get(0)?, name: row.get(1)?, face: row.get(2)? }))?
+            .collect()
+    }
+
+    fn follow(&self, channel: &Channel, follow: bool) -> Result<()> {
+        if follow {
+            self.file.execute("INSERT OR REPLACE INTO channel VALUES (?1, ?2, ?3)", [&channel.id, &channel.name, &channel.face])?;
+        } else {
+            self.file.execute("DELETE FROM channel WHERE id = ?1", [&channel.id])?;
+        }
+        Ok(())
     }
 
     fn playlists(&self) -> Result<Vec<Playlist>> {
@@ -345,6 +515,20 @@ impl Store {
     }
 }
 
+const VIDEO: &str = "id, title, channel, channel_id, face, length, views, at";
+
+fn read_video(row: &rusqlite::Row) -> Result<Video> {
+    Ok(Video {
+        id: row.get(0)?,
+        title: row.get(1)?,
+        channel: Channel { name: row.get(2)?, id: row.get(3)?, face: row.get(4)? },
+        length: row.get(5)?,
+        views: row.get(6)?,
+        at: row.get(7)?,
+        live: false,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,6 +588,54 @@ mod tests {
         }
         assert_eq!(ids(store.most_played().unwrap()), ["b", "a"]);
         assert!(store.is_liked("a").unwrap());
+    }
+
+    #[test]
+    fn a_reset_forgets_the_taste_and_keeps_the_library() {
+        let mut store = store();
+        store.set_liked(&song("a"), true).unwrap();
+        store.note_listen(None, &song("a"), 200.0, 200.0, true).unwrap();
+        store.hide("b", &song("b")).unwrap();
+        assert_eq!(store.hidden().unwrap(), [("b".to_owned(), "B".to_owned())]);
+        store.forget_taste().unwrap();
+        let history = store.history().unwrap();
+        assert!(history.listens.is_empty() && history.hidden.is_empty());
+        assert_eq!(ids(store.likes().unwrap()), ["a"]);
+        assert_eq!(ids(store.most_played().unwrap()), ["a"]);
+    }
+
+    #[test]
+    fn clearing_what_was_heard_keeps_hearts_playlists_and_hidden_names() {
+        let mut store = store();
+        let list = store.create_playlist("Mix").unwrap();
+        store.add_to_playlist(list, &song("a")).unwrap();
+        store.set_liked(&song("b"), true).unwrap();
+        store.hide("c", &song("c")).unwrap();
+        for id in ["a", "b", "c", "d"] {
+            store.note_listen(None, &song(id), 200.0, 200.0, true).unwrap();
+        }
+        store.clear_listens().unwrap();
+        assert!(store.most_played().unwrap().is_empty());
+        let mut left: Vec<String> = store.history().unwrap().songs.into_keys().collect();
+        left.sort();
+        assert_eq!(left, ["a", "b", "c"]);
+    }
+
+    #[test]
+    fn a_video_is_kept_while_it_is_saved_or_watched() {
+        let store = store();
+        let video = |id: &str| Video { id: id.into(), ..Video::default() };
+        store.mark_video(&video("a"), "saved_at", true).unwrap();
+        store.mark_video(&video("a"), "watched_at", true).unwrap();
+        store.mark_video(&video("b"), "watched_at", true).unwrap();
+        store.mark_video(&video("a"), "watched_at", true).unwrap();
+        let ids = |column| store.videos(column).unwrap().into_iter().map(|video| video.id).collect::<Vec<_>>();
+        assert_eq!(ids("watched_at"), ["a", "b"]);
+        store.mark_video(&video("a"), "saved_at", false).unwrap();
+        assert!(ids("saved_at").is_empty());
+        assert_eq!(ids("watched_at"), ["a", "b"]);
+        store.mark_video(&video("a"), "watched_at", false).unwrap();
+        assert!(store.video("a").unwrap().is_none());
     }
 
     #[test]

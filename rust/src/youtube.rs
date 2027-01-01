@@ -23,6 +23,9 @@ pub struct Song {
     /// The main artist's page; empty when unknown.
     #[serde(default)]
     pub artist_id: String,
+    /// From the videos part: it has a picture, and is no music to learn from.
+    #[serde(default)]
+    pub video: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -69,6 +72,18 @@ pub struct Stream {
     pub url: String,
     /// 1.0, or less for a song mastered louder than YouTube plays it.
     pub gain: f64,
+    /// The moving pictures, one for each size, the largest first.
+    pub pictures: Vec<Picture>,
+}
+
+/// A picture without sound.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picture {
+    /// "1080p60", as YouTube calls it.
+    pub label: String,
+    /// The number in it.
+    pub size: u32,
+    pub url: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -99,7 +114,12 @@ impl Filter {
 
 // ===== Requests =====
 
-fn http() -> &'static Client {
+/// The country whose start page and charts are shown.
+pub fn country() -> String {
+    crate::store::setting("country").unwrap_or_else(|| "CH".to_owned())
+}
+
+pub fn http() -> &'static Client {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         Client::builder()
@@ -126,7 +146,7 @@ async fn visitor() -> Result<&'static str, String> {
 }
 
 fn web(name: &str, version: &str) -> Value {
-    json!({"clientName": name, "clientVersion": version, "hl": "de", "gl": "CH"})
+    json!({"clientName": name, "clientVersion": version, "hl": "de", "gl": country()})
 }
 
 async fn send(url: &str, agent: &str, visitor: Option<&str>, body: &Value) -> Result<Value, String> {
@@ -162,6 +182,15 @@ async fn music(path: &str, mut body: Value) -> Result<Value, String> {
     client["visitorData"] = visitor.into();
     body["context"] = json!({"client": client});
     send(&format!("{MUSIC}/{path}"), BROWSER, Some(visitor), &body).await
+}
+
+/// A request to youtube.com itself, for the videos part.
+pub async fn youtube(path: &str, mut body: Value) -> Result<Value, String> {
+    let visitor = visitor().await?;
+    let mut client = web("WEB", "2.20261210.01.00");
+    client["visitorData"] = visitor.into();
+    body["context"] = json!({"client": client});
+    send(&format!("{YOUTUBE}/{path}"), BROWSER, Some(visitor), &body).await
 }
 
 // ===== What the app asks for =====
@@ -249,6 +278,7 @@ pub async fn radio(id: &str) -> Result<Vec<Song>, String> {
                 thumb: image(row),
                 length: text(&row["lengthText"]),
                 artist_id: artist_id(&row["longBylineText"]),
+                video: false,
             })
         })
         .collect())
@@ -257,7 +287,7 @@ pub async fn radio(id: &str) -> Result<Vec<Song>, String> {
 /// The artists heard most, here first and then in the whole world.
 pub async fn top_artists() -> Vec<Item> {
     let mut found: Vec<Item> = Vec::new();
-    for country in ["CH", "ZZ"] {
+    for country in [country().as_str(), "ZZ"] {
         let body = json!({"browseId": "FEmusic_charts", "formData": {"selectedValues": [country]}});
         let Ok(answer) = music("browse", body).await else { continue };
         for item in shelves(&answer).into_iter().flat_map(|shelf| shelf.items) {
@@ -267,6 +297,18 @@ pub async fn top_artists() -> Vec<Item> {
         }
     }
     found
+}
+
+/// The music videos most watched in the country.
+pub async fn video_charts() -> Result<Vec<Song>, String> {
+    let answer = music("browse", json!({"browseId": "FEmusic_charts", "formData": {"selectedValues": [country()]}})).await?;
+    // The last of its lists is the longest.
+    let lists = shelves(&answer).into_iter().flat_map(|shelf| shelf.items).filter_map(|item| match item {
+        Item::Page { kind: Kind::Playlist, id, .. } => Some(id),
+        _ => None,
+    });
+    let list = lists.last().ok_or("Für dieses Land gibt es keine Charts")?;
+    Ok(page(&list).await?.songs)
 }
 
 /// Clients that are given ready-to-play addresses, the best first.
@@ -314,7 +356,7 @@ async fn ask(player: &Player, id: &str) -> Result<Stream, String> {
             "clientName": player.name, "clientVersion": player.version,
             "deviceMake": "Apple", "deviceModel": player.model,
             "osName": player.system, "osVersion": player.system_version,
-            "hl": "de", "gl": "CH", "visitorData": visitor,
+            "hl": "de", "gl": country(), "visitorData": visitor,
         }},
         "videoId": id, "contentCheckOk": true, "racyCheckOk": true,
     });
@@ -337,30 +379,55 @@ async fn ask(player: &Player, id: &str) -> Result<Stream, String> {
         let reason = status["reason"].as_str().unwrap_or("Dieses Lied lässt sich nicht abspielen");
         return Err(reason.to_owned());
     }
-    sound(&answer).ok_or_else(|| "YouTube gab keinen Ton für dieses Lied".to_owned())
+    sound(&answer, crate::store::setting("quality").as_deref() == Some("low")).ok_or_else(|| "YouTube gab keinen Ton für dieses Lied".to_owned())
 }
 
 /// The best sound of a player answer, in the original language where there are several.
-fn sound(answer: &Value) -> Option<Stream> {
+fn sound(answer: &Value, low: bool) -> Option<Stream> {
     let best = answer["streamingData"]["adaptiveFormats"]
         .as_array()?
         .iter()
         .filter(|format| format["mimeType"].as_str().is_some_and(|kind| kind.starts_with("audio/")) && format["url"].is_string())
         .max_by_key(|format| {
             let original = format["audioTrack"]["audioIsDefault"].as_bool().unwrap_or(true);
-            (original, format["bitrate"].as_i64().unwrap_or(0))
+            let bitrate = format["bitrate"].as_i64().unwrap_or(0);
+            // With little data wanted, the best of the small ones, and of large ones the smallest.
+            let small = bitrate < 90_000;
+            (original, !low || small, if low && !small { -bitrate } else { bitrate })
         })?;
     let loudness = best["loudnessDb"].as_f64().unwrap_or(0.0).max(0.0);
     Some(Stream {
         url: best["url"].as_str()?.to_owned(),
         gain: 10f64.powf(-loudness / 20.0),
+        pictures: pictures(answer),
     })
+}
+
+fn pictures(answer: &Value) -> Vec<Picture> {
+    let mut found: Vec<(bool, Picture)> = Vec::new();
+    for format in answer["streamingData"]["adaptiveFormats"].as_array().into_iter().flatten() {
+        let (Some(kind), Some(url), Some(label)) = (format["mimeType"].as_str(), format["url"].as_str(), format["qualityLabel"].as_str()) else { continue };
+        let Some(size) = label.split('p').next().and_then(|size| size.parse().ok()) else { continue };
+        // Every computer has hardware for the one; beyond 1080p there is only the other.
+        let easy = kind.contains("avc1");
+        if !easy && !kind.contains("vp9") {
+            continue;
+        }
+        let picture = Picture { label: label.to_owned(), size, url: url.to_owned() };
+        match found.iter_mut().find(|(_, other)| other.size == size) {
+            Some(other) if easy && !other.0 => *other = (easy, picture),
+            Some(_) => {}
+            None => found.push((easy, picture)),
+        }
+    }
+    found.sort_by_key(|(_, picture)| std::cmp::Reverse(picture.size));
+    found.into_iter().map(|(_, picture)| picture).collect()
 }
 
 // ===== Reading the answers =====
 
 /// Every value stored under `name`, at any depth, in the order of the page.
-fn all<'a>(value: &'a Value, name: &str) -> Vec<&'a Value> {
+pub fn all<'a>(value: &'a Value, name: &str) -> Vec<&'a Value> {
     fn walk<'a>(value: &'a Value, name: &str, found: &mut Vec<&'a Value>) {
         match value {
             Value::Object(fields) => {
@@ -377,12 +444,12 @@ fn all<'a>(value: &'a Value, name: &str) -> Vec<&'a Value> {
     found
 }
 
-fn first<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
+pub fn first<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
     all(value, name).into_iter().next()
 }
 
 /// The text of a `runs` list.
-fn text(value: &Value) -> String {
+pub fn text(value: &Value) -> String {
     value["runs"]
         .as_array()
         .map(|runs| runs.iter().filter_map(|run| run["text"].as_str()).collect())
@@ -404,7 +471,7 @@ fn before_dot(text: &str) -> String {
 }
 
 /// The largest cover, in a size that stays sharp on large cards.
-fn image(value: &Value) -> String {
+pub fn image(value: &Value) -> String {
     all(value, "thumbnails")
         .first()
         .and_then(|list| list.as_array()?.last()?["url"].as_str())
@@ -461,6 +528,7 @@ fn card(card: &Value) -> Option<Item> {
             thumb,
             length: String::new(),
             artist_id: artist_id(&card["subtitle"]),
+            video: false,
         }));
     }
     page_link(target, title, subtitle, thumb)
@@ -511,6 +579,7 @@ fn song_row(row: &Value) -> Option<Song> {
         thumb: image(&row["thumbnail"]),
         length,
         artist_id: artist_id(&row["flexColumns"][1]["musicResponsiveListItemFlexColumnRenderer"]["text"]),
+        video: false,
     })
 }
 
@@ -556,14 +625,26 @@ mod tests {
             {"mimeType": "audio/webm", "bitrate": 999999},
             {"mimeType": "video/mp4", "url": "picture", "bitrate": 9999999},
         ]}});
-        let stream = sound(&answer).unwrap();
+        let stream = sound(&answer, false).unwrap();
         assert_eq!(stream.url, "best");
         assert!((stream.gain - 0.1).abs() < 1e-9);
+        assert_eq!(sound(&answer, true).unwrap().url, "low");
+    }
+
+    #[test]
+    fn a_video_has_one_picture_for_each_size() {
+        let picture = |kind: &str, label: &str| json!({"mimeType": format!("video/x; codecs=\"{kind}\""), "url": kind, "qualityLabel": label});
+        let answer = json!({"streamingData": {"adaptiveFormats": [
+            picture("vp9", "360p"), picture("avc1.4D401E", "360p"), picture("vp9", "2160p60"), picture("av01.0", "4320p"),
+            {"mimeType": "audio/mp4", "url": "a"},
+        ]}});
+        let found: Vec<_> = pictures(&answer).into_iter().map(|picture| (picture.label, picture.url)).collect();
+        assert_eq!(found, [("2160p60".to_owned(), "vp9".to_owned()), ("360p".to_owned(), "avc1.4D401E".to_owned())]);
     }
 
     #[test]
     fn a_quiet_song_is_not_made_louder() {
         let answer = json!({"streamingData": {"adaptiveFormats": [{"mimeType": "audio/mp4", "url": "a", "loudnessDb": -6.0}]}});
-        assert_eq!(sound(&answer).unwrap().gain, 1.0);
+        assert_eq!(sound(&answer, false).unwrap().gain, 1.0);
     }
 }

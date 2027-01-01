@@ -52,11 +52,41 @@ pub fn pick(artists: &[Artist]) -> bool {
 
 /// Nothing is known yet and the listener was never asked. True once only.
 pub fn should_ask() -> bool {
-    if store::setting("asked").is_some() || !Taste::read().is_empty() {
+    if !store::is_on("personal") || store::setting("asked").is_some() || !Taste::read().is_empty() {
         return false;
     }
     store::set_setting("asked", "yes");
     true
+}
+
+/// What the page is worked out from, for the listener to look at. An artist is one of their songs.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Learned {
+    pub artists: Vec<Song>,
+    pub songs: Vec<Song>,
+}
+
+pub fn learned() -> Learned {
+    let taste = Taste::read();
+    let picked = picked();
+    let history = store::history();
+    let of = |id: &String| {
+        let name = picked.iter().find(|artist| artist.id == *id).map(|artist| artist.name.clone());
+        let name = name.or_else(|| history.songs.values().find(|song| song.artist_id == *id).map(|song| song.artist.clone()))?;
+        // Enough of a song for the artist to be taken out and named again.
+        Some(Song { id: id.clone(), title: name.clone(), artist: name, artist_id: id.clone(), ..Song::default() })
+    };
+    Learned {
+        artists: taste.artists.iter().filter_map(of).take(50).collect(),
+        songs: taste.songs.iter().take(100).map(|known| known.song.clone()).collect(),
+    }
+}
+
+/// The mixes put together so far go too.
+pub fn forget() {
+    if let Ok(mut mixes) = MIXES.lock() {
+        mixes.clear();
+    }
 }
 
 // ===== What is known about the listener =====
@@ -185,7 +215,7 @@ fn artist_of(song: &Song) -> &str {
 /// The rows, best first; none while nothing is known. The same `seed` gives the same selection.
 pub async fn load(seed: u64) -> Feed {
     let taste = Taste::read();
-    if taste.is_empty() {
+    if taste.is_empty() || !store::is_on("personal") {
         return Feed::default();
     }
     // The strongest ones, in a different selection each time instead of the same row forever.

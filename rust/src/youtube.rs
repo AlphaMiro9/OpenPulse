@@ -20,6 +20,9 @@ pub struct Song {
     pub thumb: String,
     /// "3:45", as YouTube writes it; empty when unknown.
     pub length: String,
+    /// The main artist's page; empty when unknown.
+    #[serde(default)]
+    pub artist_id: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -205,6 +208,7 @@ pub async fn page(id: &str) -> Result<Page, String> {
         }
         if song.artist.is_empty() {
             song.artist = by.clone();
+            song.artist_id = artist_id(&header["straplineTextOne"]);
         }
     }
     Ok(Page {
@@ -244,9 +248,25 @@ pub async fn radio(id: &str) -> Result<Vec<Song>, String> {
                 artist: before_dot(&text(&row["longBylineText"])),
                 thumb: image(row),
                 length: text(&row["lengthText"]),
+                artist_id: artist_id(&row["longBylineText"]),
             })
         })
         .collect())
+}
+
+/// The artists heard most, here first and then in the whole world.
+pub async fn top_artists() -> Vec<Item> {
+    let mut found: Vec<Item> = Vec::new();
+    for country in ["CH", "ZZ"] {
+        let body = json!({"browseId": "FEmusic_charts", "formData": {"selectedValues": [country]}});
+        let Ok(answer) = music("browse", body).await else { continue };
+        for item in shelves(&answer).into_iter().flat_map(|shelf| shelf.items) {
+            if matches!(item, Item::Page { kind: Kind::Artist, .. }) && !found.contains(&item) {
+                found.push(item);
+            }
+        }
+    }
+    found
 }
 
 /// Clients that are given ready-to-play addresses, the best first.
@@ -369,6 +389,16 @@ fn text(value: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// The first artist a `runs` list links to.
+fn artist_id(value: &Value) -> String {
+    let links = value["runs"].as_array().into_iter().flatten();
+    links
+        .filter_map(|run| run["navigationEndpoint"]["browseEndpoint"]["browseId"].as_str())
+        .find(|id| id.starts_with("UC"))
+        .unwrap_or_default()
+        .to_owned()
+}
+
 fn before_dot(text: &str) -> String {
     text.split(" • ").next().unwrap_or_default().to_owned()
 }
@@ -430,6 +460,7 @@ fn card(card: &Value) -> Option<Item> {
             artist: before_dot(&subtitle),
             thumb,
             length: String::new(),
+            artist_id: artist_id(&card["subtitle"]),
         }));
     }
     page_link(target, title, subtitle, thumb)
@@ -479,6 +510,7 @@ fn song_row(row: &Value) -> Option<Song> {
         artist: before_dot(&about),
         thumb: image(&row["thumbnail"]),
         length,
+        artist_id: artist_id(&row["flexColumns"][1]["musicResponsiveListItemFlexColumnRenderer"]["text"]),
     })
 }
 

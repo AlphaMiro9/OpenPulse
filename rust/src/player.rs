@@ -126,7 +126,7 @@ pub fn use_player() -> Player {
     });
 
     let tell = use_coroutine(move |commands: UnboundedReceiver<Command>| {
-        Engine { queue, at, status, time, shuffle, repeat, volume, problem, order: Vec::new(), loading: None, loaded: None, gain: 1.0, saved: 0.0 }.run(commands)
+        Engine { queue, at, status, time, shuffle, repeat, volume, problem, order: Vec::new(), loading: None, loaded: None, gain: 1.0, saved: 0.0, listening: None }.run(commands)
     });
     use_future(move || async move {
         let mut audio: Eval = document::eval(AUDIO);
@@ -162,6 +162,15 @@ struct Engine {
     gain: f64,
     /// The second last written to the library file.
     saved: f64,
+    listening: Option<Listening>,
+}
+
+/// How much of the song that plays has really been heard, jumps left out.
+struct Listening {
+    song: Song,
+    heard: f64,
+    last: f64,
+    row: Option<i64>,
 }
 
 impl Engine {
@@ -250,6 +259,7 @@ impl Engine {
         if index >= songs.len() {
             return;
         }
+        self.leave();
         self.order = songs.clone();
         self.queue.set(songs);
         self.at.set(index);
@@ -261,6 +271,7 @@ impl Engine {
 
     fn go(&mut self, index: usize) {
         if index < self.queue.len() {
+            self.leave();
             self.at.set(index);
             self.load(0, 0.0);
         }
@@ -334,16 +345,22 @@ impl Engine {
             "time" => {
                 let known = if length > 0.0 { length } else { self.time.cloned().1 };
                 self.time.set((second, known));
+                if let Some(listening) = &mut self.listening {
+                    let step = second - listening.last;
+                    if (0.0..2.0).contains(&step) {
+                        listening.heard += step;
+                    }
+                    listening.last = second;
+                }
                 if (second - self.saved).abs() >= 10.0 {
                     self.save();
                 }
             }
             "playing" => {
-                if self.status.cloned() == Status::Loading
-                    && second < 1.0
+                if self.listening.is_none()
                     && let Some(song) = self.current()
                 {
-                    store::add_play(&song);
+                    self.listening = Some(Listening { song, heard: 0.0, last: second, row: None });
                 }
                 self.status.set(Status::Playing);
             }
@@ -352,7 +369,12 @@ impl Engine {
                 self.status.set(Status::Paused);
                 self.save();
             }
-            "ended" => self.skip(true),
+            "ended" => {
+                // It ran out, so however little was heard after a jump, it was not skipped.
+                self.note(false);
+                self.listening = None;
+                self.skip(true);
+            }
             "error" => {
                 eprintln!("player: {id} stopped at {second} s, client {attempt}");
                 if attempt == 0 {
@@ -415,6 +437,7 @@ impl Engine {
         if index < at {
             self.at.set(at - 1);
         } else if index == at {
+            self.leave();
             self.stop();
             if at < self.queue.len() { self.load(0, 0.0) } else { self.at.set(at.saturating_sub(1)) }
         }
@@ -451,7 +474,22 @@ impl Engine {
         self.at.set(0);
     }
 
+    /// The listener is done with this song, so how much of it was heard says something about it.
+    fn leave(&mut self) {
+        self.note(true);
+        self.listening = None;
+    }
+
+    fn note(&mut self, left: bool) {
+        let length = self.time.cloned().1;
+        if let Some(listening) = self.listening.as_mut().filter(|listening| listening.heard >= 1.0) {
+            listening.row = store::note_listen(listening.row, &listening.song, listening.heard, length, left);
+        }
+    }
+
     fn stop(&mut self) {
+        self.note(false);
+        self.listening = None;
         self.loading = None;
         self.loaded = None;
         js("window.openpulse.pause(); window.openpulse.removeAttribute('src')");
@@ -474,6 +512,7 @@ impl Engine {
     }
 
     fn save(&mut self) {
+        self.note(false);
         let (second, length) = self.time.cloned();
         self.saved = second;
         let left = Resume { queue: self.queue.cloned(), at: self.at.cloned(), second, length };

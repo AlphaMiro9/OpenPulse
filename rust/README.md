@@ -17,4 +17,5 @@ another data folder, for trying things out.
 | `src/ui.rs`, `assets/style.css` | The interface |
 | `src/player.rs` | Playback and queue |
 | `src/youtube.rs` | Start page, search, playlists and streams |
+| `src/feed.rs`, `src/taste.rs` | The personal start page, worked out on the computer itself |
 | `src/store.rs` | Hearts, playlists and settings, in SQLite |

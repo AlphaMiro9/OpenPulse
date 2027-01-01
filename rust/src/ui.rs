@@ -2,9 +2,11 @@
 
 use dioxus::prelude::*;
 
+use crate::feed::{self, Artist, Feed, Mix};
 use crate::icons;
 use crate::player::{Command, Player, Repeat, Status, use_player};
 use crate::store::{self, Playlist};
+use crate::taste::MixKind;
 use crate::youtube::{self, Filter, Item, Kind, Page, Shelf, Song};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -18,6 +20,9 @@ enum View {
     Downloaded,
     MostPlayed,
     Own(i64),
+    Mix(MixKind),
+    /// Where favourite artists are picked.
+    Artists,
     Online { kind: Kind, id: String },
 }
 
@@ -44,6 +49,10 @@ struct State {
     /// Counted up whenever the library changes, so what shows it reads it again.
     library: Signal<u32>,
     home: Signal<Option<Result<Vec<Shelf>, String>>>,
+    /// The personal rows of the start page; None until they are worked out.
+    feed: Signal<Option<Feed>>,
+    /// Counted up to have them worked out again.
+    feed_wanted: Signal<u32>,
     typed: Signal<String>,
     searched: Signal<String>,
     dialog: Signal<Option<Dialog>>,
@@ -103,6 +112,8 @@ pub fn App() -> Element {
         views: Signal::new(vec![View::Start]),
         library: Signal::new(0),
         home: Signal::new(None),
+        feed: Signal::new(None),
+        feed_wanted: Signal::new(0),
         typed: Signal::new(String::new()),
         searched: Signal::new(String::new()),
         dialog: Signal::new(None),
@@ -111,6 +122,23 @@ pub fn App() -> Element {
         notice: Signal::new(None),
     });
     use_future(move || async move { state.home.set(Some(youtube::home().await)) });
+    // One selection as long as the app runs, another one the next time.
+    let seed = use_hook(|| std::hash::BuildHasher::hash_one(&std::hash::RandomState::new(), 0));
+    use_resource(move || async move {
+        (state.feed_wanted)();
+        let made = feed::load(seed).await;
+        let nothing = made.rows.is_empty();
+        state.feed.set(Some(made));
+        if nothing && state.view() == View::Start && feed::should_ask() {
+            state.open(View::Artists);
+        }
+    });
+    // Another song plays: the one before may now be among the most played.
+    use_effect(move || {
+        (playing.at)();
+        playing.queue.read();
+        state.library += 1;
+    });
     use_effect(move || {
         if let Some(problem) = (playing.problem)() {
             state.say(&problem);
@@ -161,6 +189,8 @@ pub fn App() -> Element {
                             View::MostPlayed => rsx! { Collection { title: "Meistgespielt", icon: icons::TRENDING_UP, colour: "var(--primary)", plays: true } },
                             View::Downloaded => rsx! { Empty { icon: icons::DOWNLOAD_FOR_OFFLINE, text: "Herunterladen kommt in einem späteren Schritt" } },
                             View::Own(id) => rsx! { Own { id } },
+                            View::Mix(kind) => rsx! { MixPage { kind } },
+                            View::Artists => rsx! { Artists {} },
                             View::Online { kind, id } => rsx! { Online { kind, id } },
                         }
                     }
@@ -409,22 +439,261 @@ fn TopBar() -> Element {
 #[component]
 fn Start() -> Element {
     let mut state = app();
-    match &*state.home.read() {
-        None => rsx! { Loading {} },
-        Some(Err(problem)) => rsx! {
-            Problem {
-                text: problem.clone(),
-                retry: move |_| async move {
-                    state.home.set(None);
-                    state.home.set(Some(youtube::home().await));
+    // What was heard since the last visit counts already.
+    use_hook(|| state.feed_wanted += 1);
+    let home = state.home.read();
+    let feed = state.feed.read();
+    // The page opens with the personal rows in place, instead of moving down when they come.
+    let (Some(home), Some(feed)) = (&*home, &*feed) else { return rsx! { Loading {} } };
+    rsx! {
+        for (index, row) in feed.rows.iter().enumerate() {
+            FeedRow { key: "feed-{index}", row: row.clone() }
+        }
+        if feed.rows.is_empty() {
+            button { class: "invite glass", onclick: move |_| state.open(View::Artists),
+                Icon { shape: icons::FAVORITE }
+                span { class: "about",
+                    b { "Startseite nach deinem Geschmack" }
+                    small { "Wähle ein paar Lieblingskünstler, oder hör einfach Musik" }
+                }
+                Icon { shape: icons::ARROW_FORWARD_IOS, size: 18 }
+            }
+        }
+        match home {
+            Ok(shelves) => rsx! {
+                for (index, shelf) in shelves.iter().enumerate() {
+                    Row { key: "home-{index}", shelf: shelf.clone() }
+                }
+            },
+            Err(problem) => rsx! {
+                Problem {
+                    text: problem.clone(),
+                    retry: move |_| async move {
+                        state.home.set(None);
+                        state.home.set(Some(youtube::home().await));
+                        state.feed_wanted += 1;
+                    },
+                }
+            },
+        }
+    }
+}
+
+#[component]
+fn FeedRow(row: feed::Row) -> Element {
+    let state = app();
+    let player = player();
+    match row {
+        feed::Row::Quick(songs) => {
+            let all = songs.clone();
+            rsx! {
+                section { class: "shelf",
+                    div { class: "heading",
+                        h2 { "Schnellauswahl für dich" }
+                        button { class: "chip small glass", onclick: move |_| state.open(View::Artists), "Lieblingskünstler" }
+                        button { class: "chip small glass", onclick: move |_| player.tell.send(Command::Play(all.clone(), 0)), "Alle abspielen" }
+                    }
+                    div { class: "quick",
+                        for song in songs {
+                            SongRow { key: "{song.id}", song: song.clone(), play: move |_| player.tell.send(Command::Radio(song.clone())) }
+                        }
+                    }
+                }
+            }
+        }
+        feed::Row::Mixes(mixes) => rsx! {
+            section { class: "shelf",
+                h2 { "Deine Mixe" }
+                div { class: "cards",
+                    for mix in mixes {
+                        button { key: "{mix.kind:?}", class: "card mix", onclick: move |_| state.open(View::Mix(mix.kind)),
+                            MixCover { mix: mix.clone() }
+                            small { "{mix_about(mix.kind).1}" }
+                        }
+                    }
+                }
+            }
+        },
+        feed::Row::Similar { artist, items } => rsx! {
+            section { class: "shelf",
+                button { class: "heading", onclick: move |_| state.open(View::Online { kind: Kind::Artist, id: artist.id.clone() }),
+                    img { class: "cover round", src: "{artist.thumb}", alt: "" }
+                    span {
+                        small { "Ähnlich wie" }
+                        h2 { "{artist.name}" }
+                    }
+                }
+                div { class: "cards",
+                    for (index, item) in items.into_iter().enumerate() {
+                        Card { key: "{index}", item }
+                    }
+                }
+            }
+        },
+        feed::Row::New(items) => rsx! {
+            Row { shelf: Shelf { over: String::new(), title: "Neues deiner Künstler".to_owned(), items } }
+        },
+    }
+}
+
+/// Name, what it is, and colour of a mix.
+fn mix_about(kind: MixKind) -> (&'static str, &'static str, &'static str) {
+    let now = "Was du um diese Zeit magst";
+    match kind {
+        MixKind::Morning => ("Morgen-Mix", now, "#e8743b"),
+        MixKind::Afternoon => ("Nachmittags-Mix", now, "#1583a8"),
+        MixKind::Evening => ("Abend-Mix", now, "#4b3aa8"),
+        MixKind::Weekend => ("Wochenend-Mix", now, "#c2307a"),
+        MixKind::Rediscover => ("Wiederentdecken", "Früher geliebt, lange nicht gehört", "#8a5a2b"),
+        MixKind::New => ("Neu für dich", "Noch nie gehört, jede Woche neu", "#1b8a5a"),
+    }
+}
+
+/// Four covers glowing through the colour of the mix, its name on the darkest part.
+#[component]
+fn MixCover(mix: Mix) -> Element {
+    let (title, _, colour) = mix_about(mix.kind);
+    let mut covers: Vec<String> = Vec::new();
+    for song in &mix.songs {
+        if covers.len() < 4 && !song.thumb.is_empty() && !covers.contains(&song.thumb) {
+            covers.push(song.thumb.clone());
+        }
+    }
+    if covers.len() < 4 {
+        covers.truncate(1);
+    }
+    let class = if covers.len() == 4 { "collage four" } else { "collage" };
+    rsx! {
+        span { class, style: "--mix: {colour}",
+            for cover in covers {
+                img { key: "{cover}", src: "{cover}", alt: "", draggable: false }
+            }
+            strong { "{title}" }
+        }
+    }
+}
+
+#[component]
+fn MixPage(kind: MixKind) -> Element {
+    let state = app();
+    let player = player();
+    let mix = use_memo(move || {
+        let feed = state.feed.read();
+        feed.iter().flat_map(|feed| &feed.rows).find_map(|row| match row {
+            feed::Row::Mixes(mixes) => mixes.iter().find(|mix| mix.kind == kind).cloned(),
+            _ => None,
+        })
+    });
+    let list = use_memo(move || mix().map(|mix| mix.songs).unwrap_or_default());
+    let Some(mix) = mix() else {
+        return rsx! { Empty { icon: icons::QUEUE_MUSIC, text: "Dieser Mix ist gerade nicht da" } };
+    };
+    let (title, about, _) = mix_about(kind);
+    rsx! {
+        Head { title, subtitle: "{about} · {songs(mix.songs.len())}", songs: list, cover: rsx! { MixCover { mix } } }
+        div { class: "rows",
+            for (index, song) in list().into_iter().enumerate() {
+                SongRow { key: "{index}-{song.id}", song, play: move |_| player.tell.send(Command::Play(list(), index)) }
+            }
+        }
+    }
+}
+
+#[component]
+fn Artists() -> Element {
+    let state = app();
+    let mut picked = use_signal(feed::picked);
+    let shown = use_signal(feed::picked);
+    let mut query = use_signal(String::new);
+    let charts = use_resource(move || async move {
+        let top: Vec<Artist> = youtube::top_artists().await.iter().filter_map(Artist::of).collect();
+        add_artists(shown, None, top);
+    });
+    let found = use_resource(move || async move {
+        let query = query.read().trim().to_owned();
+        if query.is_empty() {
+            return None;
+        }
+        // Not with every letter.
+        tokio::time::sleep(std::time::Duration::from_millis(350)).await;
+        let items = youtube::search(&query, Filter::Artists).await.unwrap_or_default();
+        Some(items.iter().filter_map(Artist::of).collect::<Vec<_>>())
+    });
+    let searching = !query.read().trim().is_empty();
+    let list = if searching { found.read().clone().flatten() } else { Some(shown()) };
+    let waiting = if searching { *found.state().read() == UseResourceState::Pending } else { charts.read().is_none() };
+    rsx! {
+        div { class: "picker",
+            h1 { "Deine Lieblingskünstler" }
+            p { "Wähle ein paar Künstler, die du magst. Daraus baut OpenPulse deine Startseite. Deine Auswahl bleibt auf diesem Gerät." }
+            div { class: "field glass",
+                Icon { shape: icons::SEARCH, size: 22 }
+                input {
+                    placeholder: "Künstler suchen",
+                    value: "{query}",
+                    onkeydown: move |event| event.stop_propagation(),
+                    oninput: move |event| query.set(event.value()),
+                }
+                if searching {
+                    button { class: "plain", aria_label: "Leeren", onclick: move |_| query.set(String::new()), Icon { shape: icons::CLOSE, size: 20 } }
+                }
+            }
+            div { class: "faces",
+                for (name, face, artist, chosen) in list.clone().unwrap_or_default().into_iter().map(|artist| {
+                    let chosen = picked.read().iter().any(|other| other.id == artist.id);
+                    (artist.name.clone(), artist.thumb.clone(), artist, chosen)
+                }) {
+                    button {
+                        key: "{artist.id}",
+                        class: if chosen { "face chosen" } else { "face" },
+                        aria_pressed: chosen,
+                        onclick: move |_| {
+                            let id = artist.id.clone();
+                            if chosen {
+                                picked.write().retain(|other| other.id != id);
+                                return;
+                            }
+                            picked.write().push(artist.clone());
+                            // Stays in the grid once the search is cleared, with similar ones right after it.
+                            add_artists(shown, None, vec![artist.clone()]);
+                            spawn(async move {
+                                let alike = feed::like(&id).await;
+                                add_artists(shown, Some(&id), alike);
+                            });
+                        },
+                        span { img { src: "{face}", alt: "", loading: "lazy", draggable: false } i { Icon { shape: icons::CHECK } } }
+                        b { "{name}" }
+                    }
+                }
+            }
+            if waiting {
+                div { class: "spinner", role: "status", aria_label: "Lädt" }
+            } else if list.is_none_or(|list| list.is_empty()) {
+                p { "Keine Künstler gefunden" }
+            }
+        }
+        div { class: "done",
+            button {
+                class: "start",
+                onclick: move |_| {
+                    state.changed(feed::pick(&picked.read()));
+                    state.open_tab(View::Start);
                 },
+                if picked.read().is_empty() { "Überspringen" } else { "Fertig ({picked.read().len()} gewählt)" }
             }
-        },
-        Some(Ok(shelves)) => rsx! {
-            for (index, shelf) in shelves.iter().enumerate() {
-                Row { key: "{index}", shelf: shelf.clone() }
-            }
-        },
+        }
+    }
+}
+
+/// Puts artists that are not shown yet at the end, or right after one of them.
+fn add_artists(mut shown: Signal<Vec<Artist>>, after: Option<&str>, more: Vec<Artist>) {
+    let mut shown = shown.write();
+    let mut at = after.and_then(|id| shown.iter().position(|artist| artist.id == id)).map_or(shown.len(), |at| at + 1);
+    for artist in more {
+        if !shown.iter().any(|other| other.id == artist.id) {
+            shown.insert(at, artist);
+            at += 1;
+        }
     }
 }
 
@@ -447,19 +716,26 @@ fn Row(shelf: Shelf) -> Element {
 
 #[component]
 fn Card(item: Item) -> Element {
-    let state = app();
+    let mut state = app();
     let player = player();
     let (title, subtitle, thumb, round) = match &item {
         Item::Song(song) => (song.title.clone(), song.artist.clone(), song.thumb.clone(), false),
         Item::Page { kind, title, subtitle, thumb, .. } => (title.clone(), subtitle.clone(), thumb.clone(), *kind == Kind::Artist),
     };
     let is_song = matches!(item, Item::Song(_));
+    let about = item.clone();
     rsx! {
         button {
             class: if round { "card artist" } else { "card" },
             onclick: move |_| match item.clone() {
                 Item::Song(song) => player.tell.send(Command::Radio(song)),
                 Item::Page { kind, id, .. } => state.open(View::Online { kind, id }),
+            },
+            oncontextmenu: move |event| {
+                if let Item::Song(song) = &about {
+                    let point = event.client_coordinates();
+                    state.menu.set(Some(Menu { song: song.clone(), x: point.x + 240.0, y: point.y, from: None }));
+                }
             },
             span { class: "art",
                 img { src: thumb, alt: "", loading: "lazy", draggable: false }
@@ -534,12 +810,16 @@ fn Search() -> Element {
 fn SongRow(song: Song, play: EventHandler<()>, #[props(default)] from: Option<(i64, usize)>) -> Element {
     let mut state = app();
     let current = player().is_current(&song.id);
-    let about = song.clone();
+    let (about, pointed) = (song.clone(), song.clone());
     rsx! {
         div {
             class: if current { "row current" } else { "row" },
             role: "button",
             onclick: move |_| play.call(()),
+            oncontextmenu: move |event| {
+                let point = event.client_coordinates();
+                state.menu.set(Some(Menu { song: pointed.clone(), x: point.x + 240.0, y: point.y, from }));
+            },
             Cover { thumb: song.thumb.clone(), title: song.title.clone() }
             span { class: "about",
                 b { "{song.title}" }
@@ -911,6 +1191,11 @@ fn SongMenu(menu: Menu) -> Element {
     let player = player();
     let mut choosing = use_signal(|| false);
     let liked = store::is_liked(&menu.song.id);
+    let hideable = [(menu.song.id.clone(), "Diesen Song"), (menu.song.artist_id.clone(), "Diesen Künstler")]
+        .into_iter()
+        .filter(|(id, _)| !id.is_empty())
+        .map(|(id, what)| (store::is_hidden(&id), id, what));
+    let why = state.feed.read().as_ref().and_then(|feed| feed.reasons.get(&menu.song.id).cloned());
     let song = use_signal(|| menu.song.clone());
     let mut close = move || state.menu.set(None);
     rsx! {
@@ -918,7 +1203,7 @@ fn SongMenu(menu: Menu) -> Element {
         // Kept inside the window, above the player.
         div {
             class: "menu glass",
-            style: "left: max(8px, min({menu.x}px - 240px, 100vw - 268px)); top: max(8px, min({menu.y}px, 100vh - 380px))",
+            style: "left: max(8px, min({menu.x}px - 240px, 100vw - 268px)); top: max(8px, min({menu.y}px, 100vh - 456px))",
             if choosing() {
                 button {
                     onclick: move |_| {
@@ -977,6 +1262,22 @@ fn SongMenu(menu: Menu) -> Element {
                         Icon { shape: icons::DELETE }
                         "Aus Playlist entfernen"
                     }
+                }
+                for (hidden, id, what) in hideable {
+                    button {
+                        key: "{what}",
+                        onclick: move |_| {
+                            state.changed(store::set_hidden(&id, !hidden));
+                            state.feed_wanted += 1;
+                            state.say(if hidden { "Wird wieder vorgeschlagen" } else { "Wird nicht mehr vorgeschlagen" });
+                            close();
+                        },
+                        Icon { shape: if hidden { icons::CHECK } else { icons::CLOSE } }
+                        if hidden { "{what} wieder vorschlagen" } else { "{what} nicht vorschlagen" }
+                    }
+                }
+                if let Some(why) = why {
+                    p { small { "Warum sehe ich das?" } "{why}" }
                 }
             }
         }

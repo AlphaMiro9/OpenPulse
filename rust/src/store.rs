@@ -1,10 +1,12 @@
 //! What the user keeps: liked songs, own playlists, plays and a few settings, in one SQLite file.
 
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 use rusqlite::{Connection, OptionalExtension, Result, params};
 
+use crate::taste::Listen;
 use crate::youtube::Song;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,8 +66,45 @@ pub fn most_played() -> Vec<Song> {
     read(Store::most_played)
 }
 
-pub fn add_play(song: &Song) -> bool {
-    write(|store| store.add_play(song))
+/// Everything the personal page is worked out from, of the last year.
+#[derive(Default)]
+pub struct History {
+    /// The wall clock, in seconds.
+    pub now: i64,
+    pub listens: Vec<Listen>,
+    pub hearts: Vec<(String, i64)>,
+    pub songs: HashMap<String, Song>,
+    pub hidden: HashSet<String>,
+}
+
+pub fn history() -> History {
+    read(Store::history)
+}
+
+/// Writes down how long a song has been heard so far. `row` is what the last call for this playing
+/// returned; `left` is whether the listener is done with it, so leaving early says something.
+pub fn note_listen(row: Option<i64>, song: &Song, heard: f64, length: f64, left: bool) -> Option<i64> {
+    let mut noted = row;
+    write(|store| {
+        noted = Some(store.note_listen(row, song, heard, length, left)?);
+        Ok(())
+    });
+    noted
+}
+
+/// The year a wall-clock time lies in.
+pub fn year_of(at: i64) -> i64 {
+    read(|store| store.file.query_row("SELECT CAST(strftime('%Y', ?1, 'unixepoch') AS INTEGER)", [at], |row| row.get(0)))
+}
+
+/// A song or an artist that must not be suggested.
+pub fn is_hidden(id: &str) -> bool {
+    read(|store| store.file.query_row("SELECT EXISTS (SELECT 1 FROM hidden WHERE id = ?1)", [id], |row| row.get(0)))
+}
+
+pub fn set_hidden(id: &str, hidden: bool) -> bool {
+    let change = if hidden { "INSERT OR IGNORE INTO hidden VALUES (?1)" } else { "DELETE FROM hidden WHERE id = ?1" };
+    write(|store| store.file.execute(change, [id]).map(|_| ()))
 }
 
 pub fn playlists() -> Vec<Playlist> {
@@ -116,9 +155,16 @@ impl Store {
              PRAGMA foreign_keys = ON;
              CREATE TABLE IF NOT EXISTS song (
                  id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT NOT NULL,
-                 thumb TEXT NOT NULL, length TEXT NOT NULL,
-                 liked_at INTEGER, plays INTEGER NOT NULL DEFAULT 0
+                 thumb TEXT NOT NULL, length TEXT NOT NULL, artist_id TEXT NOT NULL,
+                 liked_at INTEGER
              );
+             CREATE TABLE IF NOT EXISTS listen (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                 song TEXT NOT NULL REFERENCES song(id), at INTEGER NOT NULL,
+                 heard REAL NOT NULL, length REAL NOT NULL, done INTEGER NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS listen_song ON listen(song);
+             CREATE TABLE IF NOT EXISTS hidden (id TEXT PRIMARY KEY);
              CREATE TABLE IF NOT EXISTS playlist (
                  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL
              );
@@ -133,19 +179,21 @@ impl Store {
         Ok(Self { file })
     }
 
-    /// Makes sure the song has a row. A row that is there keeps its likes and plays.
+    /// Makes sure the song has a row. A row that is there keeps its heart, and gains what it lacked.
     fn keep(&self, song: &Song) -> Result<()> {
         self.file.execute(
-            "INSERT INTO song (id, title, artist, thumb, length) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (id) DO UPDATE SET length = excluded.length WHERE song.length = ''",
-            params![song.id, song.title, song.artist, song.thumb, song.length],
+            "INSERT INTO song (id, title, artist, thumb, length, artist_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (id) DO UPDATE SET
+                 length = CASE WHEN song.length = '' THEN excluded.length ELSE song.length END,
+                 artist_id = CASE WHEN song.artist_id = '' THEN excluded.artist_id ELSE song.artist_id END",
+            params![song.id, song.title, song.artist, song.thumb, song.length, song.artist_id],
         )?;
         Ok(())
     }
 
     fn songs(&self, rest: &str, values: impl rusqlite::Params) -> Result<Vec<Song>> {
         self.file
-            .prepare(&format!("SELECT song.id, song.title, artist, thumb, length FROM song {rest}"))?
+            .prepare(&format!("SELECT song.id, song.title, artist, thumb, song.length, artist_id FROM song {rest}"))?
             .query_map(values, |row| {
                 Ok(Song {
                     id: row.get(0)?,
@@ -153,6 +201,7 @@ impl Store {
                     artist: row.get(2)?,
                     thumb: row.get(3)?,
                     length: row.get(4)?,
+                    artist_id: row.get(5)?,
                 })
             })?
             .collect()
@@ -171,22 +220,59 @@ impl Store {
 
     fn set_liked(&self, song: &Song, liked: bool) -> Result<()> {
         self.keep(song)?;
-        // Counted up rather than timed: two hearts in one second keep their order.
+        // Two hearts in one second still keep their order.
         self.file.execute(
-            "UPDATE song SET liked_at = CASE WHEN ?2 THEN (SELECT COALESCE(MAX(liked_at), 0) + 1 FROM song) END WHERE id = ?1",
-            params![song.id, liked],
+            "UPDATE song SET liked_at = CASE WHEN ?2 THEN (SELECT MAX(?3, COALESCE(MAX(liked_at), 0) + 1) FROM song) END WHERE id = ?1",
+            params![song.id, liked, self.now()?],
         )?;
         Ok(())
     }
 
-    fn most_played(&self) -> Result<Vec<Song>> {
-        self.songs("WHERE plays > 0 ORDER BY plays DESC, song.title LIMIT 50", [])
+    /// The wall clock: what the user's own clock shows, as seconds.
+    fn now(&self) -> Result<i64> {
+        self.file.query_row("SELECT CAST(strftime('%s', 'now', 'localtime') AS INTEGER)", [], |row| row.get(0))
     }
 
-    fn add_play(&self, song: &Song) -> Result<()> {
+    /// A play counts from half a minute on, or from half of a short song.
+    fn most_played(&self) -> Result<Vec<Song>> {
+        self.songs(
+            "JOIN (SELECT song, COUNT(*) AS plays FROM listen WHERE heard >= MIN(30, length / 2) GROUP BY song) ON song = song.id
+             ORDER BY plays DESC, song.title LIMIT 50",
+            [],
+        )
+    }
+
+    fn note_listen(&self, row: Option<i64>, song: &Song, heard: f64, length: f64, left: bool) -> Result<i64> {
+        if let Some(row) = row {
+            self.file.execute("UPDATE listen SET heard = ?2, length = ?3, done = ?4 WHERE id = ?1", params![row, heard, length, left])?;
+            return Ok(row);
+        }
         self.keep(song)?;
-        self.file.execute("UPDATE song SET plays = plays + 1 WHERE id = ?1", [&song.id])?;
-        Ok(())
+        self.file.execute(
+            "INSERT INTO listen (song, at, heard, length, done) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![song.id, self.now()? - heard as i64, heard, length, left],
+        )?;
+        Ok(self.file.last_insert_rowid())
+    }
+
+    fn history(&self) -> Result<History> {
+        let now = self.now()?;
+        // Closing the app in the middle of a song is no verdict on it, so that one counts only from half on.
+        let listens = self
+            .file
+            .prepare("SELECT song, at, heard, length FROM listen WHERE at > ?1 AND (done OR heard * 2 >= length)")?
+            .query_map([now - 365 * 86400], |row| {
+                Ok(Listen { song: row.get(0)?, at: row.get(1)?, heard: row.get(2)?, length: row.get(3)? })
+            })?
+            .collect::<Result<_>>()?;
+        let hearts = self
+            .file
+            .prepare("SELECT id, liked_at FROM song WHERE liked_at IS NOT NULL")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_>>()?;
+        let hidden = self.file.prepare("SELECT id FROM hidden")?.query_map([], |row| row.get(0))?.collect::<Result<_>>()?;
+        let songs = self.songs("", [])?.into_iter().map(|song| (song.id.clone(), song)).collect();
+        Ok(History { now, listens, hearts, songs, hidden })
     }
 
     fn playlists(&self) -> Result<Vec<Playlist>> {
@@ -313,10 +399,30 @@ mod tests {
     fn plays_are_counted_and_playing_does_not_touch_the_heart() {
         let store = store();
         store.set_liked(&song("a"), true).unwrap();
-        store.add_play(&song("a")).unwrap();
-        store.add_play(&song("b")).unwrap();
-        store.add_play(&song("b")).unwrap();
+        for (id, heard) in [("a", 200.0), ("b", 200.0), ("b", 31.0), ("c", 5.0)] {
+            store.note_listen(None, &song(id), heard, 200.0, true).unwrap();
+        }
         assert_eq!(ids(store.most_played().unwrap()), ["b", "a"]);
         assert!(store.is_liked("a").unwrap());
+    }
+
+    #[test]
+    fn one_playing_is_one_row_and_closing_the_app_is_no_skip() {
+        let store = store();
+        let row = store.note_listen(None, &song("a"), 10.0, 200.0, false).unwrap();
+        assert!(store.history().unwrap().listens.is_empty());
+        assert_eq!(store.note_listen(Some(row), &song("a"), 20.0, 200.0, true).unwrap(), row);
+        let history = store.history().unwrap();
+        assert_eq!(history.listens.len(), 1);
+        assert_eq!(history.listens[0].heard, 20.0);
+        assert!(history.songs.contains_key("a"));
+    }
+
+    #[test]
+    fn a_song_gains_the_artist_it_lacked() {
+        let store = store();
+        store.set_liked(&song("a"), true).unwrap();
+        store.keep(&Song { artist_id: "UC1".into(), ..song("a") }).unwrap();
+        assert_eq!(store.likes().unwrap()[0].artist_id, "UC1");
     }
 }

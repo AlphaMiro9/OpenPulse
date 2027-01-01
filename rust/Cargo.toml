@@ -9,12 +9,12 @@ publish = false
 [dependencies]
 dioxus = { version = "0.7", default-features = false, features = ["desktop", "macro", "html", "signals", "hooks", "launch", "document"] }
 base64 = "0.22"
-reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "native-tls-alpn", "http2", "gzip"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-futures-util = { version = "0.3", default-features = false }
-tokio = { version = "1", features = ["macros", "time"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
 
 [build-dependencies]
 winresource = "0.1"

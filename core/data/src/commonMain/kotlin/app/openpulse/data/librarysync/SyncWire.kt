@@ -35,6 +35,8 @@ internal data class ChangeWire(
     val meta: PlaylistMeta? = null,
     /** A song added to a playlist linked to YouTube: its entry id there, so the other side can remove it too. */
     val setVideoId: String? = null,
+    /** Order only: [value] names a song once for every copy of it. Before 1.0.36 it named each song once. */
+    val copies: Boolean = false,
 )
 
 /** One play, as the database stores it; [timestamp] in the database's own encoding (toStoredMillis). */

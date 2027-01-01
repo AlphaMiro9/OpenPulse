@@ -40,4 +40,18 @@ class PlaylistCopiesTest {
         // The same copies listed in another order, as another device's ids would have them.
         assertEquals(smallest, listOf(neverSynced, plain, smallest).sortedWith(keptCopyOrder).first())
     }
+
+    @Test
+    fun `an order from an app that knows no copies takes none away`() {
+        assertEquals(listOf("a", "b", "a"), arranged(listOf("a", "b", "a"), listOf("a", "b"), copies = false, keepCopies = false))
+        assertEquals(listOf("b", "a", "a"), arranged(listOf("a", "b", "a"), listOf("b", "a"), copies = false, keepCopies = false))
+    }
+
+    @Test
+    fun `an order that counts copies adds and removes them, but never a song only here`() {
+        assertEquals(listOf("a", "b", "a"), arranged(listOf("a", "b"), listOf("a", "b", "a"), copies = true, keepCopies = false))
+        assertEquals(listOf("b", "a", "mine"), arranged(listOf("a", "mine", "b", "a"), listOf("b", "a"), copies = true, keepCopies = false))
+        assertEquals(listOf("b", "a", "a"), arranged(listOf("a", "b", "a"), listOf("b", "a"), copies = true, keepCopies = true))
+        assertEquals(listOf("a"), arranged(listOf("a"), listOf("a", "gone"), copies = true, keepCopies = false))
+    }
 }

@@ -54,12 +54,14 @@ internal class SyncApplier(
      * @param ownDeviceId plays this device made itself come back marked as its own.
      * @param sendWhole collects local playlists this side must log again whole: one that was the same
      *   as the other device's, so each side gets the songs only the other has.
+     * @param firstRead the other device's log is read from its start: nothing here is taken away yet.
      */
     suspend fun applyOne(
         change: ChangeWire,
         events: Map<String, EventWire>,
         ownDeviceId: String,
         sendWhole: MutableSet<Long>,
+        firstRead: Boolean,
     ): Boolean =
         try {
             val on = change.value == ON
@@ -72,7 +74,7 @@ internal class SyncApplier(
                 SyncKind.PODCAST_FAVORITE -> dao.setPodcastFavorite(change.key, on, at).let { true }
                 SyncKind.LOCAL_PLAYLIST -> if (change.op == SyncOp.DELETE) deletePlaylist(change) else upsertPlaylist(change, ownDeviceId, sendWhole)
                 SyncKind.LOCAL_PLAYLIST_TRACK -> applyTrack(change, on, ownDeviceId, sendWhole)
-                SyncKind.LOCAL_PLAYLIST_ORDER -> applyOrder(change, ownDeviceId, sendWhole)
+                SyncKind.LOCAL_PLAYLIST_ORDER -> applyOrder(change, ownDeviceId, sendWhole, firstRead)
                 SyncKind.LOCAL_PLAYLIST_ALIAS -> applyAlias(change, ownDeviceId, sendWhole)
                 SyncKind.HISTORY -> events[change.key]?.let { addPlay(it, ownDeviceId) } ?: false
                 else -> false.also { Logger.w(TAG, "unknown change kind ${change.entity}") }
@@ -165,8 +167,7 @@ internal class SyncApplier(
             return true
         }
         // Both are here already: what only the old one has goes into the other.
-        val present = dao.playlistOrder(other.id).toSet()
-        val missing = dao.playlistOrder(mine.id).filterNot { it in present }
+        val missing = dao.playlistOrder(mine.id).without(dao.playlistOrder(other.id))
         missing.forEach { addSong(other.id, it) }
         local.updateLocalPlaylistTracks(dao.playlistOrder(other.id), other.id)
         local.deleteLocalPlaylist(mine.id)
@@ -177,11 +178,12 @@ internal class SyncApplier(
     private suspend fun addSong(
         playlistId: Long,
         videoId: String,
+        position: Int? = null,
     ) = local.insertPairSongLocalPlaylist(
         PairSongLocalPlaylist(
             playlistId = playlistId,
             songId = videoId,
-            position = dao.lastPosition(playlistId) + 1,
+            position = position ?: (dao.lastPosition(playlistId) + 1),
             inPlaylist = now(),
         ),
     )
@@ -200,13 +202,14 @@ internal class SyncApplier(
 
     /**
      * Copies of one playlist (same name, same songs) that pairings before [sameCopy] existed left on
-     * this device: every one but the copy [keptCopyOrder] puts first. Empty playlists are never grouped.
+     * this device: every one but the copy [keptCopyOrder] puts first. Empty playlists are never
+     * grouped, nor are two of which one holds a song more often.
      */
     suspend fun duplicateCopies(): List<LocalPlaylistEntity> =
         dao
             .localPlaylists()
-            .groupBy { it.title to songSetKey(dao.playlistOrder(it.id)) }
-            .filterKeys { it.second != null }
+            .groupBy { it.title to dao.playlistOrder(it.id).sorted() }
+            .filterKeys { it.second.isNotEmpty() }
             .values
             .flatMap { copies -> copies.sortedWith(keptCopyOrder).drop(1) }
 
@@ -281,18 +284,22 @@ internal class SyncApplier(
         change: ChangeWire,
         ownDeviceId: String,
         sendWhole: MutableSet<Long>,
+        firstRead: Boolean,
     ): Boolean {
         val wanted = change.value?.let { syncJson.decodeFromString(ListSerializer(String.serializer()), it) } ?: return false
         val playlist = playlistFor(change.key, change, ownDeviceId, sendWhole) ?: return false
-        val current = dao.playlistOrder(playlist.id)
-        // The order only arranges songs this side has; songs it has that the order does not name keep
-        // their place at the end, and the order cannot add one.
-        val present = current.toSet()
-        val ordered = wanted.filter { it in present }.distinct()
-        val rest = current.filterNot { it in ordered.toSet() }
-        val next = ordered + rest
-        if (next == current) return true
-        next.forEachIndexed { index, videoId -> dao.setPosition(playlist.id, videoId, index) }
+        val rows = dao.playlistRows(playlist.id)
+        val current = rows.map { it.songId }
+        val next = arranged(current, wanted, change.copies, keepCopies = firstRead)
+        // A copy only this side had: the other device gets it back.
+        if (firstRead && change.copies && next.without(wanted).any { it in wanted }) sendWhole += playlist.id
+        if (next == current && next == playlist.tracks && rows.withIndex().all { (index, row) -> row.position == index }) return true
+        val left = rows.groupByTo(mutableMapOf()) { it.songId }
+        next.forEachIndexed { index, videoId ->
+            val row = left[videoId]?.removeFirstOrNull()
+            if (row == null) addSong(playlist.id, videoId, index) else dao.setPosition(row.id, index)
+        }
+        left.values.flatten().forEach { dao.deletePlaylistRow(it.id) }
         local.updateLocalPlaylistTracks(next, playlist.id)
         return true
     }

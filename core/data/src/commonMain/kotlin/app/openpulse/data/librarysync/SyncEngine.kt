@@ -132,10 +132,11 @@ internal class SyncEngine(
                 ?.seq ?: 0L
         var resend = emptyList<String>()
         var news = false
+        val firstRead = since == 0L
         while (true) {
             pipe.say(PageRequest.serializer(), PageRequest(since, resend))
             val page = pipe.hear(Page.serializer())
-            val written = writing.withLock { write(page, first = since == 0L, mine.deviceId, kinds) }
+            val written = writing.withLock { write(page, first = since == 0L, firstRead, mine.deviceId, kinds) }
             news = news || written.any
             resend = written.resend
             since = page.newSeq
@@ -155,6 +156,7 @@ internal class SyncEngine(
     private suspend fun write(
         page: Page,
         first: Boolean,
+        firstRead: Boolean,
         ownId: String,
         kinds: Kinds,
     ): Written {
@@ -171,7 +173,7 @@ internal class SyncEngine(
             if (!change.toEntity().supersedes(dao.latest(change.entity, change.key))) return@forEach
             val playlistId = change.playlistSyncId()
             val deletedHere = playlistId != null && dao.latest(SyncKind.LOCAL_PLAYLIST, playlistId)?.op == SyncOp.DELETE
-            val applied = withContext(SyncApplying) { applier.applyOne(change, events, ownId, sendWhole) }
+            val applied = withContext(SyncApplying) { applier.applyOne(change, events, ownId, sendWhole, firstRead) }
             if (applied && deletedHere && dao.localPlaylistBySyncId(playlistId!!) != null) resend += playlistId
             when {
                 applied -> {
@@ -313,7 +315,7 @@ internal class SyncEngine(
                         if (change.entity == SyncKind.LOCAL_PLAYLIST) {
                             change.copy(value = syncJson.encodeToString(PlaylistMeta.serializer(), meta))
                         } else {
-                            change.copy(value = syncJson.encodeToString(ListSerializer(String.serializer()), dao.playlistOrder(found.id).distinct()), meta = meta)
+                            change.copy(value = syncJson.encodeToString(ListSerializer(String.serializer()), dao.playlistOrder(found.id)), meta = meta, copies = true)
                         }
                 }
 

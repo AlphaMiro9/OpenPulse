@@ -190,7 +190,6 @@
     <string name="op_sync_resume_hint">Retoma la canción y la cola donde lo dejaste en otro dispositivo</string>
     <string name="op_sync_settings">Ajustes</string>
     <string name="op_sync_settings_hint">Apariencia, letras y contenido. Nunca inicios de sesión ni sonido</string>
-    <string name="op_sync_settings_unasked">Aplicar ajustes sin preguntar</string>
     <string name="op_sync_connection">Conexión</string>
     <string name="op_sync_anywhere">Fuera de casa</string>
     <string name="op_sync_anywhere_hint">También fuera de tu red local. Los relés intermedios solo pasan datos cifrados</string>

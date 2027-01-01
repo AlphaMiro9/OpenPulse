@@ -10,9 +10,8 @@ data class SyncOptions(
     val history: Boolean = true,
     /** The song last played, where it stopped and the queue behind it. */
     val resume: Boolean = true,
+    /** Always asked about before they are taken over. */
     val settings: Boolean = true,
-    /** Take over another device's settings without asking. */
-    val settingsUnasked: Boolean = false,
     val mobileData: Boolean = false,
 )
 

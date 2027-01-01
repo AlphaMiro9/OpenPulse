@@ -240,13 +240,6 @@ fun DeviceSyncScreen(
                         subtitle = stringResource(Res.string.op_sync_settings_hint),
                         switch = options.settings to { on -> viewModel.change { it.copy(settings = on) } },
                     )
-                    if (options.settings) {
-                        SettingItem(
-                            title = stringResource(Res.string.op_sync_settings_unasked),
-                            subtitle = "",
-                            switch = options.settingsUnasked to { on -> viewModel.change { it.copy(settingsUnasked = on) } },
-                        )
-                    }
                 }
                 SettingGroup(title = stringResource(Res.string.op_sync_connection)) {
                     SettingItem(

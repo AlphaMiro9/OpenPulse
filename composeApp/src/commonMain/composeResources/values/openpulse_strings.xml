@@ -195,7 +195,6 @@
     <string name="op_sync_resume_hint">Pick up the song and queue where you stopped on another device</string>
     <string name="op_sync_settings">Settings</string>
     <string name="op_sync_settings_hint">Appearance, lyrics and content. Never sign-ins or sound</string>
-    <string name="op_sync_settings_unasked">Apply settings without asking</string>
     <string name="op_sync_connection">Connection</string>
     <string name="op_sync_anywhere">On the go</string>
     <string name="op_sync_anywhere_hint">Also outside your home network. Relays in between only pass on encrypted data</string>

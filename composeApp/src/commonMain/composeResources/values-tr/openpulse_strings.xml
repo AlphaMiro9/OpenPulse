@@ -190,7 +190,6 @@
     <string name="op_sync_resume_hint">Başka bir cihazda kaldığın yerden şarkıya ve sıraya devam et</string>
     <string name="op_sync_settings">Ayarlar</string>
     <string name="op_sync_settings_hint">Görünüm, şarkı sözleri ve içerik. Oturumlar ve ses asla</string>
-    <string name="op_sync_settings_unasked">Ayarları sormadan uygula</string>
     <string name="op_sync_connection">Bağlantı</string>
     <string name="op_sync_anywhere">Dışarıdayken de</string>
     <string name="op_sync_anywhere_hint">Ev ağının dışında da. Aradaki aktarıcılar yalnızca şifreli veri iletir</string>

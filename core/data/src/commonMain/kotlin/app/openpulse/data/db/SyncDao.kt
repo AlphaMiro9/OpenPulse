@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import app.openpulse.domain.data.entities.AlbumEntity
 import app.openpulse.domain.data.entities.ArtistEntity
 import app.openpulse.domain.data.entities.LocalPlaylistEntity
+import app.openpulse.domain.data.entities.PairSongLocalPlaylist
 import app.openpulse.domain.data.entities.PlaylistEntity
 import app.openpulse.domain.data.entities.PodcastsEntity
 import app.openpulse.domain.data.entities.SongEntity
@@ -226,8 +227,12 @@ interface SyncDao {
     @Query("SELECT * FROM local_playlist WHERE title = :title")
     suspend fun localPlaylistsByTitle(title: String): List<LocalPlaylistEntity>
 
-    @Query("SELECT songId FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY position ASC")
+    @Query("SELECT songId FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY position ASC, id ASC")
     suspend fun playlistOrder(playlistId: Long): List<String>
+
+    /** One row per copy, in the order of [playlistOrder]. */
+    @Query("SELECT * FROM pair_song_local_playlist WHERE playlistId = :playlistId ORDER BY position ASC, id ASC")
+    suspend fun playlistRows(playlistId: Long): List<PairSongLocalPlaylist>
 
     @Query("SELECT COUNT(*) FROM pair_song_local_playlist WHERE playlistId = :playlistId AND songId = :songId")
     suspend fun pairCount(
@@ -238,12 +243,14 @@ interface SyncDao {
     @Query("SELECT COALESCE(MAX(position), -1) FROM pair_song_local_playlist WHERE playlistId = :playlistId")
     suspend fun lastPosition(playlistId: Long): Int
 
-    @Query("UPDATE pair_song_local_playlist SET position = :position WHERE playlistId = :playlistId AND songId = :songId")
+    @Query("UPDATE pair_song_local_playlist SET position = :position WHERE id = :rowId")
     suspend fun setPosition(
-        playlistId: Long,
-        songId: String,
+        rowId: Int,
         position: Int,
     )
+
+    @Query("DELETE FROM pair_song_local_playlist WHERE id = :rowId")
+    suspend fun deletePlaylistRow(rowId: Int)
 
     @Query("UPDATE local_playlist SET title = :title, thumbnail = :thumbnail WHERE id = :id")
     suspend fun setLocalPlaylistMeta(

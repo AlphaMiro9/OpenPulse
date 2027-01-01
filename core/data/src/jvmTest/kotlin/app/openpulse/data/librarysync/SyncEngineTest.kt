@@ -191,6 +191,44 @@ class SyncEngineTest {
         }
 
     @Test
+    fun `a song that is in a playlist twice stays there twice on every device`() =
+        runBlocking {
+            val a = Device("a")
+            val b = Device("b")
+            val list = a.playlist("Twice", "x", "y", "x")
+            meet(a, b)
+            listOf(a, b).forEach { assertEquals(listOf("x", "y", "x"), it.playlists().single().second, it.name) }
+            listOf(a, b).forEach { device ->
+                val id = device.dao.localPlaylists().single().id
+                assertEquals(listOf(0, 1, 2), device.dao.playlistRows(id).map { it.position }, device.name)
+            }
+
+            // One more copy there, then one fewer here: only that one goes.
+            b.add(b.dao.localPlaylists().single().id, "y")
+            meet(a, b)
+            assertEquals(listOf("x", "y", "x", "y"), a.dao.playlistOrder(list))
+            later()
+            val first = a.dao.playlistRows(list).first()
+            a.local.removePairSongFromLocalPlaylist(list, "x", first.id)
+            meet(b, a)
+            listOf(a, b).forEach { assertEquals(listOf("y", "x", "y"), it.playlists().single().second, it.name) }
+            assertEquals(listOf(false, false), meet(a, b))
+        }
+
+    @Test
+    fun `a copy only one of two devices had before pairing is not lost`() =
+        runBlocking {
+            val a = Device("a")
+            val b = Device("b")
+            a.playlist("Same", "x", "y", "x")
+            later()
+            b.playlist("Same", "x", "y")
+            repeat(3) { meet(a, b) }
+            listOf(a, b).forEach { assertEquals(listOf("x", "x", "y"), it.playlists().single().second.sorted(), it.name) }
+            assertEquals(listOf(false, false), meet(a, b))
+        }
+
+    @Test
     fun `an edit after a deletion brings the whole playlist back`() =
         runBlocking {
             val a = Device("a")

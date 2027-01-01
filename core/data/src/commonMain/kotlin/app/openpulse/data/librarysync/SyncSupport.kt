@@ -82,7 +82,35 @@ internal fun SyncChangeEntity.supersedes(other: SyncChangeEntity?): Boolean {
 internal val SyncChangeEntity.removesSomething: Boolean
     get() = op == SyncOp.DELETE || (op == SyncOp.SET && value == OFF)
 
-/** A random version-4 UUID string. Not for keys: those come from SecureRandom in the transport. */
+/** What is left of this list once each entry of [other] has taken one equal entry out, from the front. */
+internal fun List<String>.without(other: List<String>): List<String> {
+    val counts = other.groupingBy { it }.eachCount().toMutableMap()
+    return filter { item ->
+        val count = counts[item] ?: 0
+        if (count > 0) counts[item] = count - 1
+        count == 0
+    }
+}
+
+/**
+ * A playlist's songs here, [current], in the order another device [wanted]. Songs the order does not
+ * name keep their place at the end, and it cannot add one that is not here. With [copies] it names a
+ * song once for each time it is in the playlist, and that many it is here too, except that
+ * [keepCopies] takes none away. Without, it comes from an app that knows nothing of copies: all stay.
+ */
+internal fun arranged(
+    current: List<String>,
+    wanted: List<String>,
+    copies: Boolean,
+    keepCopies: Boolean,
+): List<String> {
+    val present = current.toSet()
+    val named = wanted.filter { it in present }.let { if (copies) it else it.distinct() }
+    if (!copies && named == current.distinct()) return current
+    val known = named.toSet()
+    return named + current.without(named).filter { !copies || keepCopies || it !in known }
+}
+
 /**
  * A local playlist's songs as one value two devices can compare: how many, and a hash of their ids
  * sorted. Null for an empty playlist, which is never matched by its songs.
@@ -101,6 +129,7 @@ internal fun songSetKey(videoIds: Collection<String>): String? {
 internal val keptCopyOrder: Comparator<LocalPlaylistEntity> =
     compareBy<LocalPlaylistEntity>({ it.youtubePlaylistId == null }, { it.syncId == null }, { it.syncId ?: "" }, { it.id })
 
+/** A random version-4 UUID string. Not for keys: those come from SecureRandom in the transport. */
 internal fun newSyncId(): String {
     val bytes = Random.nextBytes(16)
     bytes[6] = ((bytes[6].toInt() and 0x0f) or 0x40).toByte()

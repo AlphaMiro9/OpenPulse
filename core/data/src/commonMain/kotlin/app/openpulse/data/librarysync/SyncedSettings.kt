@@ -73,7 +73,6 @@ internal class SyncedSettings(
             else -> {
                 val differing = remote.copy(values = remote.values.filter { (name, value) -> local.values[name] != value })
                 prefs.update { it.copy(pendingSettings = differing, pendingSettingsFrom = fromName) }
-                if (state.options.settingsUnasked) applyPending()
             }
         }
     }

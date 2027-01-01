@@ -190,7 +190,6 @@
     <string name="op_sync_resume_hint">Riprendi brano e coda da dove ti eri fermato su un altro dispositivo</string>
     <string name="op_sync_settings">Impostazioni</string>
     <string name="op_sync_settings_hint">Aspetto, testi e contenuti. Mai accessi o audio</string>
-    <string name="op_sync_settings_unasked">Applica impostazioni senza chiedere</string>
     <string name="op_sync_connection">Connessione</string>
     <string name="op_sync_anywhere">Anche in giro</string>
     <string name="op_sync_anywhere_hint">Anche fuori dalla rete di casa. I relay intermedi inoltrano solo dati cifrati</string>

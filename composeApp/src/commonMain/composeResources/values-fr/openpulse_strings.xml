@@ -190,7 +190,6 @@
     <string name="op_sync_resume_hint">Reprenez le titre et la file d\'attente là où vous vous êtes arrêté sur un autre appareil</string>
     <string name="op_sync_settings">Paramètres</string>
     <string name="op_sync_settings_hint">Apparence, paroles et contenu. Jamais les connexions ni le son</string>
-    <string name="op_sync_settings_unasked">Appliquer les paramètres sans demander</string>
     <string name="op_sync_connection">Connexion</string>
     <string name="op_sync_anywhere">En déplacement</string>
     <string name="op_sync_anywhere_hint">Aussi hors de votre réseau domestique. Les relais intermédiaires ne transmettent que des données chiffrées</string>

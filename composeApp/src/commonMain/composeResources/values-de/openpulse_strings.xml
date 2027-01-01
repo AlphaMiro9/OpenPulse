@@ -195,7 +195,6 @@
     <string name="op_sync_resume_hint">Lied und Warteschlange dort fortsetzen, wo du auf einem anderen Gerät aufgehört hast</string>
     <string name="op_sync_settings">Einstellungen</string>
     <string name="op_sync_settings_hint">Aussehen, Songtexte und Inhalte. Nie Anmeldungen oder Klang</string>
-    <string name="op_sync_settings_unasked">Einstellungen ohne Nachfrage übernehmen</string>
     <string name="op_sync_connection">Verbindung</string>
     <string name="op_sync_anywhere">Auch unterwegs</string>
     <string name="op_sync_anywhere_hint">Auch ausserhalb deines Heimnetzes. Vermittler dazwischen reichen nur Verschlüsseltes weiter</string>

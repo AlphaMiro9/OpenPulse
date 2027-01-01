@@ -1,0 +1,1068 @@
+//! The interface, laid out like the Kotlin app's Windows version: sizes and colours are taken from it.
+
+use dioxus::prelude::*;
+
+use crate::icons;
+use crate::player::{Command, Player, Repeat, Status, use_player};
+use crate::store::{self, Playlist};
+use crate::youtube::{self, Filter, Item, Kind, Page, Shelf, Song};
+
+#[derive(Debug, Clone, PartialEq)]
+enum View {
+    Start,
+    Music,
+    Videos,
+    Search,
+    Library,
+    Liked,
+    Downloaded,
+    MostPlayed,
+    Own(i64),
+    Online { kind: Kind, id: String },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum Dialog {
+    Create,
+    Rename(Playlist),
+    Delete(Playlist),
+}
+
+/// The menu of one song, open at a point of the window.
+#[derive(Debug, Clone, PartialEq)]
+struct Menu {
+    song: Song,
+    x: f64,
+    y: f64,
+    /// Own playlist and place in it, where the song can be taken out.
+    from: Option<(i64, usize)>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct State {
+    views: Signal<Vec<View>>,
+    /// Counted up whenever the library changes, so what shows it reads it again.
+    library: Signal<u32>,
+    home: Signal<Option<Result<Vec<Shelf>, String>>>,
+    typed: Signal<String>,
+    searched: Signal<String>,
+    dialog: Signal<Option<Dialog>>,
+    menu: Signal<Option<Menu>>,
+    queue_open: Signal<bool>,
+    notice: Signal<Option<String>>,
+}
+
+impl State {
+    fn view(&self) -> View {
+        self.views.read().last().cloned().unwrap_or(View::Start)
+    }
+
+    fn open(mut self, view: View) {
+        if self.view() != view {
+            self.views.write().push(view);
+        }
+    }
+
+    /// A page of the sidebar starts a way of its own, so back leads to the start page from there.
+    fn open_tab(mut self, view: View) {
+        self.views.set(if view == View::Start { vec![view] } else { vec![View::Start, view] });
+    }
+
+    fn back(mut self) {
+        if self.views.read().len() > 1 {
+            self.views.write().pop();
+        }
+    }
+
+    /// After a change to the library; `done` is whether it was written.
+    fn changed(mut self, done: bool) {
+        self.library += 1;
+        if !done {
+            self.say("Das liess sich nicht speichern");
+        }
+    }
+
+    fn say(mut self, text: &str) {
+        self.notice.set(Some(text.to_owned()));
+    }
+}
+
+fn app() -> State {
+    use_context()
+}
+
+fn player() -> Player {
+    use_context()
+}
+
+#[component]
+pub fn App() -> Element {
+    let playing = use_player();
+    use_context_provider(|| playing);
+    let mut state = use_context_provider(|| State {
+        views: Signal::new(vec![View::Start]),
+        library: Signal::new(0),
+        home: Signal::new(None),
+        typed: Signal::new(String::new()),
+        searched: Signal::new(String::new()),
+        dialog: Signal::new(None),
+        menu: Signal::new(None),
+        queue_open: Signal::new(false),
+        notice: Signal::new(None),
+    });
+    use_future(move || async move { state.home.set(Some(youtube::home().await)) });
+    use_effect(move || {
+        if let Some(problem) = (playing.problem)() {
+            state.say(&problem);
+        }
+    });
+    // A notice goes by itself; a newer one gets its full time.
+    use_resource(move || async move {
+        if (state.notice)().is_some() {
+            tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+            state.notice.set(None);
+        }
+    });
+
+    let view = state.view();
+    let shown = playing.song().is_some();
+    rsx! {
+        div {
+            class: "window",
+            tabindex: "-1",
+            onkeydown: move |event| {
+                match event.key() {
+                    Key::Escape => {
+                        state.menu.set(None);
+                        state.dialog.set(None);
+                        state.queue_open.set(false);
+                    }
+                    Key::Character(key) if key == " " => {
+                        // Not also a click on the button that has the focus.
+                        event.prevent_default();
+                        playing.tell.send(Command::Toggle);
+                    }
+                    _ => {}
+                }
+            },
+            Sidebar {}
+            main { class: "panel content",
+                TopBar {}
+                // Keyed by page: another one starts at its top, with nothing of the last one left.
+                // Only a loop heeds keys, hence one around a single page.
+                for view in [view] {
+                    div { class: "page", key: "{view:?}",
+                        match view {
+                            View::Start | View::Music => rsx! { Start {} },
+                            View::Videos => rsx! { Empty { icon: icons::PLAY_CIRCLE, text: "Videos kommen in einem späteren Schritt" } },
+                            View::Search => rsx! { Search {} },
+                            View::Library => rsx! { Library {} },
+                            View::Liked => rsx! { Collection { title: "Favoriten", icon: icons::FAVORITE, colour: "#d50000", plays: false } },
+                            View::MostPlayed => rsx! { Collection { title: "Meistgespielt", icon: icons::TRENDING_UP, colour: "var(--primary)", plays: true } },
+                            View::Downloaded => rsx! { Empty { icon: icons::DOWNLOAD_FOR_OFFLINE, text: "Herunterladen kommt in einem späteren Schritt" } },
+                            View::Own(id) => rsx! { Own { id } },
+                            View::Online { kind, id } => rsx! { Online { kind, id } },
+                        }
+                    }
+                }
+            }
+            if (state.queue_open)() && shown {
+                Queue {}
+            }
+            if shown {
+                Capsule {}
+            }
+            if let Some(menu) = (state.menu)() {
+                SongMenu { menu }
+            }
+            if let Some(dialog) = (state.dialog)() {
+                DialogBox { dialog }
+            }
+            if let Some(text) = (state.notice)() {
+                div { class: "notice glass", role: "status", "{text}" }
+            }
+        }
+    }
+}
+
+#[component]
+fn Icon(shape: (&'static str, &'static str), #[props(default = 24)] size: u32) -> Element {
+    rsx! {
+        svg { width: "{size}", height: "{size}", view_box: "0 0 {shape.0} {shape.0}", fill: "currentColor", "aria-hidden": "true",
+            path { d: shape.1 }
+        }
+    }
+}
+
+// ===== Sidebar =====
+
+#[component]
+fn Sidebar() -> Element {
+    let state = app();
+    let mut width = use_signal(|| store::setting("sidebar").and_then(|text| text.parse().ok()).unwrap_or(280.0));
+    // Where the edge was taken hold of: the pointer, and the width then.
+    let mut held = use_signal(|| None::<(f64, f64)>);
+    let mut searching = use_signal(|| false);
+    let mut query = use_signal(String::new);
+    let mut alphabetical = use_signal(|| false);
+
+    let lists = use_memo(move || {
+        (state.library)();
+        store::playlists()
+    });
+    let counts = use_memo(move || {
+        (state.library)();
+        (store::likes().len(), store::most_played().len())
+    });
+    let wanted = query().to_lowercase();
+    let mut shown: Vec<Playlist> = lists().into_iter().filter(|list| list.title.to_lowercase().contains(&wanted)).collect();
+    if alphabetical() {
+        shown.sort_by_key(|list| list.title.to_lowercase());
+    }
+    let pinned = [
+        ("Favoriten", View::Liked, icons::FAVORITE, "#d50000", counts().0),
+        ("Heruntergeladen", View::Downloaded, icons::DOWNLOAD_FOR_OFFLINE, "#00a0cb", 0),
+        ("Meistgespielt", View::MostPlayed, icons::TRENDING_UP, "var(--primary)", counts().1),
+    ];
+    let view = state.view();
+
+    rsx! {
+        nav { class: "panel sidebar", style: "width: {width}px",
+            for (label, target, icon) in [
+                ("Start", View::Start, icons::HOME),
+                ("Musik", View::Music, icons::MUSIC_NOTE),
+                ("Videos", View::Videos, icons::PLAY_CIRCLE),
+            ] {
+                button {
+                    key: "{label}",
+                    class: if view == target { "tab glass chosen" } else { "tab" },
+                    onclick: move |_| state.open_tab(target.clone()),
+                    Icon { shape: icon }
+                    "{label}"
+                }
+            }
+            hr {}
+            div { class: if view == View::Library { "library glass chosen" } else { "library" },
+                if searching() {
+                    div { class: "field small glass",
+                        Icon { shape: icons::SEARCH, size: 18 }
+                        input {
+                            placeholder: "In deiner Bibliothek suchen",
+                            value: "{query}",
+                            onmounted: move |field| async move { _ = field.set_focus(true).await; },
+                            onkeydown: move |event| event.stop_propagation(),
+                            oninput: move |event| query.set(event.value()),
+                        }
+                        button {
+                            class: "plain",
+                            aria_label: "Suche schliessen",
+                            onclick: move |_| {
+                                searching.set(false);
+                                query.set(String::new());
+                            },
+                            Icon { shape: icons::CLOSE, size: 20 }
+                        }
+                    }
+                } else {
+                    button { class: "title", onclick: move |_| state.open_tab(View::Library),
+                        Icon { shape: icons::LIBRARY_MUSIC }
+                        "Deine Bibliothek"
+                    }
+                    button { class: "round small glass", aria_label: "In deiner Bibliothek suchen", onclick: move |_| searching.set(true),
+                        Icon { shape: icons::SEARCH, size: 22 }
+                    }
+                }
+            }
+            div { class: "filters",
+                span { class: "chip small glass", "Playlists" }
+                button {
+                    class: "round small glass",
+                    title: if alphabetical() { "Alphabetisch" } else { "Zuletzt hinzugefügt" },
+                    aria_label: "Sortierung wechseln",
+                    onclick: move |_| alphabetical.toggle(),
+                    Icon { shape: icons::FORMAT_LIST_BULLETED, size: 22 }
+                }
+            }
+            div { class: "lists",
+                for (title, target, icon, colour, count) in pinned.into_iter().filter(|entry| entry.0.to_lowercase().contains(&wanted)) {
+                    button { key: "{title}", class: "list", onclick: move |_| state.open(target.clone()),
+                        span { class: "cover", style: "color: {colour}", Icon { shape: icon } }
+                        span { class: "about",
+                            b { "{title}" }
+                            small { span { class: "pin", Icon { shape: icons::PUSH_PIN, size: 14 } } "Playlist · {songs(count)}" }
+                        }
+                    }
+                }
+                for list in shown {
+                    button { key: "{list.id}", class: "list", onclick: move |_| state.open(View::Own(list.id)),
+                        Cover { thumb: list.thumb.clone(), title: list.title.clone() }
+                        span { class: "about",
+                            b { "{list.title}" }
+                            small { "Playlist · {songs(list.count)}" }
+                        }
+                    }
+                }
+            }
+        }
+        div {
+            class: "edge",
+            onmousedown: move |event| held.set(Some((event.client_coordinates().x, width()))),
+            ondoubleclick: move |_| width.set(280.0),
+        }
+        if let Some((from, before)) = held() {
+            // Over everything while dragging, so the pointer cannot leave the edge behind.
+            div {
+                class: "dragging",
+                onmousemove: move |event| width.set((before + event.client_coordinates().x - from).clamp(220.0, 480.0)),
+                onmouseup: move |_| {
+                    held.set(None);
+                    store::set_setting("sidebar", &width().to_string());
+                },
+            }
+        }
+    }
+}
+
+fn songs(count: usize) -> String {
+    if count == 1 { "1 Song".to_owned() } else { format!("{count} Songs") }
+}
+
+/// A cover, or the two colours the Kotlin app gives a playlist of this name.
+#[component]
+fn Cover(thumb: String, title: String) -> Element {
+    if thumb.is_empty() {
+        let (from, to) = colours(&title);
+        return rsx! { span { class: "cover", style: "background: linear-gradient(135deg, {from}, {to})" } };
+    }
+    rsx! { img { class: "cover", src: thumb, alt: "", loading: "lazy", draggable: false } }
+}
+
+fn colours(title: &str) -> (String, String) {
+    // Java's string hash, so both apps come to the same colours.
+    let hash = title.encode_utf16().fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(unit.into()));
+    let hue = |byte: i32| f64::from(byte & 0xff) / 255.0 * 360.0;
+    (hsv(hue(hash), 0.7, 0.9), hsv(hue(hash >> 8), 0.7, 0.85))
+}
+
+fn hsv(hue: f64, saturation: f64, value: f64) -> String {
+    let light = value * (1.0 - saturation / 2.0);
+    let strength = (value - light) / light.min(1.0 - light);
+    format!("hsl({hue:.1} {:.1}% {:.1}%)", strength * 100.0, light * 100.0)
+}
+
+// ===== Top row =====
+
+#[component]
+fn TopBar() -> Element {
+    let mut state = app();
+    let on_search = state.view() == View::Search;
+    let mut search = move || {
+        let text = state.typed.cloned().trim().to_owned();
+        if !text.is_empty() {
+            state.searched.set(text);
+            state.open(View::Search);
+        }
+    };
+    rsx! {
+        header {
+            button {
+                class: "round glass",
+                aria_label: "Zurück",
+                disabled: state.views.read().len() < 2,
+                onclick: move |_| state.back(),
+                Icon { shape: icons::ARROW_BACK_IOS_NEW, size: 18 }
+            }
+            div { class: "field glass",
+                Icon { shape: icons::SEARCH, size: 22 }
+                input {
+                    placeholder: "Was möchtest du hören oder sehen?",
+                    value: "{state.typed}",
+                    oninput: move |event| state.typed.set(event.value()),
+                    onfocus: move |_| {
+                        if !on_search {
+                            state.open(View::Search);
+                        }
+                    },
+                    onkeydown: move |event| {
+                        // Not for the window: a space here is a space.
+                        event.stop_propagation();
+                        if event.key() == Key::Enter {
+                            search();
+                        }
+                    },
+                }
+                if !state.typed.read().is_empty() {
+                    button { class: "plain", aria_label: "Leeren", onclick: move |_| state.typed.set(String::new()),
+                        Icon { shape: icons::CLOSE, size: 20 }
+                    }
+                }
+            }
+            button { class: "round glass", aria_label: "Neue Playlist", title: "Neue Playlist", onclick: move |_| state.dialog.set(Some(Dialog::Create)),
+                Icon { shape: icons::ADD }
+            }
+        }
+    }
+}
+
+// ===== Pages =====
+
+#[component]
+fn Start() -> Element {
+    let mut state = app();
+    match &*state.home.read() {
+        None => rsx! { Loading {} },
+        Some(Err(problem)) => rsx! {
+            Problem {
+                text: problem.clone(),
+                retry: move |_| async move {
+                    state.home.set(None);
+                    state.home.set(Some(youtube::home().await));
+                },
+            }
+        },
+        Some(Ok(shelves)) => rsx! {
+            for (index, shelf) in shelves.iter().enumerate() {
+                Row { key: "{index}", shelf: shelf.clone() }
+            }
+        },
+    }
+}
+
+#[component]
+fn Row(shelf: Shelf) -> Element {
+    rsx! {
+        section { class: "shelf",
+            if !shelf.over.is_empty() {
+                small { "{shelf.over}" }
+            }
+            h2 { "{shelf.title}" }
+            div { class: "cards",
+                for (index, item) in shelf.items.into_iter().enumerate() {
+                    Card { key: "{index}", item }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Card(item: Item) -> Element {
+    let state = app();
+    let player = player();
+    let (title, subtitle, thumb, round) = match &item {
+        Item::Song(song) => (song.title.clone(), song.artist.clone(), song.thumb.clone(), false),
+        Item::Page { kind, title, subtitle, thumb, .. } => (title.clone(), subtitle.clone(), thumb.clone(), *kind == Kind::Artist),
+    };
+    let is_song = matches!(item, Item::Song(_));
+    rsx! {
+        button {
+            class: if round { "card artist" } else { "card" },
+            onclick: move |_| match item.clone() {
+                Item::Song(song) => player.tell.send(Command::Radio(song)),
+                Item::Page { kind, id, .. } => state.open(View::Online { kind, id }),
+            },
+            span { class: "art",
+                img { src: thumb, alt: "", loading: "lazy", draggable: false }
+                if is_song {
+                    span { class: "play", Icon { shape: icons::PLAY_ARROW, size: 28 } }
+                }
+            }
+            b { "{title}" }
+            small { "{subtitle}" }
+        }
+    }
+}
+
+#[component]
+fn Search() -> Element {
+    let state = app();
+    let player = player();
+    let mut filter = use_signal(|| Filter::Songs);
+    let found = use_resource(move || async move {
+        let query = (state.searched)();
+        if query.is_empty() {
+            return None;
+        }
+        Some(youtube::search(&query, filter()).await)
+    });
+    if state.searched.read().is_empty() {
+        return rsx! { Empty { icon: icons::SEARCH, text: "Suche nach Songs, Alben, Künstlern und Playlists" } };
+    }
+    // While the next answer is on its way the last one must not pass for it.
+    let pending = *found.state().read() == UseResourceState::Pending;
+    rsx! {
+        div { class: "chips",
+            for (kind, label) in Filter::ALL {
+                button {
+                    key: "{label}",
+                    class: if filter() == kind { "chip chosen" } else { "chip glass" },
+                    onclick: move |_| filter.set(kind),
+                    "{label}"
+                }
+            }
+        }
+        match &*found.read() {
+            _ if pending => rsx! { Loading {} },
+            Some(Some(Ok(items))) if items.is_empty() => rsx! { Empty { icon: icons::SEARCH, text: "Nichts gefunden" } },
+            Some(Some(Ok(items))) => rsx! {
+                div { class: "rows",
+                    for (index, item) in items.iter().cloned().enumerate() {
+                        match item {
+                            Item::Song(song) => rsx! {
+                                SongRow { key: "{index}", song: song.clone(), play: move |_| player.tell.send(Command::Radio(song.clone())) }
+                            },
+                            Item::Page { kind, id, title, subtitle, thumb } => rsx! {
+                                button { key: "{index}", class: "row", onclick: move |_| state.open(View::Online { kind, id: id.clone() }),
+                                    img { class: if kind == Kind::Artist { "cover round" } else { "cover" }, src: thumb, alt: "", loading: "lazy" }
+                                    span { class: "about", b { "{title}" } small { "{subtitle}" } }
+                                }
+                            },
+                        }
+                    }
+                }
+            },
+            Some(Some(Err(problem))) => {
+                let mut found = found;
+                rsx! { Problem { text: problem.clone(), retry: move |_| found.restart() } }
+            }
+            _ => rsx! { Loading {} },
+        }
+    }
+}
+
+#[component]
+fn SongRow(song: Song, play: EventHandler<()>, #[props(default)] from: Option<(i64, usize)>) -> Element {
+    let mut state = app();
+    let current = player().is_current(&song.id);
+    let about = song.clone();
+    rsx! {
+        div {
+            class: if current { "row current" } else { "row" },
+            role: "button",
+            onclick: move |_| play.call(()),
+            Cover { thumb: song.thumb.clone(), title: song.title.clone() }
+            span { class: "about",
+                b { "{song.title}" }
+                small { "{song.artist}" }
+            }
+            if current {
+                Icon { shape: icons::VOLUME_UP, size: 18 }
+            }
+            span { class: "length", "{song.length}" }
+            button {
+                class: "plain",
+                aria_label: "Mehr zu {song.title}",
+                onclick: move |event| {
+                    event.stop_propagation();
+                    let point = event.client_coordinates();
+                    state.menu.set(Some(Menu { song: about.clone(), x: point.x, y: point.y, from }));
+                },
+                Icon { shape: icons::MORE_VERT }
+            }
+        }
+    }
+}
+
+/// The picture, name and play buttons a list of songs starts with.
+#[component]
+fn Head(title: String, subtitle: String, songs: ReadSignal<Vec<Song>>, cover: Element, #[props(default = VNode::empty())] more: Element) -> Element {
+    let player = player();
+    let none = songs.read().is_empty();
+    rsx! {
+        div { class: "head",
+            {cover}
+            div {
+                h1 { "{title}" }
+                p { "{subtitle}" }
+                div { class: "actions",
+                    button { class: "round big glass", aria_label: "Zufällig abspielen", disabled: none, onclick: move |_| player.tell.send(Command::Shuffled(songs())),
+                        Icon { shape: icons::SHUFFLE, size: 22 }
+                    }
+                    button { class: "start", disabled: none, onclick: move |_| player.tell.send(Command::Play(songs(), 0)),
+                        Icon { shape: icons::PLAY_ARROW, size: 22 }
+                        "Abspielen"
+                    }
+                    {more}
+                }
+            }
+        }
+    }
+}
+
+/// The liked songs, or with `plays` the most played ones.
+#[component]
+fn Collection(title: &'static str, icon: (&'static str, &'static str), colour: &'static str, plays: bool) -> Element {
+    let state = app();
+    let player = player();
+    let list = use_memo(move || {
+        (state.library)();
+        if plays { store::most_played() } else { store::likes() }
+    });
+    rsx! {
+        Head {
+            title,
+            subtitle: "Playlist · {songs(list.read().len())}",
+            songs: list,
+            cover: rsx! { span { class: "cover", style: "color: {colour}", Icon { shape: icon, size: 96 } } },
+        }
+        if list.read().is_empty() {
+            Empty { icon, text: "Hier ist noch nichts" }
+        }
+        div { class: "rows",
+            for (index, song) in list().into_iter().enumerate() {
+                SongRow { key: "{index}-{song.id}", song, play: move |_| player.tell.send(Command::Play(list(), index)) }
+            }
+        }
+    }
+}
+
+#[component]
+fn Own(id: i64) -> Element {
+    let mut state = app();
+    let player = player();
+    let list = use_memo(move || {
+        (state.library)();
+        store::playlist_songs(id)
+    });
+    let about = use_memo(move || {
+        (state.library)();
+        store::playlists().into_iter().find(|list| list.id == id)
+    });
+    let Some(playlist) = about() else {
+        return rsx! { Empty { icon: icons::QUEUE_MUSIC, text: "Diese Playlist gibt es nicht mehr" } };
+    };
+    let (renamed, deleted) = (playlist.clone(), playlist.clone());
+    rsx! {
+        Head {
+            title: playlist.title.clone(),
+            subtitle: "Playlist · {songs(playlist.count)}",
+            songs: list,
+            cover: rsx! { Cover { thumb: playlist.thumb, title: playlist.title } },
+            more: rsx! {
+                button { class: "round big glass", aria_label: "Umbenennen", title: "Umbenennen", onclick: move |_| state.dialog.set(Some(Dialog::Rename(renamed.clone()))),
+                    Icon { shape: icons::EDIT, size: 22 }
+                }
+                button { class: "round big glass", aria_label: "Löschen", title: "Löschen", onclick: move |_| state.dialog.set(Some(Dialog::Delete(deleted.clone()))),
+                    Icon { shape: icons::DELETE, size: 22 }
+                }
+            },
+        }
+        if list.read().is_empty() {
+            Empty { icon: icons::PLAYLIST_ADD, text: "Füge Songs über das Menü mit den drei Punkten hinzu" }
+        }
+        div { class: "rows",
+            for (index, song) in list().into_iter().enumerate() {
+                SongRow { key: "{index}-{song.id}", song, from: (id, index), play: move |_| player.tell.send(Command::Play(list(), index)) }
+            }
+        }
+    }
+}
+
+#[component]
+fn Online(kind: Kind, id: String) -> Element {
+    let player = player();
+    let mut page = use_signal(|| None::<Result<Page, String>>);
+    let mut loader = use_resource(move || {
+        let id = id.clone();
+        async move {
+            page.set(None);
+            page.set(Some(youtube::page(&id).await));
+            // Long playlists come in parts; the page is there from the first one on.
+            loop {
+                let token = page.peek().as_ref().and_then(|page| page.as_ref().ok()?.more.clone());
+                let Some(token) = token else { break };
+                let (songs, more) = youtube::page_more(&token).await.unwrap_or_default();
+                if let Some(Ok(page)) = &mut *page.write() {
+                    page.more = if songs.is_empty() { None } else { more };
+                    page.songs.extend(songs);
+                }
+            }
+        }
+    });
+    let songs = use_memo(move || match &*page.read() {
+        Some(Ok(page)) => page.songs.clone(),
+        _ => Vec::new(),
+    });
+    match &*page.read() {
+        None => rsx! { Loading {} },
+        Some(Err(problem)) => rsx! { Problem { text: problem.clone(), retry: move |_| loader.restart() } },
+        Some(Ok(found)) => {
+            let round = if kind == Kind::Artist { "cover round" } else { "cover" };
+            rsx! {
+                Head {
+                    title: found.title.clone(),
+                    subtitle: found.subtitle.clone(),
+                    songs,
+                    cover: rsx! { img { class: round, src: found.thumb.clone(), alt: "" } },
+                }
+                div { class: "rows",
+                    for (index, song) in found.songs.iter().cloned().enumerate() {
+                        SongRow { key: "{index}", song, play: move |_| player.tell.send(Command::Play(songs(), index)) }
+                    }
+                }
+                for (index, shelf) in found.shelves.iter().enumerate() {
+                    Row { key: "{index}", shelf: shelf.clone() }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Library() -> Element {
+    let mut state = app();
+    let lists = use_memo(move || {
+        (state.library)();
+        store::playlists()
+    });
+    rsx! {
+        h1 { class: "name", "Deine Bibliothek" }
+        div { class: "grid",
+            button { class: "card", onclick: move |_| state.dialog.set(Some(Dialog::Create)),
+                span { class: "art new", Icon { shape: icons::ADD, size: 48 } }
+                b { "Neue Playlist" }
+            }
+            for list in lists() {
+                button { key: "{list.id}", class: "card", onclick: move |_| state.open(View::Own(list.id)),
+                    span { class: "art", Cover { thumb: list.thumb.clone(), title: list.title.clone() } }
+                    b { "{list.title}" }
+                    small { "{songs(list.count)}" }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn Loading() -> Element {
+    rsx! { div { class: "middle", div { class: "spinner", role: "status", aria_label: "Lädt" } } }
+}
+
+#[component]
+fn Empty(icon: (&'static str, &'static str), text: &'static str) -> Element {
+    rsx! { div { class: "middle", Icon { shape: icon, size: 48 } p { "{text}" } } }
+}
+
+#[component]
+fn Problem(text: String, retry: EventHandler<MouseEvent>) -> Element {
+    rsx! {
+        div { class: "middle",
+            p { "{text}" }
+            button { class: "start", onclick: move |event| retry.call(event), "Nochmals versuchen" }
+        }
+    }
+}
+
+// ===== Player =====
+
+#[component]
+fn Capsule() -> Element {
+    let mut state = app();
+    let player = player();
+    let mut before_mute = use_signal(|| 1.0);
+    let Some(song) = player.song() else { return rsx! {} };
+    let (second, length) = (player.time)();
+    let part = if length > 0.0 { (second / length * 100.0).clamp(0.0, 100.0) } else { 0.0 };
+    let liked = {
+        (state.library)();
+        store::is_liked(&song.id)
+    };
+    let repeat = (player.repeat)();
+    let volume = (player.volume)();
+    let hearted = song.clone();
+    rsx! {
+        footer { class: "capsule glass",
+            div { class: "transport",
+                button { class: if (player.shuffle)() { "plain on" } else { "plain" }, aria_label: "Zufallswiedergabe", onclick: move |_| player.tell.send(Command::Shuffle),
+                    Icon { shape: icons::SHUFFLE, size: 20 }
+                }
+                button { class: "plain", aria_label: "Vorheriger Song", onclick: move |_| player.tell.send(Command::Back),
+                    Icon { shape: icons::SKIP_PREVIOUS }
+                }
+                button { class: "plain", aria_label: if (player.status)() == Status::Paused { "Abspielen" } else { "Pause" }, onclick: move |_| player.tell.send(Command::Toggle),
+                    Icon { shape: if (player.status)() == Status::Paused { icons::PLAY_ARROW } else { icons::PAUSE }, size: 32 }
+                }
+                button { class: "plain", aria_label: "Nächster Song", onclick: move |_| player.tell.send(Command::Skip),
+                    Icon { shape: icons::SKIP_NEXT }
+                }
+                button { class: if repeat == Repeat::Off { "plain" } else { "plain on" }, aria_label: "Wiederholen", onclick: move |_| player.tell.send(Command::Repeat),
+                    Icon { shape: if repeat == Repeat::One { icons::REPEAT_ONE } else { icons::REPEAT }, size: 20 }
+                }
+            }
+            i {}
+            div { class: "track",
+                div { class: "what",
+                    Cover { thumb: song.thumb.clone(), title: song.title.clone() }
+                    span { class: "about",
+                        b { "{song.title}" }
+                        small { "{song.artist}" }
+                    }
+                }
+                div { class: "times",
+                    span { "{clock(second)}" }
+                    span { "−{clock(length - second)}" }
+                }
+                input {
+                    class: if (player.status)() == Status::Loading { "line loading" } else { "line" },
+                    r#type: "range",
+                    aria_label: "Stelle im Song",
+                    min: "0",
+                    max: "100",
+                    step: "0.1",
+                    style: "--part: {part}%",
+                    value: "{part}",
+                    onchange: move |event| {
+                        if let Ok(part) = event.value().parse::<f64>() {
+                            player.tell.send(Command::Seek(part / 100.0 * length));
+                        }
+                    },
+                }
+            }
+            i {}
+            div { class: "extras",
+                button {
+                    class: if liked { "plain liked" } else { "plain" },
+                    aria_label: if liked { "Aus Favoriten entfernen" } else { "Zu Favoriten" },
+                    onclick: move |_| state.changed(store::set_liked(&hearted, !liked)),
+                    Icon { shape: if liked { icons::FAVORITE } else { icons::FAVORITE_BORDER } }
+                }
+                button { class: if (state.queue_open)() { "plain on" } else { "plain" }, aria_label: "Warteschlange", onclick: move |_| state.queue_open.toggle(),
+                    Icon { shape: icons::QUEUE_MUSIC }
+                }
+                div { class: "volume",
+                    button { class: "plain", aria_label: if volume > 0.0 { "Ton aus" } else { "Ton ein" }, 
+                        onclick: move |_| {
+                            if volume > 0.0 {
+                                before_mute.set(volume);
+                            }
+                            player.tell.send(Command::Volume(if volume > 0.0 { 0.0 } else { before_mute() }));
+                        },
+                        Icon { shape: if volume == 0.0 { icons::VOLUME_OFF } else if volume < 0.5 { icons::VOLUME_DOWN } else { icons::VOLUME_UP } }
+                    }
+                    input {
+                        class: "line",
+                        r#type: "range",
+                        aria_label: "Lautstärke",
+                        min: "0",
+                        max: "100",
+                        style: "--part: {volume * 100.0}%",
+                        value: "{volume * 100.0}",
+                        oninput: move |event| {
+                            if let Ok(volume) = event.value().parse::<f64>() {
+                                player.tell.send(Command::Volume(volume / 100.0));
+                            }
+                        },
+                    }
+                }
+                button { class: "plain", aria_label: "Wiedergabe schliessen", onclick: move |_| player.tell.send(Command::Close),
+                    Icon { shape: icons::CLOSE }
+                }
+            }
+        }
+    }
+}
+
+fn clock(seconds: f64) -> String {
+    let all = seconds.max(0.0) as u64;
+    let (hours, minutes, rest) = (all / 3600, all / 60 % 60, all % 60);
+    if hours > 0 { format!("{hours}:{minutes:02}:{rest:02}") } else { format!("{minutes}:{rest:02}") }
+}
+
+#[component]
+fn Queue() -> Element {
+    let mut state = app();
+    let player = player();
+    rsx! {
+        aside { class: "queue glass",
+            div { class: "title",
+                h2 { "Warteschlange" }
+                button { class: "plain", aria_label: "Schliessen", onclick: move |_| state.queue_open.set(false), Icon { shape: icons::CLOSE } }
+            }
+            div { class: "rows",
+                for (index, song) in (player.queue)().into_iter().enumerate() {
+                    div {
+                        key: "{index}-{song.id}",
+                        class: if index == (player.at)() { "row current" } else { "row" },
+                        role: "button",
+                        onclick: move |_| player.tell.send(Command::Jump(index)),
+                        Cover { thumb: song.thumb, title: song.title.clone() }
+                        span { class: "about", b { "{song.title}" } small { "{song.artist}" } }
+                        button {
+                            class: "plain",
+                            aria_label: "Aus der Warteschlange nehmen",
+                            onclick: move |event| {
+                                event.stop_propagation();
+                                player.tell.send(Command::Remove(index));
+                            },
+                            Icon { shape: icons::CLOSE, size: 18 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ===== Menu and dialogs =====
+
+#[component]
+fn SongMenu(menu: Menu) -> Element {
+    let mut state = app();
+    let player = player();
+    let mut choosing = use_signal(|| false);
+    let liked = store::is_liked(&menu.song.id);
+    let song = use_signal(|| menu.song.clone());
+    let mut close = move || state.menu.set(None);
+    rsx! {
+        div { class: "behind", onclick: move |_| close() }
+        // Kept inside the window, above the player.
+        div {
+            class: "menu glass",
+            style: "left: max(8px, min({menu.x}px - 240px, 100vw - 268px)); top: max(8px, min({menu.y}px, 100vh - 380px))",
+            if choosing() {
+                button {
+                    onclick: move |_| {
+                        close();
+                        state.dialog.set(Some(Dialog::Create));
+                    },
+                    Icon { shape: icons::ADD }
+                    "Neue Playlist"
+                }
+                for list in store::playlists() {
+                    button {
+                        key: "{list.id}",
+                        onclick: move |_| {
+                            state.changed(store::add_to_playlist(list.id, &song()));
+                            close();
+                        },
+                        Icon { shape: icons::PLAYLIST_ADD }
+                        "{list.title}"
+                    }
+                }
+            } else {
+                button {
+                    onclick: move |_| {
+                        state.changed(store::set_liked(&song(), !liked));
+                        close();
+                    },
+                    Icon { shape: if liked { icons::FAVORITE } else { icons::FAVORITE_BORDER } }
+                    if liked { "Aus Favoriten entfernen" } else { "Gefällt mir" }
+                }
+                button { onclick: move |_| choosing.set(true),
+                    Icon { shape: icons::PLAYLIST_ADD }
+                    "Zu Playlist hinzufügen"
+                }
+                button {
+                    onclick: move |_| {
+                        player.tell.send(Command::Next(song()));
+                        close();
+                    },
+                    Icon { shape: icons::PLAY_CIRCLE }
+                    "Als Nächstes abspielen"
+                }
+                button {
+                    onclick: move |_| {
+                        player.tell.send(Command::Enqueue(song()));
+                        close();
+                    },
+                    Icon { shape: icons::QUEUE_MUSIC }
+                    "Zur Warteschlange hinzufügen"
+                }
+                if let Some((playlist, index)) = menu.from {
+                    button {
+                        onclick: move |_| {
+                            state.changed(store::remove_from_playlist(playlist, index));
+                            close();
+                        },
+                        Icon { shape: icons::DELETE }
+                        "Aus Playlist entfernen"
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn DialogBox(dialog: Dialog) -> Element {
+    let mut state = app();
+    let mut name = use_signal(|| match &dialog {
+        Dialog::Rename(list) => list.title.clone(),
+        _ => String::new(),
+    });
+    let asks_name = !matches!(dialog, Dialog::Delete(_));
+    let (title, action) = match &dialog {
+        Dialog::Create => ("Neue Playlist".to_owned(), "Erstellen"),
+        Dialog::Rename(_) => ("Playlist umbenennen".to_owned(), "Speichern"),
+        Dialog::Delete(list) => (format!("„{}“ löschen?", list.title), "Löschen"),
+    };
+    let finish = use_callback(move |()| {
+        let title = name.read().trim().to_owned();
+        if asks_name && title.is_empty() {
+            return;
+        }
+        let done = match &dialog {
+            Dialog::Create => store::create_playlist(&title),
+            Dialog::Rename(list) => store::rename_playlist(list.id, &title),
+            Dialog::Delete(list) => {
+                let (gone, done) = (View::Own(list.id), store::delete_playlist(list.id));
+                if done {
+                    state.views.write().retain(|view| *view != gone);
+                }
+                done
+            }
+        };
+        state.changed(done);
+        state.dialog.set(None);
+    });
+    rsx! {
+        div { class: "behind dim", onclick: move |_| state.dialog.set(None) }
+        div { class: "dialog glass", role: "dialog", aria_label: "{title}",
+            h2 { "{title}" }
+            if asks_name {
+                input {
+                    placeholder: "Name",
+                    value: "{name}",
+                    maxlength: "100",
+                    onmounted: move |field| async move { _ = field.set_focus(true).await; },
+                    oninput: move |event| name.set(event.value()),
+                    onkeydown: move |event| {
+                        match event.key() {
+                            Key::Enter => finish.call(()),
+                            // Escape still closes the dialog.
+                            Key::Escape => return,
+                            _ => {}
+                        }
+                        event.stop_propagation();
+                    },
+                }
+            } else {
+                p { "Die Songs selbst und deine Favoriten bleiben." }
+            }
+            div { class: "buttons",
+                button { class: "text", onclick: move |_| state.dialog.set(None), "Abbrechen" }
+                button { class: "start", disabled: asks_name && name.read().trim().is_empty(), onclick: move |_| finish.call(()), "{action}" }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_playlist_name_gets_the_colours_of_the_kotlin_app() {
+        // "ab".hashCode() is 3105: low byte 33, next byte 12.
+        assert_eq!(colours("ab"), (hsv(33.0 / 255.0 * 360.0, 0.7, 0.9), hsv(12.0 / 255.0 * 360.0, 0.7, 0.85)));
+        // Pure red, fully saturated, is the same in both colour models.
+        assert_eq!(hsv(0.0, 1.0, 1.0), "hsl(0.0 100.0% 50.0%)");
+    }
+
+    #[test]
+    fn times_are_written_like_youtubes() {
+        assert_eq!(clock(65.9), "1:05");
+        assert_eq!(clock(3723.0), "1:02:03");
+        assert_eq!(clock(-1.0), "0:00");
+    }
+}

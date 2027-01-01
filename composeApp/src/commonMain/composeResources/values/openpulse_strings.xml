@@ -200,6 +200,7 @@
     <string name="op_sync_anywhere">On the go</string>
     <string name="op_sync_anywhere_hint">Also outside your home network. Relays in between only pass on encrypted data</string>
     <string name="op_sync_mobile">Use mobile data</string>
+    <string name="op_sync_mobile_hint">Off: without Wi-Fi, syncs only when you tap Sync now</string>
     <string name="op_sync_settings_differ">These settings differ from this device:</string>
     <string name="op_sync_offline">No connection to the network.</string>
     <string name="op_sync_away">Your other device does not answer. Is OpenPulse open there?</string>

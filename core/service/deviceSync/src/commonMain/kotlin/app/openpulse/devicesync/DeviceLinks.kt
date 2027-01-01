@@ -88,6 +88,9 @@ class DeviceLinks(
     private var endpoint: Endpoint? = null
     private var invite: Invite? = null
     private var busy = 0
+
+    /** Calls of others being answered and goodbyes on their way; the line stays up until they are through. */
+    private var calls = 0
     private var trouble: LinkTrouble? = null
     private var held = false
     private var due = 0L
@@ -163,13 +166,18 @@ class DeviceLinks(
      */
     override suspend fun part(id: String) {
         val peer = peer(id) ?: return
-        forget(id)
+        synchronized(lock) { calls++ }
         scope.launch {
-            guarded("saying goodbye") {
-                turn.withLock { call(endpoint(), id, peer.places, secret = null, leaving = true) }
+            try {
+                guarded("saying goodbye") {
+                    turn.withLock { call(endpoint(), id, peer.places, secret = null, leaving = true) }
+                }
+            } finally {
+                synchronized(lock) { calls-- }
+                rest()
             }
-            rest()
         }
+        forget(id)
     }
 
     /** Something changed here and should reach the other devices. */
@@ -414,11 +422,20 @@ class DeviceLinks(
             val incoming = guarded("listening") { endpoint.acceptNext() } ?: return
             scope.launch {
                 guarded("a call") {
-                    val line = withTimeout(FIND) { incoming.accept().connect() }
+                    synchronized(lock) { calls++ }
                     try {
-                        answer(endpoint, line)
+                        val line = withTimeout(FIND) { incoming.accept().connect() }
+                        var done = false
+                        try {
+                            answer(endpoint, line)
+                            done = true
+                        } finally {
+                            // Tells a caller whose round broke here from one whose line just went down.
+                            runCatching { line.close(if (done) 0 else BROKEN, ByteArray(0)) }
+                        }
                     } finally {
-                        runCatching { line.close(0, ByteArray(0)) }
+                        synchronized(lock) { calls-- }
+                        rest()
                     }
                 }
             }
@@ -447,7 +464,7 @@ class DeviceLinks(
 
     /** With nothing paired and no code shown, the app leaves the network again. */
     private suspend fun rest() {
-        val needed = synchronized(lock) { (!held && identity.peers.isNotEmpty()) || invite != null || busy > 0 }
+        val needed = synchronized(lock) { (!held && identity.peers.isNotEmpty()) || invite != null || busy + calls > 0 }
         if (!needed) leave()
     }
 
@@ -545,7 +562,9 @@ class DeviceLinks(
             throw Trouble(LinkTrouble.AWAY, e)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            throw Trouble(LinkTrouble.FAILED, e)
+            // The line went down, say because the other app was closed: it is away, nothing is broken.
+            val reason = line.closeReason().orEmpty()
+            throw Trouble(if (reason.isEmpty() || "error_code: $BROKEN" in reason) LinkTrouble.FAILED else LinkTrouble.AWAY, e)
         } finally {
             runCatching { line.close(0, ByteArray(0)) }
         }
@@ -614,6 +633,7 @@ class DeviceLinks(
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
         val random = SecureRandom()
+        const val BROKEN = 1L
         val DONE = "done".encodeToByteArray()
 
         /** Does not jump when the clock is set. */

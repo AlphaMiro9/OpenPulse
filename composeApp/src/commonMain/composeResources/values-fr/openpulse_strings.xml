@@ -195,6 +195,7 @@
     <string name="op_sync_anywhere">En déplacement</string>
     <string name="op_sync_anywhere_hint">Aussi hors de votre réseau domestique. Les relais intermédiaires ne transmettent que des données chiffrées</string>
     <string name="op_sync_mobile">Utiliser les données mobiles</string>
+    <string name="op_sync_mobile_hint">Désactivé : sans Wi-Fi, seulement via le bouton de synchronisation</string>
     <string name="op_sync_settings_differ">Ces paramètres diffèrent de ceux de cet appareil :</string>
     <string name="op_sync_offline">Aucune connexion au réseau.</string>
     <string name="op_sync_away">Votre autre appareil ne répond pas. OpenPulse y est-il ouvert ?</string>

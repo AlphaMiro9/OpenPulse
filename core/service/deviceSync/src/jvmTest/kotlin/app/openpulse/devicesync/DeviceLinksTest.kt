@@ -88,6 +88,41 @@ class DeviceLinksTest {
             listOf(phone, pc, stranger).forEach { it.close() }
         }
 
+    /** A phone on mobile data shows the code: the first round still has to come through. */
+    @Test
+    fun aHeldDeviceFinishesThePairing() =
+        runBlocking {
+            val a = Notes("from a")
+            val b =
+                object : LinkHost {
+                    lateinit var links: DeviceLinks
+
+                    override suspend fun talk(
+                        device: LinkedDevice,
+                        pipe: Pipe,
+                        calling: Boolean,
+                    ) {
+                        // The page with the code closes as soon as the new device is there.
+                        links.endInvite()
+                        kotlinx.coroutines.delay(1_000)
+                        pipe.receive()
+                        pipe.send("from b".encodeToByteArray())
+                    }
+
+                    override suspend fun parted(id: String) = Unit
+                }
+            val phone = links("Phone", b)
+            b.links = phone
+            phone.network(held = true)
+            val pc = links("Computer", a)
+            assertTrue(pc.join(phone.code()), "${pc.state.value}")
+            assertEquals(listOf("Phone:from b"), a.got)
+            // Afterwards it keeps off the network, which is no fault to report unasked.
+            kotlinx.coroutines.delay(1_000)
+            assertNull(pc.state.value.trouble)
+            listOf(phone, pc).forEach { it.close() }
+        }
+
     @Test
     fun codesOfOthersAreIgnored() {
         val good = PairLink("ab".repeat(32), listOf("https://use1-1.relay.n0.iroh.link./", "192.168.1.20:4711"), "0123456789abcdef".repeat(2))

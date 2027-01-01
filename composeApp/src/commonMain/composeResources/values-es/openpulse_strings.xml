@@ -195,6 +195,7 @@
     <string name="op_sync_anywhere">Fuera de casa</string>
     <string name="op_sync_anywhere_hint">También fuera de tu red local. Los relés intermedios solo pasan datos cifrados</string>
     <string name="op_sync_mobile">Usar datos móviles</string>
+    <string name="op_sync_mobile_hint">Desactivado: sin Wi-Fi, solo al tocar Sincronizar</string>
     <string name="op_sync_settings_differ">Estos ajustes difieren de los de este dispositivo:</string>
     <string name="op_sync_offline">Sin conexión a la red.</string>
     <string name="op_sync_away">Tu otro dispositivo no responde. ¿Está OpenPulse abierto allí?</string>

@@ -195,6 +195,7 @@
     <string name="op_sync_anywhere">Dışarıdayken de</string>
     <string name="op_sync_anywhere_hint">Ev ağının dışında da. Aradaki aktarıcılar yalnızca şifreli veri iletir</string>
     <string name="op_sync_mobile">Mobil veri kullan</string>
+    <string name="op_sync_mobile_hint">Kapalı: Wi-Fi yokken yalnızca eşitleme düğmesine dokununca</string>
     <string name="op_sync_settings_differ">Bu ayarlar bu cihazdakilerden farklı:</string>
     <string name="op_sync_offline">Ağ bağlantısı yok.</string>
     <string name="op_sync_away">Diğer cihazın yanıt vermiyor. OpenPulse orada açık mı?</string>

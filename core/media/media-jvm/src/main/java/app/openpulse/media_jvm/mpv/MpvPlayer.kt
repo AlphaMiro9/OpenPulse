@@ -541,6 +541,11 @@ class MpvPlayer private constructor(
             MpvEventId.SEEK -> listener?.seeking(this)
 
             MpvEventId.PLAYBACK_RESTART -> {
+                // It has done its work; left set, "repeat one" could begin every round from there.
+                if (startsLater) {
+                    startsLater = false
+                    setPropertyString("start", "none")
+                }
                 // Also fires after every seek, so it can't stand in for vlcj's playing() on its
                 // own — it only marks "output has (re)started"; the pause flag decides the rest.
                 playbackRestarted = true
@@ -603,6 +608,9 @@ class MpvPlayer private constructor(
 
     // ================= transport =================
 
+    @Volatile
+    private var startsLater = false
+
     /**
      * Load [url] and begin playback, or load it held at the first frame when [startPaused].
      *
@@ -629,7 +637,10 @@ class MpvPlayer private constructor(
         setPropertyString("pause", if (startPaused) "yes" else "no")
         // `start` is read by the next loadfile, so it rides on the handle like the options in [create]:
         // `time-pos` cannot be set yet, since nothing is loaded. AutoMix starts a track past its intro.
-        if (startMs > 0) setPropertyString("start", (startMs / 1000.0).toString())
+        if (startMs > 0) {
+            startsLater = true
+            setPropertyString("start", (startMs / 1000.0).toString())
+        }
         command("loadfile", url, "replace")
     }
 

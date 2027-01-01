@@ -943,9 +943,10 @@ internal class CrossfadeExoPlayerAdapter(
         mediaItemIndex: Int,
         positionMs: Long,
     ) {
-        if (mediaItemIndex !in playlist.indices) return
-
         coroutineScope.launch {
+            // Checked in here: the item this seeks in may itself still be waiting to be added, and a
+            // queue picked up again would start from the beginning instead of where it was left.
+            if (mediaItemIndex !in playlist.indices) return@launch
             val shouldPlay = internalPlayWhenReady
 
             // Cancel any ongoing crossfade

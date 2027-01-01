@@ -46,7 +46,13 @@ actual fun loadLoginSyncModule() {
                     DeviceLinks(
                         // Holds a private key; Android copies nothing from this folder into its backups.
                         file = File(context.noBackupFilesDir, "devices.json"),
-                        name = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}",
+                        // Some models carry the maker's name already.
+                        name =
+                            if (Build.MODEL.startsWith(Build.MANUFACTURER, ignoreCase = true)) {
+                                Build.MODEL
+                            } else {
+                                "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
+                            },
                         os = "Android ${Build.VERSION.RELEASE}",
                         host = host,
                     )

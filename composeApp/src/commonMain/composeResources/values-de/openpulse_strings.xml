@@ -200,6 +200,7 @@
     <string name="op_sync_anywhere">Auch unterwegs</string>
     <string name="op_sync_anywhere_hint">Auch ausserhalb deines Heimnetzes. Vermittler dazwischen reichen nur Verschlüsseltes weiter</string>
     <string name="op_sync_mobile">Mobile Daten benutzen</string>
+    <string name="op_sync_mobile_hint">Aus: ohne WLAN nur, wenn du auf „Jetzt abgleichen“ tippst</string>
     <string name="op_sync_settings_differ">Diese Einstellungen sind anders als auf diesem Gerät:</string>
     <string name="op_sync_offline">Keine Verbindung zum Netz.</string>
     <string name="op_sync_away">Dein anderes Gerät antwortet nicht. Ist OpenPulse dort offen?</string>

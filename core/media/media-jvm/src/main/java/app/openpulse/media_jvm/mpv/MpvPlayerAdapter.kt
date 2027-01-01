@@ -483,9 +483,10 @@ class MpvPlayerAdapter(
         mediaItemIndex: Int,
         positionMs: Long,
     ) {
-        if (mediaItemIndex !in playlist.indices) return
-
         coroutineScope.launch {
+            // Checked in here: the item this seeks in may itself still be waiting to be added, and a
+            // queue picked up again would start from the beginning instead of where it was left.
+            if (mediaItemIndex !in playlist.indices) return@launch
             val shouldPlay = internalPlayWhenReady
 
             // Cancel any ongoing crossfade and await completion
@@ -1747,7 +1748,7 @@ class MpvPlayerAdapter(
                     } else {
                         val source = resolvedSource
                         if (source != null) {
-                            player.loadFile(buildPlaybackUrl(source), startPaused = !shouldPlay)
+                            player.loadFile(buildPlaybackUrl(source), startPaused = !shouldPlay, startMs = startPositionMs)
                         } else {
                             Logger.e(TAG, "resolvedSource is null — should not happen")
                             transitionToState(InternalState.ERROR)
@@ -1756,8 +1757,11 @@ class MpvPlayerAdapter(
                     }
 
                     if (startPositionMs > 0) {
-                        delay(100)
-                        player.seekTo(startPositionMs)
+                        // A file that is only now being opened starts there by itself and refuses a seek.
+                        if (cachedPrecache != null) {
+                            delay(100)
+                            player.seekTo(startPositionMs)
+                        }
                         cachedPosition = startPositionMs
                     }
 

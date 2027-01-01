@@ -195,6 +195,7 @@
     <string name="op_sync_anywhere">Anche in giro</string>
     <string name="op_sync_anywhere_hint">Anche fuori dalla rete di casa. I relay intermedi inoltrano solo dati cifrati</string>
     <string name="op_sync_mobile">Usa dati mobili</string>
+    <string name="op_sync_mobile_hint">Disattivato: senza Wi-Fi solo quando tocchi Sincronizza</string>
     <string name="op_sync_settings_differ">Queste impostazioni sono diverse da quelle di questo dispositivo:</string>
     <string name="op_sync_offline">Nessuna connessione di rete.</string>
     <string name="op_sync_away">L\'altro dispositivo non risponde. OpenPulse è aperto lì?</string>

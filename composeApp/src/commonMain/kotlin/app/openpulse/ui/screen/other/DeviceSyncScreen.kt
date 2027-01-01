@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -139,7 +140,13 @@ fun DeviceSyncScreen(
                 AnimatedContent(pairing) { shown ->
                     when (shown) {
                         Pairing.NONE ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // One above the other on a phone, where two beside each other cut their words off.
+                            FlowRow(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                maxItemsInEachRow = if (canScanCodes) 1 else 2,
+                            ) {
                                 Button(onClick = { pairing = if (canScanCodes) Pairing.SCAN else Pairing.SHOW }, Modifier.weight(1f)) {
                                     Icon(if (canScanCodes) SimpIcons.QrCodeScanner else SimpIcons.QrCode2, null, Modifier.size(20.dp))
                                     Text(
@@ -250,7 +257,7 @@ fun DeviceSyncScreen(
                     if (getPlatform() == Platform.Android) {
                         SettingItem(
                             title = stringResource(Res.string.op_sync_mobile),
-                            subtitle = "",
+                            subtitle = stringResource(Res.string.op_sync_mobile_hint),
                             switch = options.mobileData to { on -> viewModel.change { it.copy(mobileData = on) } },
                         )
                     }
